@@ -11,5 +11,5 @@ The Grint for people who mow their own lawn. See North Star and Concept Doc in N
 ## Development workflow
 - Short-lived `feat/`, `fix/`, `chore/`, `docs/` branches off `main` — one per backlog item.
 - Commits follow [Conventional Commits](https://www.conventionalcommits.org/).
-- Open a PR into `main`, self-review the diff, then merge and delete the branch.
+- Open a PR into `main`. It squash-merges on green CI plus independent agent review. See `CLAUDE.md` for the full operating loop.
 - `main` is always deployable.

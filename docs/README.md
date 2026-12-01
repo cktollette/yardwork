@@ -1,10 +1,7 @@
-# Docs — Notion snapshots
+# Docs
 
-These files are **re-exported snapshots from Notion**, which is the source of truth:
-
-- `decisionlog.md` — the decision register (ADRs).
-- `backlog.md` — the feature backlog, grouped by version.
-- `experiencelog.md` — SE-relevant work by session.
-
-**Do not edit these files directly.** Make changes in Notion and re-export; a
-manual edit here will be overwritten by the next snapshot.
+- `decisions.md`: decisions from D-088 onward, one line each. This is the live file.
+- `decisionlog.md`: frozen history through D-087, exported from Notion. Do not edit.
+- `design-audit.md`: UI audit baseline for the design revamp.
+- `backlog.md`: stale snapshot. The live feature backlog is the Notion "Feature Backlog" database.
+- `experiencelog.md`: retired (D-089). Kept for history.
