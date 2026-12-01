@@ -9,3 +9,6 @@ One line per decision: number, date, the call, reversibility. History before D-0
   speed to market over process practice. Reversible: easy.
 - **D-089** (2026-11-30): Admin tracking cut to the feature backlog only. Experience log, expense
   tracker, session close-outs, and the Notion Decision Log are retired. Reversible: easy.
+- **D-090** (2026-11-30): Standing spend limit of $50 per month without asking; over that, Kent
+  gets an immediate notification for sign-off. Build sessions run daily and work runs in two
+  parallel tracks (app; site and design). Reversible: easy.
