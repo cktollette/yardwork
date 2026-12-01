@@ -52,8 +52,17 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- (empty)
+- Apple agreement needs accepting. The first pipeline run (2026-12-01) queued build 14 and
+  scheduled its TestFlight submission, but Apple answered 403 "A required agreement is missing or
+  has expired" during TestFlight group setup. Build 14 may not reach TestFlight until this is done.
+  Steps: (1) sign in at developer.apple.com/account as the Account Holder and accept any pending
+  Program License Agreement banner; (2) in App Store Connect open Business (Agreements) and accept
+  anything pending; (3) check TestFlight for build 14. If it is not there an hour later, re-run
+  Actions > TestFlight > Run workflow. Agent sessions cannot see EAS or App Store Connect, so the
+  outcome of the build 14 submission is unverified:
+  https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/a0935c36-24b2-415d-a27c-c09f04b7a57e
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0
+- December 2026: $0 known. EAS builds this month: 1 (build 14, 2026-12-01). Agent sessions cannot
+  see the EAS plan or its billing; if the account is past its included builds, each build is billed.
