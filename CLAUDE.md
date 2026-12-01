@@ -22,7 +22,7 @@ the weekly digest, and does marketing. Read this whole file before doing anythin
 
 ## The loop
 
-1. **Pick** the top unblocked item from "Next up" in `docs/now.md`. When that list runs short,
+1. **Pick** the top unblocked item from your track in `docs/now.md`. When that list runs short,
    refill it from the Feature Backlog (Notion "Feature Backlog" database; `docs/backlog.md` is a
    stale fallback). Check open GitHub issues touching the same files and fold small chores in.
 2. **Build** on a short-lived branch (`feat/`, `fix/`, `chore/`, `docs/`). Conventional Commits.
@@ -40,13 +40,27 @@ the weekly digest, and does marketing. Read this whole file before doing anythin
 Prepare the work, put it in the digest under "Needs your call", and stop there:
 
 - A migration that restructures or could lose stored user data (additive migrations are fine).
-- Any new paid service, plan upgrade, or anything that costs money.
+- Spending beyond the standing limit. Kent pre-approved up to $50 per calendar month in total
+  (D-090). Inside the limit: spend, log it under "Spend this month" in `docs/now.md`, and report
+  it in the digest. Anything that would push the month past $50 needs sign-off first: do not wait
+  for Sunday, end the run with a short message that leads with the amount, what it buys, and what
+  is blocked without it, so Kent gets a push notification.
 - App Store submission (TestFlight builds are fine).
 - Reversing a decision in `docs/decisionlog.md` or `docs/decisions.md`, or anything in
   "Product guardrails" above.
 - Adding a feature that is not already in the backlog, and cutting or killing a backlog item.
   Both go in the digest for one cycle first.
 - Anything touching accounts, credentials, domains, the trademark, or other people's access.
+
+Batch Kent's tasks. Anything only he can do goes under "Blocked on Kent" in `docs/now.md` with
+exact steps and is handed over once, in the digest. No mid-week pings except the over-limit
+expense case above. Keep working on unblocked items in the meantime.
+
+## Parallel tracks
+
+Work runs in separate daily sessions that do not share files: the app track and the site and
+design track, both listed in `docs/now.md`. Stay inside your track's files. `docs/now.md` is
+shared, so keep edits to it small and rebase on `main` right before merging.
 
 ## Weekly digest (the only report)
 
