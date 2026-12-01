@@ -22,9 +22,9 @@ the weekly digest, and does marketing. Read this whole file before doing anythin
 
 ## The loop
 
-1. **Pick** the top unblocked item from the Feature Backlog (Notion, "Feature Backlog" database;
-   `docs/backlog.md` is a stale fallback). Check open GitHub issues touching the same files and
-   fold small chores in.
+1. **Pick** the top unblocked item from "Next up" in `docs/now.md`. When that list runs short,
+   refill it from the Feature Backlog (Notion "Feature Backlog" database; `docs/backlog.md` is a
+   stale fallback). Check open GitHub issues touching the same files and fold small chores in.
 2. **Build** on a short-lived branch (`feat/`, `fix/`, `chore/`, `docs/`). Conventional Commits.
    Tests ship with the change.
 3. **Review.** Any PR that changes app code gets an independent review by a separate agent that
@@ -50,7 +50,8 @@ Prepare the work, put it in the digest under "Needs your call", and stop there:
 
 ## Weekly digest (the only report)
 
-Short enough to read on a phone in two minutes. Five sections, skip any that are empty:
+Short enough to read on a phone in two minutes. Sections 3 to 5 come from the queues in
+`docs/now.md`. Five sections, skip any that are empty:
 
 1. **Shipped**: what is in the latest TestFlight build, with before/after screenshots when UI changed.
 2. **Up next**: the next two or three backlog items.
@@ -98,6 +99,7 @@ Agent sessions own design. Kent does not review frames.
 
 | Thing | Place |
 |---|---|
+| What to do next, digest queues | `docs/now.md` (keep it current in every PR) |
 | Feature backlog | Notion "Feature Backlog" database (source of truth) |
 | Decisions, new | `docs/decisions.md`, one line each, numbered from D-088 |
 | Decisions, history | `docs/decisionlog.md` (frozen; duplicate D-numbers exist, cite by title) |
