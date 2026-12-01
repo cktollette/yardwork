@@ -1,0 +1,106 @@
+name: TestFlight
+
+# Cuts a store-signed iOS build on EAS and hands it to TestFlight.
+#
+# - On demand: Actions tab -> TestFlight -> Run workflow (always builds).
+# - Weekly: Saturday morning US Central, so the build is on Kent's phone before
+#   the Sunday digest. The scheduled run skips itself when nothing that ships
+#   in the binary changed since the last EAS build, so idle weeks burn no build.
+#
+# Scope: TestFlight only. `--auto-submit` uploads the build to App Store
+# Connect, where it lands in TestFlight. It does NOT submit for App Store
+# review; that stays a manual step that needs Kent's yes (CLAUDE.md).
+#
+# The job does not wait for the build. EAS builds and submits on its own
+# servers (about 20 to 40 minutes); follow progress at the URL the build step
+# prints. Auth is the EXPO_TOKEN repo secret. The App Store Connect API key
+# lives in the EAS credential store, so no Apple secret is needed here.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '17 13 * * 6'
+
+# One TestFlight build at a time; a second trigger queues behind the first.
+concurrency:
+  group: testflight
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  testflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # Full history: the change gate diffs against the last built commit.
+          fetch-depth: 0
+
+      - name: Check EXPO_TOKEN is present
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN repo secret is missing or empty."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Manual runs always build. The scheduled run asks EAS which commit the
+      # latest production iOS build came from and builds only if something
+      # that ships in the binary changed since. Any doubt (no prior build,
+      # unknown commit, lookup failure) resolves to building.
+      - name: Decide whether to build
+        id: gate
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: |
+          if [ "$EVENT_NAME" != "schedule" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "Manual run: building."
+            exit 0
+          fi
+          last=$(npx --yes eas-cli@latest build:list --platform ios \
+            --build-profile production --limit 10 --json --non-interactive \
+            | jq -r '[.[] | select(.status != "ERRORED" and .status != "CANCELED")][0].gitCommitHash // empty') || last=""
+          if [ -z "$last" ] || ! git cat-file -e "$last^{commit}" 2>/dev/null; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "Could not resolve the last built commit ('$last'): building."
+            exit 0
+          fi
+          # Paths that end up in the binary. Docs, site and CI changes do not.
+          if git diff --quiet "$last" HEAD -- \
+            src App.tsx index.ts assets app.json app.config.js eas.json \
+            package.json package-lock.json; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "No app changes since the last build ($last): skipping."
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "App changes since the last build ($last): building."
+          fi
+
+      # Config plugins (Mapbox, HealthKit) are resolved from node_modules when
+      # eas-cli evaluates app.config.js, so dependencies must be installed.
+      - run: npm ci
+        if: steps.gate.outputs.build == 'true'
+
+      # eas-cli is not a project dependency (CLAUDE.md): use npx.
+      - name: Build on EAS and auto-submit to TestFlight
+        if: steps.gate.outputs.build == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: >
+          npx --yes eas-cli@latest build
+          --platform ios
+          --profile production
+          --non-interactive
+          --no-wait
+          --auto-submit
