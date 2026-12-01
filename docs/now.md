@@ -6,18 +6,21 @@ answered. Tracks run in parallel in separate daily sessions; stay inside your tr
 
 ## App track (files: `src/`, `App.tsx`, `app.json`, `eas.json`, `.github/`)
 
-1. Automated TestFlight pipeline: GitHub Actions runs `eas build` + `eas submit` for the
-   production profile on demand and on a weekly schedule. `EXPO_TOKEN` repo secret was added 2026-11-30.
-2. Product analytics + crash reporting (PostHog). First-party only. Needs the privacy policy
+TestFlight builds: `.github/workflows/testflight.yml`. Runs Saturdays 13:17 UTC when app files
+changed since the last EAS build, or on demand (Actions tab, or
+`gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
+It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
+
+1. Product analytics + crash reporting (PostHog). First-party only. Needs the privacy policy
    update from the site track and an App Store privacy label change (label change is Kent's call).
    The event that matters: mow saved. Target: mows per active user per month becomes measurable.
-3. In-app feedback button on Profile, landing somewhere agent sessions can read.
-4. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
+2. In-app feedback button on Profile, landing somewhere agent sessions can read.
+3. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
-5. Implement the Home screen spec from the design track once it lands in `docs/design/`, plus the
+4. Implement the Home screen spec from the design track once it lands in `docs/design/`, plus the
    queued native pair: app icon wiring and splash flip to white. Fold in issue #74 if the
    instructions screen is touched.
-6. Automated UI smoke flows so screenshots can go in the digest.
+5. Automated UI smoke flows so screenshots can go in the digest.
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
