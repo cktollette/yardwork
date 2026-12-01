@@ -6,7 +6,7 @@ to the queues. The weekly digest session reports the queues to Kent, then clears
 ## Next up (ordered)
 
 1. Automated TestFlight pipeline: GitHub Actions runs `eas build` + `eas submit` for the
-   production profile on demand and on a weekly schedule. Blocked on Kent: `EXPO_TOKEN` repo secret.
+   production profile on demand and on a weekly schedule. `EXPO_TOKEN` repo secret was added 2026-11-30.
 2. Product analytics + crash reporting (PostHog). First-party only. Must ship with a privacy
    policy update on the site and an App Store privacy label change (label change is Kent's call).
    The event that matters: mow saved. Target: mows per active user per month becomes measurable.
@@ -33,6 +33,4 @@ to the queues. The weekly digest session reports the queues to Kent, then clears
 
 ## Blocked on Kent
 
-- `EXPO_TOKEN` secret in GitHub repo settings (unblocks item 1).
-- Network setting that lets agent sessions install npm packages (lets sessions run tests locally
-  instead of waiting on CI for every check).
+- (empty)
