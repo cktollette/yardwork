@@ -11,10 +11,13 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Product analytics + crash reporting (PostHog). First-party only. BLOCKED on two things: the
-   privacy policy update from the site track (site item 1; the live policy still says "No
-   analytics. No crash reporting.") and the App Store privacy label change (see Needs your call).
-   The event that matters: mow saved. Target: mows per active user per month becomes measurable.
+1. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
+   privacy label change on 2026-12-02 (D-093). BLOCKED on one thing: the privacy policy update
+   from the site track (site item 1; the live policy still says "No analytics. No crash
+   reporting."). The policy merges before the analytics build ships. Scope approved: anonymous
+   usage events and crash data, not linked to identity, not used for tracking, no name, email,
+   address, or precise location. The event that matters: mow saved. Target: mows per active user
+   per month becomes measurable. Native dependency, so batch it with the queued native work.
 2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
 3. Implement the Home screen spec: `docs/design/home.md` (Figma linked there). JS only, no native
@@ -81,10 +84,7 @@ nothing below rests on them.
 
 ## Needs your call
 
-- App Store privacy label for analytics. Shipping PostHog (app track item 1) means the label
-  changes from "Data Not Collected" to declaring Usage Data (product interaction) and Diagnostics
-  (crash data), not linked to identity, not used for tracking. Yes or no. Without a yes, analytics
-  stays unbuilt and the one metric stays unmeasurable.
+- (empty)
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
@@ -103,6 +103,12 @@ nothing below rests on them.
   POP/IMAP > add your connected Gmail address as a forwarding address and confirm it; (3) create a
   filter for subject "Klippa feedback" that forwards to it. After that, the digest session can
   search `subject:"Klippa feedback"` and fold tester feedback into Recommended adds.
+
+- App Privacy answers in App Store Connect, when the analytics build ships (not before, the label
+  must match the binary). Approved 2026-12-02 (D-093). Steps: App Store Connect > Klippa > App
+  Privacy > Edit. Data types: Usage Data > Product Interaction, and Diagnostics > Crash Data. For
+  each: purpose Analytics (Crash Data also App Functionality), linked to the user: No, used for
+  tracking: No. The session that ships analytics confirms these against what the SDK sends.
 
 ## Spend this month (limit: $50 without asking)
 

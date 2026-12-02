@@ -22,3 +22,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   and a privacy label change, and email needs neither and no new dependency. Cost: agents read it
   only once the inbox is forwarded (Blocked on Kent), and a sender's own email address reaches
   us, which the policy's Contact section should say in one sentence (site track). Reversible: easy.
+- **D-093** (2026-12-02): Kent approved first-party product analytics and crash reporting
+  (PostHog) and the App Store privacy label moving from "Data Not Collected" to Usage Data
+  (product interaction) and Diagnostics (crash data), not linked to identity, not used for
+  tracking. Reverses the "No analytics. No crash reporting." stance; the privacy policy changes
+  before the build ships. Data is still never sold. Reason: the one metric is unmeasurable
+  without it. Reversible: easy (remove the SDK, restore the label).
