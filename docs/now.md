@@ -36,7 +36,11 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free).
 
-Shipped since the last digest (not yet in a TestFlight build until the next pipeline run):
+Latest TestFlight build: 1.0.0 (15), cut 2026-12-02. Kent confirmed the EAS submission finished
+and the build is in TestFlight, so the pipeline works end to end now that the Free Apps agreement
+is accepted. Build 14 never landed.
+
+Shipped since the last digest (in build 15):
 
 - Send feedback row on Profile (D-092). Opens the user's mail app on a prefilled email to
   klippaapp@gmail.com with one diagnostics line (app version, iOS version). No server, no data
@@ -94,14 +98,9 @@ nothing below rests on them.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- Check TestFlight for build 15. Kent accepted the Free Apps agreement on 2026-12-02 and reported
-  build 14 never reached TestFlight. Build 15 was queued the same day (includes the Send feedback
-  row); this time the pipeline log shows no 403 during TestFlight setup. Agent sessions cannot see
-  EAS or App Store Connect, so the outcome is unverified:
-  https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/0cbc9713-15e7-4dd4-bb55-a9ee85672381
-  Not needed yet: bank account and tax forms (Paid Apps Agreement). Needed before Pro is built,
-  since in-app purchases do not load without it.
-
+- Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
+  yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
+  take a few days to process it.
 - App Privacy answers in App Store Connect, when the analytics build ships (not before, the label
   must match the binary). Approved 2026-12-02 (D-093). Steps: App Store Connect > Klippa > App
   Privacy > Edit. Data types: Usage Data > Product Interaction, and Diagnostics > Crash Data. For
