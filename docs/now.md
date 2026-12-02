@@ -47,6 +47,12 @@ Shipped since the last digest (not yet in a TestFlight build until the next pipe
   Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
   are told apart by send date for now.
 
+Reading tester feedback: Kent connected klippaapp@gmail.com as a second Gmail connector on
+2026-12-02 (read confirmed that day in a live session; not yet confirmed in a scheduled run). Two
+Gmail connectors are attached, so pick the one whose tool description says "Account address:
+klippaapp@gmail.com" and search `subject:"Klippa feedback"`. The digest session folds what it
+finds into Recommended adds. Read only: do not send, label, or delete in that inbox.
+
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
 1. Privacy policy update on the site covering first-party product analytics and crash reports,
@@ -95,14 +101,6 @@ nothing below rests on them.
   https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/0cbc9713-15e7-4dd4-bb55-a9ee85672381
   Not needed yet: bank account and tax forms (Paid Apps Agreement). Needed before Pro is built,
   since in-app purchases do not load without it.
-
-- Make the feedback inbox readable by agent sessions. The in-app Send feedback row emails
-  klippaapp@gmail.com. The Gmail connected to agent sessions shows no mail delivered to that
-  address, so it looks like a different account, and feedback will sit unread by agents until one
-  of these is done. Recommended: (1) sign in to klippaapp@gmail.com; (2) Settings > Forwarding and
-  POP/IMAP > add your connected Gmail address as a forwarding address and confirm it; (3) create a
-  filter for subject "Klippa feedback" that forwards to it. After that, the digest session can
-  search `subject:"Klippa feedback"` and fold tester feedback into Recommended adds.
 
 - App Privacy answers in App Store Connect, when the analytics build ships (not before, the label
   must match the binary). Approved 2026-12-02 (D-093). Steps: App Store Connect > Klippa > App
