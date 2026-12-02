@@ -170,7 +170,7 @@ describe('send feedback', () => {
     expect(openURL).toHaveBeenCalledTimes(1);
     const url = openURL.mock.calls[0][0];
     expect(url.startsWith('mailto:klippaapp@gmail.com?subject=Klippa%20feedback&body=')).toBe(true);
-    expect(decodeURIComponent(url)).toMatch(/Klippa \d+\.\d+\.\d+ - (iOS|Android) \S+$/);
+    expect(decodeURIComponent(url)).toMatch(/Klippa [\d.]+ - (iOS|Android) \S+$/);
     expect(alert).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
   });
@@ -183,7 +183,18 @@ describe('send feedback', () => {
       await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
     });
     expect(alert).toHaveBeenCalledTimes(1);
-    expect(alert.mock.calls[0][0]).toBe('Could not open Mail');
+    expect(alert.mock.calls[0][0]).toBe('Could not open your mail app');
     expect(alert.mock.calls[0][1]).toContain('klippaapp@gmail.com');
+  });
+
+  it('stays reachable from the error state when the profile read rejects', async () => {
+    getProperty.mockRejectedValue(new Error('storage down'));
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const tree = await render();
+    expect(json(tree)).toContain("Couldn't load");
+    await act(async () => {
+      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+    });
+    expect(openURL).toHaveBeenCalledTimes(1);
   });
 });

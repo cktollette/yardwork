@@ -13,7 +13,7 @@ describe('feedback mailto', () => {
   });
 
   it('leaves room to type above the diagnostics line', () => {
-    expect(feedbackBody(context)).toBe('\n\n\n--\nKlippa 1.0.0 - iOS 18.2');
+    expect(feedbackBody(context)).toBe('\r\n\r\n\r\n--\r\nKlippa 1.0.0 - iOS 18.2');
   });
 
   it('addresses the public contact address with an encoded subject and body', () => {
@@ -22,7 +22,8 @@ describe('feedback mailto', () => {
     const body = decodeURIComponent(url.split('&body=')[1]);
     expect(body).toBe(feedbackBody(context));
     // Nothing raw that would break the query string.
-    expect(url.split('?')[1]).not.toMatch(/[\s\n]/);
+    expect(url.split('?')[1]).not.toMatch(/\s/);
+    expect(url).toContain('%0D%0A');
   });
 
   it('encodes characters that would otherwise split the query', () => {
@@ -33,6 +34,6 @@ describe('feedback mailto', () => {
 
   it('is ASCII only', () => {
     expect(buildFeedbackMailto(context)).toMatch(/^[\x20-\x7E]+$/);
-    expect(feedbackBody(context)).toMatch(/^[\x0A\x20-\x7E]+$/);
+    expect(feedbackBody(context)).toMatch(/^[\x0A\x0D\x20-\x7E]+$/);
   });
 });

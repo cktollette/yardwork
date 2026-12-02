@@ -26,9 +26,13 @@ export function feedbackDiagnosticsLine({ appVersion, osName, osVersion }: Feedb
   return `Klippa ${appVersion} - ${osName} ${osVersion}`;
 }
 
-/** Body prefill: blank space to type in, then the diagnostics line under a rule. */
+/**
+ * Body prefill: blank space to type in, then the diagnostics line under a rule.
+ * Line breaks are CRLF, which is what RFC 6068 specifies for mailto bodies and
+ * what third-party mail apps handle most consistently.
+ */
 export function feedbackBody(context: FeedbackContext): string {
-  return `\n\n\n--\n${feedbackDiagnosticsLine(context)}`;
+  return `\r\n\r\n\r\n--\r\n${feedbackDiagnosticsLine(context)}`;
 }
 
 /** The full mailto: URL, subject and body percent-encoded. */

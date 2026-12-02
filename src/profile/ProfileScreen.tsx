@@ -53,7 +53,7 @@ function SectionRow({
 
 /**
  * Opens the user's mail app on a prefilled feedback email. Nothing is sent by the
- * app itself. If no mail app can take the link, say so and show the address
+ * app itself. If no app handles mailto: at all, say so and show the address
  * (failures are never silent).
  */
 async function sendFeedback(): Promise<void> {
@@ -65,8 +65,17 @@ async function sendFeedback(): Promise<void> {
   try {
     await Linking.openURL(url);
   } catch {
-    Alert.alert('Could not open Mail', `Email us at ${FEEDBACK_EMAIL} and tell us what to fix.`);
+    Alert.alert('Could not open your mail app', `Email us at ${FEEDBACK_EMAIL} and tell us what to fix.`);
   }
+}
+
+/** The feedback row in its own card, so it does not read as a fifth navigation section. */
+function FeedbackCard() {
+  return (
+    <Card>
+      <SectionRow title="Send feedback" subtitle="Email the Klippa team" onPress={sendFeedback} />
+    </Card>
+  );
 }
 
 export default function ProfileScreen({ navigation }: Props) {
@@ -86,7 +95,17 @@ export default function ProfileScreen({ navigation }: Props) {
   );
 
   // A rejected read surfaces the error state instead of hanging on blank.
-  if (status === 'error') return <ErrorState onRetry={reload} />;
+  // Feedback stays reachable here: a failed load is when it is most needed.
+  if (status === 'error') {
+    return (
+      <View style={styles.container}>
+        <ErrorState onRetry={reload} />
+        <View style={styles.errorFooter}>
+          <FeedbackCard />
+        </View>
+      </View>
+    );
+  }
   // First read in flight: render nothing rather than flash the fallback state.
   if (data === null) return <View style={styles.container} />;
   const { property, mows, equipmentCount } = data;
@@ -177,14 +196,7 @@ export default function ProfileScreen({ navigation }: Props) {
         />
       </Card>
 
-      {/* Feedback: its own card so it does not read as a fifth navigation section. */}
-      <Card>
-        <SectionRow
-          title="Send feedback"
-          subtitle="Email the Klippa team"
-          onPress={sendFeedback}
-        />
-      </Card>
+      <FeedbackCard />
 
       {sheetOpen && (
         <LocationSheet
@@ -200,6 +212,7 @@ export default function ProfileScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.lg, gap: spacing.lg },
+  errorFooter: { padding: spacing.lg },
   header: { gap: spacing.xs },
   name: { fontSize: typography.titleLarge, fontWeight: '700', color: colors.ink },
   locationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },

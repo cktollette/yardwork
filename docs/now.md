@@ -21,7 +21,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    or storage changes: hero streak on the ground with a status pill, one primary button that swaps
    between `Start a mow` and `Share last mow`, gated sq ft ring, new `track` token, cool `border`,
    MOW button ring, selected chips to `primary`. Flag it in the digest as a risky UI change (see
-   the spec's device checklist). Then the queued native pair: app icon wiring and splash flip to
+   the spec's device checklist). Then the queued native batch: build number in the feedback diagnostics line (needs
+   `expo-application`), app icon wiring and splash flip to
    white. Fold in issue #74 if the instructions screen is touched.
 4. Automated UI smoke flows so screenshots can go in the digest.
 5. Log a past mow: a timer-free entry point on Home that reuses the manual path from
@@ -37,13 +38,18 @@ Shipped since the last digest (not yet in a TestFlight build until the next pipe
 - Send feedback row on Profile (D-092). Opens the user's mail app on a prefilled email to
   klippaapp@gmail.com with one diagnostics line (app version, iOS version). No server, no data
   collected in-app, JS only. Verified by types, unit tests, and CI only. Device check for Kent:
-  tap Profile > Send feedback, confirm Mail opens with the subject and the version line; if Mail
-  is not set up, confirm the "Could not open Mail" alert shows the address.
+  tap Profile > Send feedback and confirm your mail app opens with the subject and the version
+  line. If Mail has no account, iOS shows its own setup screen (expected). The "Could not open
+  your mail app" alert only appears when Mail is deleted and no other default mail app is set.
+  Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
+  are told apart by send date for now.
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
 1. Privacy policy update on the site covering first-party product analytics and crash reports,
    ready before the app track ships analytics. Keep the never-sold commitment.
+   In the same edit, add one sentence to Contact: if you email us (including from the app's Send
+   feedback row) we receive your email address and use it only to reply (D-092).
 2. Privacy trust page on getklippa.com (backlog, v1, S).
 3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Follow the
    format and the system decisions in `docs/design/home.md`; add frames to the same Figma file.
