@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import appConfig from '../../app.json';
 import Card from '../components/Card';
 import ErrorState from '../components/ErrorState';
 import StatRing from '../components/StatRing';
@@ -10,6 +11,7 @@ import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositori
 import type { RootTabScreenProps } from '../mow/navigation';
 import { deriveStats } from '../stats/deriveStats';
 import { colors, radii, spacing, typography } from '../theme';
+import { FEEDBACK_EMAIL, buildFeedbackMailto } from './feedback';
 import LocationSheet from './LocationSheet';
 import PencilIcon from './PencilIcon';
 import { resolveCountryName } from './location';
@@ -47,6 +49,24 @@ function SectionRow({
       <Text style={styles.chevron}>{'>'}</Text>
     </Pressable>
   );
+}
+
+/**
+ * Opens the user's mail app on a prefilled feedback email. Nothing is sent by the
+ * app itself. If no mail app can take the link, say so and show the address
+ * (failures are never silent).
+ */
+async function sendFeedback(): Promise<void> {
+  const url = buildFeedbackMailto({
+    appVersion: appConfig.expo.version,
+    osName: Platform.OS === 'ios' ? 'iOS' : 'Android',
+    osVersion: String(Platform.Version),
+  });
+  try {
+    await Linking.openURL(url);
+  } catch {
+    Alert.alert('Could not open Mail', `Email us at ${FEEDBACK_EMAIL} and tell us what to fix.`);
+  }
 }
 
 export default function ProfileScreen({ navigation }: Props) {
@@ -154,6 +174,15 @@ export default function ProfileScreen({ navigation }: Props) {
           title="Garage"
           subtitle={garageSubtitle(equipmentCount)}
           onPress={() => navigation.navigate('Garage')}
+        />
+      </Card>
+
+      {/* Feedback: its own card so it does not read as a fifth navigation section. */}
+      <Card>
+        <SectionRow
+          title="Send feedback"
+          subtitle="Email the Klippa team"
+          onPress={sendFeedback}
         />
       </Card>
 

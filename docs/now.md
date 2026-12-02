@@ -11,26 +11,34 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Product analytics + crash reporting (PostHog). First-party only. Needs the privacy policy
-   update from the site track and an App Store privacy label change (label change is Kent's call).
+1. Product analytics + crash reporting (PostHog). First-party only. BLOCKED on two things: the
+   privacy policy update from the site track (site item 1; the live policy still says "No
+   analytics. No crash reporting.") and the App Store privacy label change (see Needs your call).
    The event that matters: mow saved. Target: mows per active user per month becomes measurable.
-2. In-app feedback button on Profile, landing somewhere agent sessions can read.
-3. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
+2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
-4. Implement the Home screen spec: `docs/design/home.md` (Figma linked there). JS only, no native
+3. Implement the Home screen spec: `docs/design/home.md` (Figma linked there). JS only, no native
    or storage changes: hero streak on the ground with a status pill, one primary button that swaps
    between `Start a mow` and `Share last mow`, gated sq ft ring, new `track` token, cool `border`,
    MOW button ring, selected chips to `primary`. Flag it in the digest as a risky UI change (see
    the spec's device checklist). Then the queued native pair: app icon wiring and splash flip to
    white. Fold in issue #74 if the instructions screen is touched.
-5. Automated UI smoke flows so screenshots can go in the digest.
-6. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+4. Automated UI smoke flows so screenshots can go in the digest.
+5. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done.
-7. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+6. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free).
+
+Shipped since the last digest (not yet in a TestFlight build until the next pipeline run):
+
+- Send feedback row on Profile (D-092). Opens the user's mail app on a prefilled email to
+  klippaapp@gmail.com with one diagnostics line (app version, iOS version). No server, no data
+  collected in-app, JS only. Verified by types, unit tests, and CI only. Device check for Kent:
+  tap Profile > Send feedback, confirm Mail opens with the subject and the version line; if Mail
+  is not set up, confirm the "Could not open Mail" alert shows the address.
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
@@ -67,7 +75,10 @@ nothing below rests on them.
 
 ## Needs your call
 
-- (empty)
+- App Store privacy label for analytics. Shipping PostHog (app track item 1) means the label
+  changes from "Data Not Collected" to declaring Usage Data (product interaction) and Diagnostics
+  (crash data), not linked to identity, not used for tracking. Yes or no. Without a yes, analytics
+  stays unbuilt and the one metric stays unmeasurable.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
@@ -80,6 +91,14 @@ nothing below rests on them.
   Actions > TestFlight > Run workflow. Agent sessions cannot see EAS or App Store Connect, so the
   outcome of the build 14 submission is unverified:
   https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/a0935c36-24b2-415d-a27c-c09f04b7a57e
+
+- Make the feedback inbox readable by agent sessions. The in-app Send feedback row emails
+  klippaapp@gmail.com. The Gmail connected to agent sessions shows no mail delivered to that
+  address, so it looks like a different account, and feedback will sit unread by agents until one
+  of these is done. Recommended: (1) sign in to klippaapp@gmail.com; (2) Settings > Forwarding and
+  POP/IMAP > add your connected Gmail address as a forwarding address and confirm it; (3) create a
+  filter for subject "Klippa feedback" that forwards to it. After that, the digest session can
+  search `subject:"Klippa feedback"` and fold tester feedback into Recommended adds.
 
 ## Spend this month (limit: $50 without asking)
 

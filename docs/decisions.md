@@ -16,3 +16,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   populated Home that swaps with the week (start a mow, then share it); cards are border-only and
   shadows stay on floating chrome; selected chips fill `primary`, not `greenLight`; new `track`
   token and a cool `border`; MOW button gets a `greenLight` ring. Reversible: easy.
+- **D-092** (2026-12-02): In-app feedback is a prefilled email (`mailto:` to klippaapp@gmail.com)
+  from a Profile row, not a form posting to a server. Reason: the live privacy policy says we
+  operate no servers and collect nothing in-app; a feedback endpoint would need a policy change
+  and a privacy label change, and email needs neither and no new dependency. Cost: agents read it
+  only once the inbox is forwarded (Blocked on Kent). Reversible: easy.
