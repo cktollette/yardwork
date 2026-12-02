@@ -24,6 +24,13 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    the spec's device checklist). Then the queued native pair: app icon wiring and splash flip to
    white. Fold in issue #74 if the instructions screen is touched.
 5. Automated UI smoke flows so screenshots can go in the digest.
+6. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+   unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
+   above are done.
+7. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+   streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
+   priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
+   Tier follows the guardrail (celebration is Pro; base share card stays free).
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
@@ -42,14 +49,6 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 Market scan 2026-12-01 (monthly). Forum and Reddit threads could not be read this run, so
 nothing below rests on them.
 
-- Log a past mow: a timer-free entry point on Home that reuses the manual path from unfinished-mow
-  recovery. Track, v1, S. Why: lost and undatable entries are the top complaint in Yard Mastery
-  reviews, and Strava says 78% of its users now record phone-only and just made start-and-save work
-  offline; a mow we fail to capture is a mow not logged. Today the only manual path is the recovery
-  prompt (checked by grep, not on device).
-  Sources: https://apps.apple.com/us/app/yard-mastery-lawn-care-app/id1502311686?see-all=reviews -
-  https://the5krunner.com/2026/12/01/quick-read-strava-year-in-sport/ -
-  https://9to5mac.com/2026/10/22/strava-revamps-route-discovery-with-smarter-search-offline-improvements-more/
 - Pre-emergent application as a job type on the session record (product name, rate, watered in),
   counting toward the streak like leaf cleanup. Track, v1, S. Must be in TestFlight by mid-February.
   Why: DFW Bermuda and Zoysia are dormant through January (no mowing, irrigation, or fertilizer), and
@@ -60,14 +59,6 @@ nothing below rests on them.
   Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
   https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar -
   https://www.getsunday.com/shed/sunday-way/introducing-the-new-sunday-app
-- Season Recap card: pull a slim slice of Year in Review (v1.5, L) forward. One share card built from
-  stats we already derive (mows, hours, sq ft, longest streak), offered in January while turf is
-  dormant. Prove, v1, M. Tier follows the guardrail (celebration is Pro; base share card stays free).
-  Why: Year in Review was pencilled for a November ship and missed it; The Grint shipped an always-on
-  Highlights view in September, and Strava's personal recap is reported subscriber-only since 2025
-  (secondhand source), so the pattern is proven as a paid celebration.
-  Sources: https://thegrint.com/range/subcategory/app-updates -
-  https://www.runandgrow.com/blog/strava-year-in-sport
 
 ## Proposed cuts (for the digest)
 
