@@ -44,10 +44,10 @@ Shipped since the last digest (in build 15):
 
 - Send feedback row on Profile (D-092). Opens the user's mail app on a prefilled email to
   klippaapp@gmail.com with one diagnostics line (app version, iOS version). No server, no data
-  collected in-app, JS only. Verified by types, unit tests, and CI only. Device check for Kent:
-  tap Profile > Send feedback and confirm your mail app opens with the subject and the version
-  line. If Mail has no account, iOS shows its own setup screen (expected). The "Could not open
-  your mail app" alert only appears when Mail is deleted and no other default mail app is set.
+  collected in-app, JS only. Device check by Kent on build 15, 2026-12-02: the row opens his
+  mail app with the prefilled draft. Delivery is not confirmed: his send from a Yahoo account
+  failed on the Yahoo side and nothing has arrived in klippaapp@gmail.com yet. Next session:
+  search the Klippa inbox for `subject:"Klippa feedback"` and note here once one has arrived.
   Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
   are told apart by send date for now.
 
