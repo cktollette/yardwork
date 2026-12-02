@@ -12,3 +12,7 @@ One line per decision: number, date, the call, reversibility. History before D-0
 - **D-090** (2026-11-30): Standing spend limit of $50 per month without asking; over that, Kent
   gets an immediate notification for sign-off. Build sessions run daily and work runs in two
   parallel tracks (app; site and design). Reversible: easy.
+- **D-091** (2026-12-01): Home screen design calls (`docs/design/home.md`). One filled action on
+  populated Home that swaps with the week (start a mow, then share it); cards are border-only and
+  shadows stay on floating chrome; selected chips fill `primary`, not `greenLight`; new `track`
+  token and a cool `border`; MOW button gets a `greenLight` ring. Reversible: easy.
