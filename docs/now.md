@@ -17,24 +17,22 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 2. In-app feedback button on Profile, landing somewhere agent sessions can read.
 3. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
-4. Implement the Home screen spec from the design track once it lands in `docs/design/`, plus the
-   queued native pair: app icon wiring and splash flip to white. Fold in issue #74 if the
-   instructions screen is touched.
+4. Implement the Home screen spec: `docs/design/home.md` (Figma linked there). JS only, no native
+   or storage changes: hero streak on the ground with a status pill, one primary button that swaps
+   between `Start a mow` and `Share last mow`, gated sq ft ring, new `track` token, cool `border`,
+   MOW button ring, selected chips to `primary`. Flag it in the digest as a risky UI change (see
+   the spec's device checklist). Then the queued native pair: app icon wiring and splash flip to
+   white. Fold in issue #74 if the instructions screen is touched.
 5. Automated UI smoke flows so screenshots can go in the digest.
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
-1. Home screen hierarchy pass: produce the spec the app track will build. Inputs are
-   `docs/design-audit.md` and the Design section of `CLAUDE.md`. Output is `docs/design/home.md`
-   (layout, hierarchy, tokens, states, copy) plus Figma frames if the Figma connector is available.
-   Open questions from September: a dominant celebratory action on populated Home, card elevation
-   on white (shadow vs border weight), selected-chip fill, ring number size, StatRing empty-track
-   visibility on white, the MOW button ring.
-2. Privacy policy update on the site covering first-party product analytics and crash reports,
+1. Privacy policy update on the site covering first-party product analytics and crash reports,
    ready before the app track ships analytics. Keep the never-sold commitment.
-3. Privacy trust page on getklippa.com (backlog, v1, S).
-4. Specs for the next screens after Home, in this order: Save Mow, Mow Detail, Stats, Profile.
-5. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
+2. Privacy trust page on getklippa.com (backlog, v1, S).
+3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Follow the
+   format and the system decisions in `docs/design/home.md`; add frames to the same Figma file.
+4. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
 
 ## Recommended adds (for the digest)
 
