@@ -1,3 +1,4 @@
+import { Alert, Linking } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { Mow, Property } from '../mow/models';
 import ProfileScreen from './ProfileScreen';
@@ -149,5 +150,51 @@ describe('ProfileScreen — load error', () => {
     const t = await render();
     expect(json(t)).toContain("Couldn't load");
     expect(json(t)).toContain('Retry');
+  });
+});
+
+describe('send feedback', () => {
+  beforeEach(() => {
+    getProperty.mockResolvedValue(emptyProperty);
+    listMows.mockResolvedValue([]);
+    listEquipment.mockResolvedValue([]);
+  });
+
+  it('opens a prefilled email to the contact address and navigates nowhere', async () => {
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const tree = await render();
+    await act(async () => {
+      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+    });
+    expect(openURL).toHaveBeenCalledTimes(1);
+    const url = openURL.mock.calls[0][0];
+    expect(url.startsWith('mailto:klippaapp@gmail.com?subject=Klippa%20feedback&body=')).toBe(true);
+    expect(decodeURIComponent(url)).toMatch(/Klippa [\d.]+ - (iOS|Android) \S+$/);
+    expect(alert).not.toHaveBeenCalled();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('tells the user the address when no mail app can open the link', async () => {
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const tree = await render();
+    await act(async () => {
+      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+    });
+    expect(alert).toHaveBeenCalledTimes(1);
+    expect(alert.mock.calls[0][0]).toBe('Could not open your mail app');
+    expect(alert.mock.calls[0][1]).toContain('klippaapp@gmail.com');
+  });
+
+  it('stays reachable from the error state when the profile read rejects', async () => {
+    getProperty.mockRejectedValue(new Error('storage down'));
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const tree = await render();
+    expect(json(tree)).toContain("Couldn't load");
+    await act(async () => {
+      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+    });
+    expect(openURL).toHaveBeenCalledTimes(1);
   });
 });
