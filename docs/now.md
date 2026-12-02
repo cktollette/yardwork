@@ -88,15 +88,13 @@ nothing below rests on them.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- Apple agreement needs accepting. The first pipeline run (2026-12-01) queued build 14 and
-  scheduled its TestFlight submission, but Apple answered 403 "A required agreement is missing or
-  has expired" during TestFlight group setup. Build 14 may not reach TestFlight until this is done.
-  Steps: (1) sign in at developer.apple.com/account as the Account Holder and accept any pending
-  Program License Agreement banner; (2) in App Store Connect open Business (Agreements) and accept
-  anything pending; (3) check TestFlight for build 14. If it is not there an hour later, re-run
-  Actions > TestFlight > Run workflow. Agent sessions cannot see EAS or App Store Connect, so the
-  outcome of the build 14 submission is unverified:
-  https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/a0935c36-24b2-415d-a27c-c09f04b7a57e
+- Check TestFlight for build 14. Kent accepted the Free Apps agreement on 2026-12-02 and it shows
+  Active, which should clear the 403 "A required agreement is missing or has expired" from the
+  first pipeline run. Agent sessions cannot see EAS or App Store Connect, so whether build 14
+  landed is unverified. If it is not in TestFlight, do nothing: the Saturday pipeline run cuts the
+  next build (app files changed since build 14) and its submission will show whether the fix held.
+  Not needed yet: bank account and tax forms (Paid Apps Agreement). Needed before Pro is built,
+  since in-app purchases do not load without it.
 
 - Make the feedback inbox readable by agent sessions. The in-app Send feedback row emails
   klippaapp@gmail.com. The Gmail connected to agent sessions shows no mail delivered to that
