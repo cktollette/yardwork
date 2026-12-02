@@ -88,11 +88,11 @@ nothing below rests on them.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- Check TestFlight for build 14. Kent accepted the Free Apps agreement on 2026-12-02 and it shows
-  Active, which should clear the 403 "A required agreement is missing or has expired" from the
-  first pipeline run. Agent sessions cannot see EAS or App Store Connect, so whether build 14
-  landed is unverified. If it is not in TestFlight, do nothing: the Saturday pipeline run cuts the
-  next build (app files changed since build 14) and its submission will show whether the fix held.
+- Check TestFlight for build 15. Kent accepted the Free Apps agreement on 2026-12-02 and reported
+  build 14 never reached TestFlight. Build 15 was queued the same day (includes the Send feedback
+  row); this time the pipeline log shows no 403 during TestFlight setup. Agent sessions cannot see
+  EAS or App Store Connect, so the outcome is unverified:
+  https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/0cbc9713-15e7-4dd4-bb55-a9ee85672381
   Not needed yet: bank account and tax forms (Paid Apps Agreement). Needed before Pro is built,
   since in-app purchases do not load without it.
 
@@ -106,5 +106,6 @@ nothing below rests on them.
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0 known. EAS builds this month: 1 (build 14, 2026-12-01). Agent sessions cannot
+- December 2026: $0 known. EAS builds this month: 2 (build 14, 2026-12-01; build 15,
+  2026-12-02). Agent sessions cannot
   see the EAS plan or its billing; if the account is past its included builds, each build is billed.
