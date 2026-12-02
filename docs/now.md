@@ -115,3 +115,5 @@ nothing below rests on them.
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here.
+- Coming: Apple Developer Program membership is current through 2027-07-18 (Kent, 2026-12-02).
+  Renewal is $99, over the standing limit, so it goes to Needs your call in June 2027.
