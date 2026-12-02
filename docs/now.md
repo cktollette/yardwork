@@ -106,6 +106,8 @@ nothing below rests on them.
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0 known. EAS builds this month: 2 (build 14, 2026-12-01; build 15,
-  2026-12-02). Agent sessions cannot
-  see the EAS plan or its billing; if the account is past its included builds, each build is billed.
+- December 2026: $0. EAS builds this month: 2 of 15 included iOS builds (build 14, 2026-12-01;
+  build 15, 2026-12-02). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+  and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
+  on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
+  billing page; count builds here.
