@@ -14,8 +14,9 @@ export type StatCell = {
 
 type Props = {
   /**
-   * 2 to 4 cells. The row is data-driven: to omit a stat, leave its cell out of
-   * the array (never pass an empty value).
+   * 1 to 4 cells (a lone cell only when a screen's other stats have no data
+   * yet, e.g. Mow saved with no lawn). The row is data-driven: to omit a
+   * stat, leave its cell out of the array (never pass an empty value).
    */
   cells: StatCell[];
   /** What the row sits on; picks the divider token. Default `surface` (in a card). */
@@ -34,8 +35,8 @@ export default function StatRow({
   valueSize = typography.statValue,
   style,
 }: Props) {
-  if (__DEV__ && (cells.length < 2 || cells.length > 4)) {
-    console.warn(`[StatRow] expected 2 to 4 cells, got ${cells.length}`);
+  if (__DEV__ && (cells.length < 1 || cells.length > 4)) {
+    console.warn(`[StatRow] expected 1 to 4 cells, got ${cells.length}`);
   }
   const dividerColor = on === 'ground' ? colors.hairlineOnGround : colors.hairlineOnSurface;
   return (
