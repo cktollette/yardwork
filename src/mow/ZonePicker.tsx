@@ -39,6 +39,7 @@ export default function ZonePicker({ zones, selectedIds, onToggle, disabled = fa
             selected={isSelected}
             onPress={() => onToggle(zone.id)}
             disabled={disabled || locked}
+            role="checkbox"
           />
         );
       })}

@@ -374,6 +374,58 @@ describe('SaveMowScreen - after a save', () => {
     expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
   });
 
+  it('two presses in one frame write exactly one mow', async () => {
+    const tree = await renderSave(600);
+    await act(async () => {
+      const save = tree.root.findByProps({ label: 'Save mow' });
+      save.props.onPress();
+      save.props.onPress(); // same render: the disabled state has not landed yet
+    });
+
+    expect(mowRepository.saveMow).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed write releases the guard: the next Save goes through', async () => {
+    mowRepository.saveMow.mockRejectedValueOnce(new Error('disk full'));
+    const tree = await renderSave(600);
+    await pressSave(tree);
+    await pressSave(tree);
+
+    expect(mowRepository.saveMow).toHaveBeenCalledTimes(2);
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+  });
+
+  it('a failed prefill read leaves the form usable: Save writes a plain whole-lawn mow', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mowRepository.listMows.mockRejectedValue(new Error('disk'));
+    propertyRepository.getOrCreateDefault.mockResolvedValue({
+      id: 'prop-1',
+      zones: [
+        { id: 'z1', name: 'Front', areaSqFt: 100 },
+        { id: 'z2', name: 'Back', areaSqFt: 100 },
+      ],
+    });
+    const tree = await renderSave(600);
+
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('prefill read failed'));
+    expect(tree.root.findByProps({ label: 'Save mow' }).props.disabled).toBe(false);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Set height of cut' })).toBeTruthy();
+
+    await pressSave(tree);
+    const payload = (mowRepository.saveMow as jest.Mock).mock.calls[0][0];
+    expect('zoneIds' in payload).toBe(false);
+    expect('hocInches' in payload).toBe(false);
+    expect(payload).toEqual({
+      propertyId: 'prop-1',
+      startedAt: STARTED_AT,
+      endedAt: STARTED_AT + 600 * 1000,
+      durationSeconds: 600,
+    });
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+    warn.mockRestore();
+  });
+
   it('a failed write alerts and leaves the form open and usable', async () => {
     mowRepository.saveMow.mockRejectedValue(new Error('disk full'));
     const tree = await renderSave(600);

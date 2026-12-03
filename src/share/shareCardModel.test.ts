@@ -149,6 +149,24 @@ describe('bestPaceYetSqFtPerMinute', () => {
     expect(bestPaceYetSqFtPerMinute(fast, [], [fast, ...history])).toBeNull();
   });
 
+  it('a mis-tap short mow never earns a best, however fast its rate', () => {
+    const misTap = mow({ id: 'new', durationSeconds: 179 }); // under the 180s confirm floor
+    expect(bestPaceYetSqFtPerMinute(misTap, ZONES, [misTap, ...earlier])).toBeNull();
+    const atFloor = mow({ id: 'new', durationSeconds: 180 });
+    expect(bestPaceYetSqFtPerMinute(atFloor, ZONES, [atFloor, ...earlier])).not.toBeNull();
+  });
+
+  it('leaves short mows out of the rated mows it compares against', () => {
+    const fast = mow({ id: 'new', durationSeconds: 1800 }); // 166.7
+    const misTap = mow({ id: 'tap', durationSeconds: 60 }); // 5000/min, not a real pace
+    // The mis-tap neither blocks the best...
+    expect(bestPaceYetSqFtPerMinute(fast, ZONES, [fast, misTap, ...earlier])).toBeCloseTo(5000 / 30, 6);
+    // ...nor counts toward the 3 rated mows.
+    expect(
+      bestPaceYetSqFtPerMinute(fast, ZONES, [fast, misTap, earlier[0], earlier[1]]),
+    ).toBeNull();
+  });
+
   it('never compares the mow against itself', () => {
     const fast = mow({ id: 'new', durationSeconds: 1800 });
     // Passing the mow in the history (as screens do) must not make it tie itself.

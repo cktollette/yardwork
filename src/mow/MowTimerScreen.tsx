@@ -347,7 +347,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.8 },
   circleLabel: {
     color: colors.textOnColor,
-    fontSize: typography.headline,
+    fontSize: typography.recordControl,
     fontWeight: '600',
   },
   circleLabelOutline: { color: colors.ink },

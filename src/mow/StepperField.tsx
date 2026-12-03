@@ -170,6 +170,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.outline,
   },
-  addLabel: { fontSize: typography.chip, fontWeight: '500', color: colors.ink },
+  addLabel: { fontSize: typography.pillAction, fontWeight: '500', color: colors.ink },
   pressed: { opacity: 0.7 },
 });

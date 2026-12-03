@@ -119,6 +119,24 @@ describe('buildMowSavedModel - best pace pill', () => {
     );
   });
 
+  it('separates thousands in the rate, like the sq ft cell', () => {
+    const m = mow({ durationSeconds: 300 }); // 5 min -> 1,240
+    expect(buildMowSavedModel(m, [m, ...earlier], ZONES, NOW).bestPaceLabel).toBe(
+      'Best pace yet - 1,240 sq ft/min',
+    );
+  });
+
+  it('is absent for a mis-tap short mow, and a short mow in the history does not block it', () => {
+    const misTap = mow({ durationSeconds: 120 });
+    expect(buildMowSavedModel(misTap, [misTap, ...earlier], ZONES, NOW).bestPaceLabel).toBeNull();
+
+    const m = mow({ durationSeconds: 2520 });
+    const oldTap = mow({ id: 'tap', startedAt: NOW - 4 * WEEK, durationSeconds: 30 });
+    expect(buildMowSavedModel(m, [m, oldTap, ...earlier], ZONES, NOW).bestPaceLabel).toBe(
+      'Best pace yet - 148 sq ft/min',
+    );
+  });
+
   it('is absent with fewer than 3 earlier rates', () => {
     const m = mow({ durationSeconds: 600 });
     expect(buildMowSavedModel(m, [m, ...earlier.slice(0, 2)], ZONES, NOW).bestPaceLabel).toBeNull();

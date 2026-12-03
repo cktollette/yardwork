@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -55,6 +55,9 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   const [zones, setZones] = useState<Zone[]>([]);
   const [selectedZoneIds, setSelectedZoneIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // `saving` only disables the button on the NEXT render; this ref closes the
+  // gap synchronously so two presses in one frame cannot write two mows.
+  const savingRef = useRef(false);
 
   const setPhoto = useCallback((slot: PhotoSlot, uri: string | undefined) => {
     if (slot === 'before') setBeforePhotoUri(uri);
@@ -99,7 +102,8 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   }, []);
 
   const performSave = useCallback(async () => {
-    if (saving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       // Every mow needs a Property (D-005); create the default on first save.
@@ -138,10 +142,11 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       // from Mow saved's Done.)
       navigation.replace('MowSaved', { mowId: saved.id });
     } catch {
+      savingRef.current = false;
       setSaving(false);
       Alert.alert('Could not save mow', 'Please try again.');
     }
-  }, [saving, notes, hocInches, clippingBags, toolTypes, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
+  }, [notes, hocInches, clippingBags, toolTypes, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
 
   const handleDiscard = useCallback(() => {
     navigation.goBack();

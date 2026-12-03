@@ -2,6 +2,7 @@ import { coveredAreaSqFt } from '../lawn/zones';
 import { equipmentTypeLabel } from '../equipment/catalog';
 import { formatDuration, formatMowDate } from '../mow/format';
 import type { Mow, Zone } from '../mow/models';
+import { needsShortMowConfirmation } from '../mow/mowValidation';
 
 /**
  * Pure builder for the Mow Share Card view-model. No UI, no I/O: given a saved
@@ -80,16 +81,24 @@ export const MIN_RATED_MOWS_FOR_BEST_PACE = 3;
  * MIN_RATED_MOWS_FOR_BEST_PACE OTHER mows in `allMows` have a computable rate,
  * and this mow's rate is strictly greater than every one of them (a tie is not
  * a new best). `allMows` may include `mow` itself; it is excluded by id.
+ *
+ * A mow short enough to trigger the short-mow confirm is probably a timer
+ * mis-tap with an absurd rate: it never earns a best, and it is left out of
+ * the rated mows the others are compared against.
  */
 export function bestPaceYetSqFtPerMinute(
   mow: Mow,
   zones: ZoneArea[],
   allMows: Mow[],
 ): number | null {
+  if (needsShortMowConfirmation(mow.durationSeconds)) return null;
   const rate = perMowSqFtPerMinute(mow, zones);
   if (rate === null) return null;
   const rated = allMows.filter(
-    (other) => other.id !== mow.id && perMowSqFtPerMinute(other, zones) !== null,
+    (other) =>
+      other.id !== mow.id &&
+      !needsShortMowConfirmation(other.durationSeconds) &&
+      perMowSqFtPerMinute(other, zones) !== null,
   );
   if (rated.length < MIN_RATED_MOWS_FOR_BEST_PACE) return null;
   const previousBest = bestSqFtPerMinute(rated, zones);

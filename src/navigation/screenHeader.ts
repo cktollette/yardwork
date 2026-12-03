@@ -18,7 +18,7 @@ export const pushedScreenHeaderOptions: NativeStackNavigationOptions = {
   headerTitleAlign: 'center',
   headerTitleStyle: {
     color: colors.ink,
-    fontSize: typography.headline,
+    fontSize: typography.headerTitle,
     fontWeight: '600',
   },
   headerTintColor: colors.primary,

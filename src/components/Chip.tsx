@@ -6,6 +6,12 @@ type Props = {
   selected: boolean;
   onPress: () => void;
   disabled?: boolean;
+  /**
+   * `button` (default) reports `selected`: right for a single-select row.
+   * `checkbox` reports `checked`: right for multi-select chips (tools, zones),
+   * where each chip toggles on its own.
+   */
+  role?: 'button' | 'checkbox';
   /** Defaults to the label. */
   accessibilityLabel?: string;
   style?: StyleProp<ViewStyle>;
@@ -22,6 +28,7 @@ export default function Chip({
   selected,
   onPress,
   disabled = false,
+  role = 'button',
   accessibilityLabel,
   style,
 }: Props) {
@@ -29,8 +36,10 @@ export default function Chip({
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
+      accessibilityRole={role}
+      accessibilityState={
+        role === 'checkbox' ? { checked: selected, disabled } : { selected, disabled }
+      }
       accessibilityLabel={accessibilityLabel ?? label}
       style={({ pressed }) => [
         styles.chip,

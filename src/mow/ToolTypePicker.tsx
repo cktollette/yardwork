@@ -32,6 +32,7 @@ export default function ToolTypePicker({
           selected={chosen.has(value)}
           onPress={() => onToggle(value)}
           disabled={disabled}
+          role="checkbox"
         />
       ))}
     </View>

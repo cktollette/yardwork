@@ -4,9 +4,11 @@ export const typography = {
   caption: 13,
   eyebrow: 13, // Eyebrow labels (regular, uppercase, letterSpacing 1)
   chip: 14, // selectable Chip labels
+  pillAction: 14, // the outline Set / Add pill on a stepper row
   bodySmall: 15,
   body: 16,
-  headline: 17, // pushed-screen header titles, the record screen's circle buttons
+  headerTitle: 17, // pushed-screen header titles (Header/Title)
+  recordControl: 17, // the record screen's circle buttons
   title: 18,
   titleLarge: 20,
   heading: 22,

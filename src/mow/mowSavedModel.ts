@@ -18,7 +18,10 @@ export interface MowSavedModel {
   ringFull: boolean;
   /** The one line of copy under the title. */
   line: string;
-  /** e.g. "Best pace yet - 147 sq ft/min", or null when this is not a new best. */
+  /**
+   * e.g. "Best pace yet - 147 sq ft/min" (thousands separated, like the sq ft
+   * cell), or null when this is not a new best.
+   */
   bestPaceLabel: string | null;
   /** 1 to 3 cells: time always; sq ft and miles only when their data exists. */
   cells: StatCell[];
@@ -61,7 +64,9 @@ export function buildMowSavedModel(
     ringFull: hasMowInCurrentWeek(allMows, now),
     line: mowSavedLine(streak),
     bestPaceLabel:
-      bestPace !== null ? `Best pace yet - ${Math.round(bestPace)} sq ft/min` : null,
+      bestPace !== null
+        ? `Best pace yet - ${Math.round(bestPace).toLocaleString('en-US')} sq ft/min`
+        : null,
     cells,
   };
 }

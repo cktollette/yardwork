@@ -57,6 +57,14 @@ describe('Chip', () => {
     expect(pressable(off).props.accessibilityState.selected).toBe(false);
   });
 
+  it('role checkbox reports checked instead of selected (multi-select chips)', () => {
+    const find = (t: ReactTestRenderer) => t.root.findByProps({ accessibilityRole: 'checkbox' });
+    const on = render(<Chip label="Mow" selected onPress={() => {}} role="checkbox" />);
+    expect(find(on).props.accessibilityState).toEqual({ checked: true, disabled: false });
+    const off = render(<Chip label="Trim" selected={false} onPress={() => {}} role="checkbox" disabled />);
+    expect(find(off).props.accessibilityState).toEqual({ checked: false, disabled: true });
+  });
+
   it('calls onPress when pressed', () => {
     const onPress = jest.fn();
     const t = render(<Chip label="Edge" selected={false} onPress={onPress} />);

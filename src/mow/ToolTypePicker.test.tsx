@@ -30,10 +30,10 @@ describe('ToolTypePicker', () => {
   it('reflects the selected state', () => {
     const tree = render(<ToolTypePicker selected={['mower']} onToggle={() => {}} />);
     expect(
-      tree.root.findByProps({ accessibilityLabel: 'Mow' }).props.accessibilityState.selected,
+      tree.root.findByProps({ accessibilityLabel: 'Mow' }).props.accessibilityState.checked,
     ).toBe(true);
     expect(
-      tree.root.findByProps({ accessibilityLabel: 'Blow' }).props.accessibilityState.selected,
+      tree.root.findByProps({ accessibilityLabel: 'Blow' }).props.accessibilityState.checked,
     ).toBe(false);
   });
 });

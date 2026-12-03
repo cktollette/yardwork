@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
@@ -23,6 +23,12 @@ import { buildMowSavedModel } from './mowSavedModel';
 import type { RootStackScreenProps } from './navigation';
 
 type Props = RootStackScreenProps<'MowSaved'>;
+
+/**
+ * Weather and activity attach in the background after the save, so the first
+ * read usually predates them. One delayed re-read picks up a fast attach.
+ */
+const LATE_ATTACH_RELOAD_MS = 4000;
 
 /** The celebration ring: 156 across, band scaled from Home's 68 / 6. */
 const RING_SIZE = 156;
@@ -53,6 +59,30 @@ export default function MowSavedScreen({ navigation, route }: Props) {
     if (!mow) throw new Error(`saved mow ${mowId} not found`);
     return { mow, mows, property, nudgeDismissed };
   });
+
+  useEffect(() => {
+    const id = setTimeout(reload, LATE_ATTACH_RELOAD_MS);
+    return () => clearTimeout(id);
+  }, [reload]);
+
+  // The share card shows the temp, which attaches after the save: re-read at
+  // the moment of sharing instead of trusting the on-mount read. A failed
+  // re-read falls back to what is on screen (logged, never thrown).
+  const handleShare = useCallback(async () => {
+    if (data === null) return;
+    let { mow, mows } = data;
+    try {
+      const fresh = await mowRepository.listMows();
+      const freshMow = fresh.find((m) => m.id === mowId);
+      if (freshMow) {
+        mow = freshMow;
+        mows = fresh;
+      }
+    } catch (e) {
+      if (__DEV__) console.warn(`[mow-saved] share re-read failed, using held data: ${String(e)}`);
+    }
+    setShareModel(buildShareCardModel(mow, data.property.zones, mows));
+  }, [data, mowId]);
 
   // popTo, not navigate: navigate would push a SECOND Tabs route.
   const goToLog = useCallback(
@@ -146,7 +176,7 @@ export default function MowSavedScreen({ navigation, route }: Props) {
             label="Share mow"
             variant="primary"
             fullWidth
-            onPress={() => setShareModel(buildShareCardModel(mow, property.zones, mows))}
+            onPress={() => void handleShare()}
           />
           <Button label="Done" variant="text" fullWidth onPress={() => void handleDone()} />
         </View>

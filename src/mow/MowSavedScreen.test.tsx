@@ -39,8 +39,8 @@ jest.mock('../share/ShareCardModal', () => {
   const { Text: MockText } = require('react-native');
   return {
     __esModule: true,
-    default: ({ model }: { model: { durationLabel: string } }) => (
-      <MockText>{`SHARE_MODAL ${model.durationLabel}`}</MockText>
+    default: ({ model }: { model: { durationLabel: string; tempLabel: string | null } }) => (
+      <MockText>{`SHARE_MODAL ${model.durationLabel}${model.tempLabel ? ` ${model.tempLabel}` : ''}`}</MockText>
     ),
   };
 });
@@ -230,6 +230,73 @@ describe('MowSavedScreen - Share mow', () => {
     await pressButton(tree, 'Share mow');
     expect(texts(tree)).toContain('SHARE_MODAL 42:18');
     expect(navigation.popTo).not.toHaveBeenCalled();
+  });
+});
+
+describe('MowSavedScreen - late weather and activity', () => {
+  const weather = { tempF: 58, condition: 'Clear', capturedAt: 'x' };
+
+  it('Share re-reads the mow, so weather attached after mount reaches the card', async () => {
+    const tree = await renderSaved(); // first read: no weather yet
+    mowRepository.listMows.mockResolvedValue([mow({ weather: weather as never })]);
+
+    await pressButton(tree, 'Share mow');
+    expect(texts(tree)).toContain('SHARE_MODAL 42:18 58F');
+  });
+
+  it('Share falls back to the held data when the re-read fails (logged, not thrown)', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const tree = await renderSaved();
+    mowRepository.listMows.mockRejectedValue(new Error('disk'));
+
+    await pressButton(tree, 'Share mow');
+    expect(texts(tree)).toContain('SHARE_MODAL 42:18');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('share re-read failed'));
+  });
+
+  it('reloads once about 4 seconds after mount so a fast attach shows in the cells', async () => {
+    jest.useFakeTimers({ doNotFake: ['Date'] });
+    try {
+      const tree = await renderSaved();
+      const labels = () =>
+        tree.root.findByType(StatRow).props.cells.map((c: { label: string }) => c.label);
+      expect(labels()).toEqual(['time', 'sq ft']);
+      expect(mowRepository.listMows).toHaveBeenCalledTimes(1);
+
+      mowRepository.listMows.mockResolvedValue([
+        mow({ activity: { steps: 4000, distanceMi: 1.87, capturedAt: 'x' } }),
+      ]);
+      await act(async () => {
+        jest.advanceTimersByTime(3999);
+      });
+      expect(mowRepository.listMows).toHaveBeenCalledTimes(1);
+      await act(async () => {
+        jest.advanceTimersByTime(1);
+      });
+      await act(async () => {});
+      expect(labels()).toEqual(['time', 'sq ft', 'miles']);
+
+      await act(async () => {
+        jest.advanceTimersByTime(20_000);
+      });
+      expect(mowRepository.listMows).toHaveBeenCalledTimes(2); // once, not polling
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it('clears the pending reload on unmount', async () => {
+    jest.useFakeTimers({ doNotFake: ['Date'] });
+    try {
+      const tree = await renderSaved();
+      act(() => tree.unmount());
+      await act(async () => {
+        jest.advanceTimersByTime(10_000);
+      });
+      expect(mowRepository.listMows).toHaveBeenCalledTimes(1);
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

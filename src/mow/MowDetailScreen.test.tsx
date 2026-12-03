@@ -71,7 +71,7 @@ async function renderDetail(): Promise<ReactTestRenderer> {
 
 function checked(tree: ReactTestRenderer, label: string): boolean {
   return tree.root.findByProps({ accessibilityLabel: label }).props.accessibilityState
-    .selected;
+    .checked;
 }
 
 beforeEach(() => {
