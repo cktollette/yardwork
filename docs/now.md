@@ -77,14 +77,17 @@ build is Saturday's, or run the workflow by hand):
   look at on the phone. Starting with Saturday's build the app sends four things to PostHog US:
   `Application Opened`, `$screen` (the route name only), `mow_saved` (job, has photo, tool count,
   has HOC, has notes: counts and categories, never the record), and `$exception` (uncaught JS
-  errors and unhandled promise rejections, with the message scrubbed of quoted text, paths, and
-  numbers). The only ID is a random per-install UUID in app storage; `identify` is never called;
+  errors and unhandled promise rejections: the error type and bundle positions; the message is
+  sent only for engine errors such as TypeError, scrubbed word by word, and withheld for every
+  other error; at most 10 reports per launch). The only ID is a random per-install UUID in app storage; `identify` is never called;
   GeoIP is off on every event; no person profiles. Release builds only: a dev build and the test
   runner send nothing. It is a small first-party client for PostHog's capture endpoint, not the
   PostHog SDK (D-097), so there is no new native module and no build risk from this item.
   Device details sent: iOS version, app version and build, language, time zone. The iPhone model
   and screen size are NOT sent (the policy allows them; they would need `expo-device`).
-  Verified by types, 1017 unit tests, CI, and an independent review. Never run on a phone, and
+  Verified by types, 1037 unit tests, CI, and an independent review whose two privacy findings
+  (free text surviving the first message scrubber and stack parser) were fixed by making both
+  allowlists before merge. Never run on a phone, and
   NOT VERIFIED AGAINST THE LIVE ENDPOINT: the agent sandbox cannot reach `us.i.posthog.com`, so
   the request shape follows PostHog's capture API docs and has not been seen to ingest.
   FIRST RUN AFTER BUILD 18 IS ON KENT'S PHONE: query the PostHog project (MCP: events where
@@ -93,12 +96,15 @@ build is Saturday's, or run the workflow by hand):
   nothing arrives after Kent has opened the build, treat it as a bug and fix it first.
   Check on device (Kent, 1 minute, low risk): open the build, save a mow, background the app.
   That is all; an agent session checks PostHog. One behaviour to know about: on a fatal JS
-  crash the app now holds for up to 1.5 seconds (to write and send the report) before it
-  closes, so a crash may look like a brief freeze first.
+  crash the app now holds for up to 1.5 seconds (to write the report to disk and try to send
+  it) before it closes, so a crash may look like a brief freeze first.
   Known limits: crashes inside native code (Mapbox, HealthKit) are not reported, only JS errors;
   Apple's crash logs in App Store Connect cover those. Stack frames are positions in the minified
   bundle until source maps are uploaded (see Recommended adds). Kent's own usage is counted like
-  anyone's. Events queue on disk (200 max) and send in the foreground and on backgrounding.
+  anyone's. Events queue on disk (200 max) and send in the foreground and on backgrounding;
+  a failed send retries with a growing delay. A failure inside analytics leaves no trace on a
+  release build (it is quiet by design), so the PostHog check above is the only signal. A crash
+  report says where, not what: plain `Error` messages are withheld, so expect to read frames.
 
 - Translucent tab bar and the build number in feedback (PR #107). RISKY UI CHANGE, look at the
   tab bar first: its look cannot be judged without a phone. The floating tab bar is now a

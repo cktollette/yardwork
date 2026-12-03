@@ -8,9 +8,10 @@ import type { AnalyticsService } from './AnalyticsService';
  * cover those.
  *
  * A fatal error is about to take the app down, so the report is written to
- * disk and one send is attempted before React Native's own handler runs. That
- * handler is held back for at most FATAL_HOLD_MS, then always called: this
- * code never swallows a crash.
+ * disk before React Native's own handler runs, and a send is attempted if one
+ * is not already in flight (a crash during the launch send waits for the next
+ * launch). That handler is held back for at most FATAL_HOLD_MS, then always
+ * called exactly once: this code never swallows a crash.
  */
 export const FATAL_HOLD_MS = 1500;
 

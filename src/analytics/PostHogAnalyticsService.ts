@@ -30,8 +30,13 @@ import { getInstallId, randomUuid } from './installId';
  *
  * Events are queued on disk (a `{ v, events }` envelope) and sent in batches:
  * shortly after they happen, when the app goes to the background, and on the
- * next launch for anything that did not make it. Every failure path is quiet
- * for the user and dev-logged. Nothing here throws.
+ * next launch for anything that did not make it. A failed send is retried with
+ * a growing delay. Nothing here throws.
+ *
+ * Failures are quiet for the user by design, and the dev-log below prints only
+ * in a development build, where analytics is off: in a release build a failure
+ * here leaves no trace on the device. The signal is on the receiving side
+ * (events stop arriving in PostHog), which `docs/now.md` tells sessions to check.
  */
 export const QUEUE_KEY = '@yardwork/analytics/queue';
 export const CURRENT_QUEUE_VERSION = 1;
@@ -44,6 +49,14 @@ export const MAX_BATCH = 50;
 export const FLUSH_AT = 10;
 /** Otherwise send this long after the first waiting event. */
 export const FLUSH_DELAY_MS = 10_000;
+/** After a failed send, wait this long before the next automatic try, doubling up to the cap. */
+export const RETRY_BASE_MS = 30_000;
+export const RETRY_MAX_MS = 10 * 60_000;
+/**
+ * Crash reports recorded per launch. A repeating error (a throwing timer
+ * tick) would otherwise flood the queue, the radio, and the PostHog quota.
+ */
+export const MAX_EXCEPTIONS_PER_LAUNCH = 10;
 /** Abort a request that has not answered within this budget. */
 export const REQUEST_TIMEOUT_MS = 10_000;
 
@@ -95,6 +108,9 @@ export class PostHogAnalyticsService implements AnalyticsService {
   private chain: Promise<unknown> = Promise.resolve();
   private sending: Promise<void> | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** Consecutive failed sends; drives the retry delay. Zero when healthy. */
+  private failures = 0;
+  private exceptionsThisLaunch = 0;
 
   constructor(private readonly config: PostHogAnalyticsConfig) {}
 
@@ -115,6 +131,8 @@ export class PostHogAnalyticsService implements AnalyticsService {
 
   captureException(error: unknown, context: ExceptionContext): Promise<void> {
     if (!this.config.enabled) return Promise.resolve();
+    if (this.exceptionsThisLaunch >= MAX_EXCEPTIONS_PER_LAUNCH) return Promise.resolve();
+    this.exceptionsThisLaunch += 1;
     let properties: { [key: string]: Json };
     try {
       properties = buildExceptionProperties(error, context) as unknown as { [key: string]: Json };
@@ -166,16 +184,22 @@ export class PostHogAnalyticsService implements AnalyticsService {
       await this.persist();
       return this.queue.length;
     });
-    if (size !== undefined && size >= FLUSH_AT) void this.flush();
+    // While sends are failing, wait for the retry timer instead of firing a
+    // request per event.
+    if (size !== undefined && size >= FLUSH_AT && this.failures === 0) void this.flush();
     else this.scheduleFlush();
   }
 
   private scheduleFlush(): void {
     if (this.timer) return;
+    const delay =
+      this.failures === 0
+        ? FLUSH_DELAY_MS
+        : Math.min(RETRY_BASE_MS * 2 ** (this.failures - 1), RETRY_MAX_MS);
     this.timer = setTimeout(() => {
       this.timer = null;
       void this.flush();
-    }, FLUSH_DELAY_MS);
+    }, delay);
   }
 
   /** Read the persisted queue once per launch. Malformed elements are dropped and dev-logged. */
@@ -243,7 +267,12 @@ export class PostHogAnalyticsService implements AnalyticsService {
       devLog(`send failed, will retry: ${String(e)}`);
       done = false;
     }
-    if (!done) return;
+    if (!done) {
+      this.failures += 1;
+      this.scheduleFlush();
+      return;
+    }
+    this.failures = 0;
 
     const sent = new Set(batch.map((e) => e.uuid));
     const remaining = await this.serialize(async () => {

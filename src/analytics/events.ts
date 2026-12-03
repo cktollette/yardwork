@@ -25,7 +25,7 @@ function count(value: unknown): number {
 }
 
 function isNonEmptyString(value: unknown): boolean {
-  return typeof value === 'string' && value.length > 0;
+  return typeof value === 'string' && value.trim().length > 0;
 }
 
 /**
@@ -37,8 +37,8 @@ export function mowSavedProperties(mow: MowSavedSource): MowSavedProperties {
   return {
     job: isLeaf ? 'leaf_cleanup' : 'mow',
     has_photo: isNonEmptyString(mow.beforePhotoUri) || isNonEmptyString(mow.afterPhotoUri),
-    tool_count: isLeaf ? count(mow.leafMethods) : count(mow.toolTypes),
-    has_hoc: !isLeaf && typeof mow.hocInches === 'number',
+    tool_count: Math.min(isLeaf ? count(mow.leafMethods) : count(mow.toolTypes), 20),
+    has_hoc: !isLeaf && typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches),
     has_notes: isNonEmptyString(mow.notes),
   };
 }
@@ -47,13 +47,6 @@ export function mowSavedEvent(mow: MowSavedSource): AnalyticsEvent {
   return { name: 'mow_saved', properties: mowSavedProperties(mow) };
 }
 
-/** Property keys each event may carry. Anything else is dropped. */
-const ALLOWED_KEYS: Record<AnalyticsEvent['name'], readonly string[]> = {
-  'Application Opened': ['from_background'],
-  mow_saved: ['job', 'has_photo', 'tool_count', 'has_hoc', 'has_notes'],
-  $screen: ['$screen_name'],
-};
-
 /**
  * A string value must look like an identifier: a category or a route name.
  * No spaces, dots, slashes, or commas, so it cannot hold a sentence, a
@@ -61,32 +54,53 @@ const ALLOWED_KEYS: Record<AnalyticsEvent['name'], readonly string[]> = {
  */
 const CATEGORY = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
 
-/** Counts are small whole numbers. A decimal (a coordinate, a height) is dropped. */
-const MAX_COUNT = 1000;
+/** Most tools or methods one session can list. A larger number is not a count of them. */
+const MAX_TOOL_COUNT = 20;
 
 export type SafeValue = string | number | boolean;
 
+type Check = (value: unknown) => boolean;
+
+const isBoolean: Check = (v) => typeof v === 'boolean';
+const oneOf =
+  (...values: string[]): Check =>
+  (v) =>
+    typeof v === 'string' && values.includes(v);
+
+/**
+ * What each key of each event may hold. A key that is not listed is dropped,
+ * and so is a listed key whose value fails its own check: a flag must be a
+ * boolean, the job must be one of the two jobs, the count a small whole
+ * number. `$screen_name` is a route name from our own navigator config.
+ */
+const SPEC: Record<AnalyticsEvent['name'], Record<string, Check>> = {
+  'Application Opened': { from_background: isBoolean },
+  mow_saved: {
+    job: oneOf('mow', 'leaf_cleanup'),
+    has_photo: isBoolean,
+    tool_count: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_TOOL_COUNT,
+    has_hoc: isBoolean,
+    has_notes: isBoolean,
+  },
+  $screen: { $screen_name: (v) => typeof v === 'string' && CATEGORY.test(v) },
+};
+
 /**
  * The properties of `event` that are safe to send, or `null` when the event
- * name is not one the app knows. Drops unknown keys and any value that is not
- * a boolean, a small whole number, or an identifier-like string.
+ * name is not one the app knows.
  */
 export function sanitize(event: {
-  name: string;
+  name: unknown;
   properties?: object;
 }): Record<string, SafeValue> | null {
-  if (!Object.prototype.hasOwnProperty.call(ALLOWED_KEYS, event.name)) return null;
-  const allowed = ALLOWED_KEYS[event.name as AnalyticsEvent['name']];
+  if (typeof event.name !== 'string') return null;
+  if (!Object.prototype.hasOwnProperty.call(SPEC, event.name)) return null;
+  const spec = SPEC[event.name as AnalyticsEvent['name']];
   const out: Record<string, SafeValue> = {};
   const props = (event.properties ?? {}) as Record<string, unknown>;
-  for (const key of allowed) {
+  for (const [key, check] of Object.entries(spec)) {
     const value = props[key];
-    if (typeof value === 'boolean') out[key] = value;
-    else if (typeof value === 'number') {
-      if (Number.isInteger(value) && value >= 0 && value <= MAX_COUNT) out[key] = value;
-    } else if (typeof value === 'string') {
-      if (CATEGORY.test(value)) out[key] = value;
-    }
+    if (check(value)) out[key] = value as SafeValue;
   }
   return out;
 }

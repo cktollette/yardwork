@@ -46,6 +46,16 @@ describe('mowSavedProperties', () => {
     ).toEqual({ job: 'mow', has_photo: false, tool_count: 0, has_hoc: false, has_notes: false });
   });
 
+  it('reads a non-finite height and a whitespace-only note as absent, and caps the count', () => {
+    expect(
+      mowSavedProperties({
+        hocInches: NaN,
+        notes: '   ',
+        toolTypes: Array.from({ length: 50 }, () => 'mow'),
+      }),
+    ).toEqual({ job: 'mow', has_photo: false, tool_count: 20, has_hoc: false, has_notes: false });
+  });
+
   it('never returns a value taken verbatim from the record', () => {
     const notes = 'Applied prodiamine at 32.7767, -96.7970';
     const uri = 'file:///var/mobile/Containers/photos/after-123.jpg';
@@ -81,7 +91,7 @@ describe('sanitize', () => {
     ).toEqual({ job: 'mow' });
   });
 
-  it('drops string values that are not identifier-like', () => {
+  it('drops a screen name that is not identifier-like', () => {
     const drop = (value: unknown) =>
       sanitize({ name: '$screen', properties: { $screen_name: value } });
     expect(drop('Mow detail for my lawn')).toEqual({});
@@ -89,17 +99,43 @@ describe('sanitize', () => {
     expect(drop('file:///photos/a.jpg')).toEqual({});
     expect(drop('a'.repeat(41))).toEqual({});
     expect(drop('')).toEqual({});
+    expect(drop(7)).toEqual({});
     expect(drop('MowDetail')).toEqual({ $screen_name: 'MowDetail' });
   });
 
-  it('drops numbers that are not small whole counts', () => {
+  it('checks each key against its own type, not just any safe-looking value', () => {
+    expect(
+      sanitize({
+        name: 'mow_saved',
+        properties: {
+          job: 'scalped',
+          has_notes: 'Hendersons',
+          has_photo: 1000,
+          has_hoc: 0,
+          tool_count: 75,
+        },
+      }),
+    ).toEqual({});
+    expect(
+      sanitize({ name: 'Application Opened', properties: { from_background: 'yes' } }),
+    ).toEqual({});
+  });
+
+  it('drops a count that is not a small whole number', () => {
     const drop = (value: unknown) =>
       sanitize({ name: 'mow_saved', properties: { tool_count: value } });
     expect(drop(32.7767)).toEqual({});
     expect(drop(-1)).toEqual({});
+    expect(drop(21)).toEqual({});
     expect(drop(1733200000000)).toEqual({});
     expect(drop(NaN)).toEqual({});
+    expect(drop('3')).toEqual({});
     expect(drop(3)).toEqual({ tool_count: 3 });
+  });
+
+  it('returns null when the event name is not a string', () => {
+    expect(sanitize({ name: ['mow_saved'], properties: {} })).toBeNull();
+    expect(sanitize({ name: undefined })).toBeNull();
   });
 
   it('drops objects, arrays, and null', () => {

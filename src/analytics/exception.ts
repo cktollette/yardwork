@@ -7,8 +7,9 @@ import type { ExceptionContext } from './AnalyticsService';
  * The privacy policy promises crash reports do not include logged content:
  * no notes text, no file paths with photo names, no coordinates in error
  * messages. Error messages are the risk (code interpolates values into them),
- * so the message is scrubbed here before anything is queued. The report is
- * built ONLY from the error's name, its scrubbed message, and parsed stack
+ * so the message is handled here before anything is queued: withheld for app
+ * and library errors, scrubbed by an allowlist for engine errors. The report
+ * is built ONLY from a known error type, that message, and parsed stack
  * frames. The raw `stack` string is never sent, because its first lines repeat
  * the unscrubbed message.
  */
@@ -16,35 +17,68 @@ import type { ExceptionContext } from './AnalyticsService';
 const MAX_MESSAGE_LENGTH = 200;
 const MAX_FRAMES = 50;
 
-const TYPE_NAME = /^[A-Za-z_$][A-Za-z0-9_$]{0,60}$/;
-/** A quoted token is kept only when it reads as a code identifier (`'hocInches'`). */
-const IDENTIFIER = /^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/;
-const FUNCTION_NAME = /^[A-Za-z0-9_$.<>[\] ]{1,100}$/;
-const FILE_NAME = /^[A-Za-z0-9_.-]{1,80}$/;
+/** The standard error types. Any other name is reported as `Error`. */
+const KNOWN_TYPES = new Set([
+  'Error',
+  'TypeError',
+  'ReferenceError',
+  'RangeError',
+  'SyntaxError',
+  'EvalError',
+  'URIError',
+  'AggregateError',
+]);
 
 /**
- * Scrub an error message:
- * - URLs and file paths become `[url]` / `[path]` (photo file names, the app
- *   container path).
- * - Quoted text becomes `[redacted]` unless it is a single code identifier,
- *   so `Cannot read property 'hocInches' of undefined` survives and a quoted
- *   note does not.
- * - Every number becomes `#` (coordinates, timestamps, ids, heights).
+ * Types whose messages the JS engine writes about code (`undefined is not a
+ * function`, `Cannot read property 'x' of undefined`). Only these have their
+ * message sent, after scrubbing. A plain `Error` is thrown by app or library
+ * code and can interpolate anything (a record id, a file name, a value), so
+ * its message is withheld entirely: the type and the stack say where it broke.
+ */
+const ENGINE_TYPES = new Set(['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError']);
+
+export const MESSAGE_WITHHELD = '[message withheld]';
+
+/** A quoted code identifier standing alone as a token, e.g. `'hocInches'`. */
+const QUOTED_IDENTIFIER = /^(['"`])[A-Za-z_$][A-Za-z0-9_$]{0,39}\1[.,;:)]?$/;
+/** Any quote character, straight or typographic. */
+const ANY_QUOTE = /['"`‘’‚‛“”„‟«»‹›]/;
+/** A plain word with optional trailing punctuation. Nothing else passes as-is. */
+const PLAIN_WORD = /^[(]?[A-Za-z]+[.,;:)]?$/;
+
+/**
+ * Scrub an engine error message, token by token. It is an allowlist: a token
+ * is kept only when it is a plain ASCII word or a quoted code identifier.
+ * - The message is cut at the first quote character that is not part of a
+ *   quoted identifier, so quoted text of any style (and whatever follows an
+ *   unbalanced quote) never survives.
+ * - A token with a digit in it becomes `#` (coordinates, ids, timestamps).
+ * - Any other token (a path, a URL, a file name, an email, non-ASCII text)
+ *   becomes `[redacted]`.
  * - One line, at most 200 characters.
  */
 export function scrubMessage(message: unknown): string {
   if (typeof message !== 'string') return '';
-  let out = message.replace(/\s+/g, ' ').trim();
-  out = out.replace(/\b[a-z][a-z0-9+.-]*:\/\/[^\s'"`)]*/gi, '[url]');
-  out = out.replace(/[^\s'"`()]*\/[^\s'"`()]*/g, '[path]');
-  out = out.replace(/"([^"]*)"|'([^']*)'|`([^`]*)`/g, (match, a, b, c) => {
-    const inner: string = a ?? b ?? c ?? '';
-    return IDENTIFIER.test(inner) || inner === '[url]' || inner === '[path]'
-      ? match
-      : '[redacted]';
-  });
-  out = out.replace(/\d+(?:[.,:]\d+)*/g, '#');
-  return out.length > MAX_MESSAGE_LENGTH ? `${out.slice(0, MAX_MESSAGE_LENGTH)}...` : out;
+  const out: string[] = [];
+  for (const token of message.split(/\s+/)) {
+    if (token === '') continue;
+    if (QUOTED_IDENTIFIER.test(token)) {
+      out.push(token);
+      continue;
+    }
+    if (ANY_QUOTE.test(token)) {
+      out.push('[redacted]');
+      break;
+    }
+    if (PLAIN_WORD.test(token)) out.push(token);
+    else if (/^[-+(]?[0-9][0-9.,:]*[.,;:)]?$/.test(token)) out.push('#');
+    else out.push('[redacted]');
+  }
+  const joined = out.join(' ');
+  return joined.length > MAX_MESSAGE_LENGTH
+    ? `${joined.slice(0, MAX_MESSAGE_LENGTH)}...`
+    : joined;
 }
 
 export interface StackFrame {
@@ -56,29 +90,52 @@ export interface StackFrame {
   colno?: number;
 }
 
+/** A JS bundle file. A frame whose file is anything else is not one of ours. */
+const BUNDLE_FILE = /^[A-Za-z0-9_.-]{1,60}\.(?:jsbundle|bundle|hbc|js)$/;
+/** A code name: no spaces (bar a leading `async ` or `new `), so never a sentence. */
+const FUNCTION_NAME = /^(?:async |new )?[A-Za-z_$][A-Za-z0-9_$.<>[\]]{0,79}$/;
+
 /** The bundle file name without its directory (the path holds the install's container id). */
-function baseName(file: string): string {
+function baseName(file: string): string | null {
   const noQuery = file.split('?')[0];
   const base = noQuery.slice(noQuery.lastIndexOf('/') + 1);
-  return FILE_NAME.test(base) ? base : '?';
+  return BUNDLE_FILE.test(base) ? base : null;
+}
+
+/**
+ * The part of `stack` after its header. A stack starts by repeating the
+ * error's message, which is unscrubbed and may span lines, so the header is
+ * removed by locating the message itself. If the message cannot be found the
+ * whole stack is discarded: a line of message text must never be read as a
+ * frame.
+ */
+function framesText(stack: string, message: unknown): string | null {
+  if (typeof message !== 'string' || message === '') return stack;
+  const at = stack.indexOf(message);
+  return at === -1 ? null : stack.slice(at + message.length);
 }
 
 /**
  * Parse a Hermes / V8 style stack (`    at fn (address at main.jsbundle:1:2345)`)
- * into frames, oldest call first (the order PostHog expects). Only lines that
- * are frames are read, so the message lines at the top of `stack` are skipped.
+ * into frames, oldest call first (the order PostHog expects). Pass the error's
+ * message so the header can be removed first. A frame is kept only when its
+ * file is a JS bundle; its function is `?` unless it is a plain code name.
  * `(native)` frames carry no position and are dropped.
  */
-export function parseStack(stack: unknown): StackFrame[] {
+export function parseStack(stack: unknown, message?: unknown): StackFrame[] {
   if (typeof stack !== 'string') return [];
+  const text = framesText(stack, message);
+  if (text === null) return [];
   const frames: StackFrame[] = [];
-  for (const line of stack.split('\n')) {
+  for (const line of text.split('\n')) {
     const m = /^\s*at (?:(.*?) \()?(?:address at )?([^()]*?):(\d+):(\d+)\)?\s*$/.exec(line);
     if (!m) continue;
+    const filename = baseName(m[2]);
+    if (filename === null) continue;
     const fn = (m[1] ?? '').trim();
     frames.push({
       platform: 'hermes',
-      filename: baseName(m[2]),
+      filename,
       function: FUNCTION_NAME.test(fn) ? fn : '?',
       in_app: true,
       lineno: Number(m[3]),
@@ -99,29 +156,38 @@ export interface ExceptionProperties {
   }>;
 }
 
+const MECHANISMS = new Set(['global_handler', 'unhandled_rejection']);
+
 /**
- * The `$exception` properties for a thrown value. A thrown non-Error (a string,
- * an object) contributes only its JS type: its content could be anything.
+ * The `$exception` properties for a thrown value.
+ * - `type` is one of the standard error types, else `Error`.
+ * - `value` is the scrubbed message for an engine error, a fixed placeholder
+ *   for any other Error, and only the JS type for a thrown non-Error (a
+ *   string, a plain object): their content could be anything.
  */
 export function buildExceptionProperties(
   error: unknown,
   context: ExceptionContext,
 ): ExceptionProperties {
-  const isErrorLike = typeof error === 'object' && error !== null;
-  const e = (isErrorLike ? error : {}) as { name?: unknown; message?: unknown; stack?: unknown };
-  const type = typeof e.name === 'string' && TYPE_NAME.test(e.name) ? e.name : 'Error';
-  const value =
-    isErrorLike && typeof e.message === 'string'
-      ? scrubMessage(e.message)
-      : `Non-Error value thrown (${error === null ? 'null' : typeof error})`;
-  const frames = parseStack(e.stack);
+  const isError = error instanceof Error;
+  const e = (isError ? error : {}) as { name?: unknown; message?: unknown; stack?: unknown };
+  const type = typeof e.name === 'string' && KNOWN_TYPES.has(e.name) ? e.name : 'Error';
+  let value: string;
+  if (!isError) value = `Non-Error value thrown (${error === null ? 'null' : typeof error})`;
+  else if (ENGINE_TYPES.has(type)) value = scrubMessage(e.message);
+  else value = MESSAGE_WITHHELD;
+  const frames = isError ? parseStack(e.stack, e.message) : [];
   return {
     $exception_level: context.fatal ? 'fatal' : 'error',
     $exception_list: [
       {
         type,
         value,
-        mechanism: { handled: false, synthetic: false, type: context.mechanism },
+        mechanism: {
+          handled: false,
+          synthetic: false,
+          type: MECHANISMS.has(context.mechanism) ? context.mechanism : 'unknown',
+        },
         ...(frames.length > 0 ? { stacktrace: { type: 'raw' as const, frames } } : {}),
       },
     ],

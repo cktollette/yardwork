@@ -4,6 +4,9 @@ import {
   CURRENT_QUEUE_VERSION,
   FLUSH_AT,
   FLUSH_DELAY_MS,
+  MAX_EXCEPTIONS_PER_LAUNCH,
+  RETRY_BASE_MS,
+  RETRY_MAX_MS,
   MAX_BATCH,
   MAX_QUEUE,
   PostHogAnalyticsService,
@@ -195,8 +198,9 @@ describe('what is sent', () => {
 
   it('sends a crash report scrubbed of logged content', async () => {
     const service = makeService();
-    const error = new Error('Could not save "my secret note" at 32.7767 to /docs/photos/a.jpg');
-    error.stack = `Error: Could not save "my secret note"\n    at save (/var/app/main.jsbundle:1:42)`;
+    const message = 'Could not save "my secret note" at 32.7767 to /docs/photos/a.jpg';
+    const error = new Error(message);
+    error.stack = `Error: ${message}\n    at save (/var/app/main.jsbundle:1:42)`;
     await service.captureException(error, { fatal: true, mechanism: 'global_handler' });
     await service.flush();
 
@@ -205,10 +209,25 @@ describe('what is sent', () => {
     expect(event.properties.$exception_level).toBe('fatal');
     const raw = fetchMock.mock.calls[0][1].body as string;
     expect(raw).not.toContain('secret note');
+    expect(raw).not.toContain('Could not save');
     expect(raw).not.toContain('32.7767');
     expect(raw).not.toContain('a.jpg');
     expect(raw).not.toContain('/var/app');
     expect(raw).toContain('main.jsbundle');
+  });
+
+  it('records at most a fixed number of crash reports per launch', async () => {
+    const service = makeService();
+    for (let i = 0; i < MAX_EXCEPTIONS_PER_LAUNCH + 40; i += 1) {
+      await service.captureException(new Error('tick'), {
+        fatal: false,
+        mechanism: 'global_handler',
+      });
+    }
+    await settle();
+    await service.flush();
+    const sent = fetchMock.mock.calls.flatMap((_c, i) => sentBody(i).batch);
+    expect(sent.filter((e) => e.event === '$exception')).toHaveLength(MAX_EXCEPTIONS_PER_LAUNCH);
   });
 });
 
@@ -375,6 +394,45 @@ describe('failures', () => {
     await settle();
     await expect(service.flush()).resolves.toBeUndefined();
     expect(await storedQueue()).toHaveLength(1);
+  });
+
+  it('retries a failed send on its own, with a growing delay', async () => {
+    fetchMock.mockImplementation(() => Promise.reject(new Error('offline')));
+    const service = makeService();
+    service.track(opened);
+    await settle();
+    await service.flush();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+
+    jest.advanceTimersByTime(RETRY_BASE_MS - 1);
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    jest.advanceTimersByTime(1);
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+
+    // Second failure: the wait doubles.
+    jest.advanceTimersByTime(RETRY_BASE_MS);
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    jest.advanceTimersByTime(RETRY_BASE_MS);
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    fetchMock.mockImplementation(() => respond(200));
+    jest.advanceTimersByTime(RETRY_MAX_MS);
+    await settle();
+    expect(await storedQueue()).toEqual([]);
+  });
+
+  it('does not fire a request per event while sends are failing', async () => {
+    fetchMock.mockImplementation(() => Promise.reject(new Error('offline')));
+    const service = makeService();
+    for (let i = 0; i < 30; i += 1) service.track(opened);
+    await settle();
+    // One threshold send (which failed); the rest wait for the retry timer.
+    expect(fetchMock.mock.calls.length).toBeLessThanOrEqual(2);
+    expect(await storedQueue()).toHaveLength(30);
   });
 
   it('aborts a request that hangs past the timeout and keeps the batch', async () => {

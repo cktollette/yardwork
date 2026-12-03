@@ -58,8 +58,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   lifecycle events, but always loads remote config (the option to disable it is now a no-op), so
   project settings can switch on console-log capture, error autocapture, surveys, and replay from
   the server, and it attaches device properties by default. The privacy policy makes absolute
-  promises (D-093), and with our own client every byte sent comes from an allowlist that unit
-  tests check. It also needs no native module. Cost: we own queueing and retry (about 300 lines),
+  promises (D-093), and with our own client every field sent is built by our code from an
+  allowlist that unit tests check (event properties are typed per key; crash reports carry a
+  known error type, bundle positions, and a message only for engine errors, scrubbed word by
+  word). It also needs no native module. Cost: we own queueing and retry (about 300 lines),
   there are no PostHog session ids, and native-code crashes are not captured (the SDK would also
   need its native plugin for those). Sits behind `AnalyticsService`. Reversible: cheap (swap the
   implementation behind the interface).
