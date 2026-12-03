@@ -32,6 +32,7 @@ module.exports = {
   Line: mockSvgComponent('Line', View),
   Text: mockSvgComponent('SvgText', Text),
   Defs: mockSvgComponent('Defs', View),
+  ClipPath: mockSvgComponent('ClipPath', View),
   LinearGradient: mockSvgComponent('LinearGradient', View),
   Stop: mockSvgComponent('Stop', View),
 };
