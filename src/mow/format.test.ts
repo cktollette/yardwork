@@ -1,4 +1,11 @@
-import { formatDuration, formatMowDate, formatMowDay, formatTemp } from './format';
+import {
+  formatClockTime,
+  formatDuration,
+  formatMowDate,
+  formatMowDay,
+  formatMowDayHeading,
+  formatTemp,
+} from './format';
 
 describe('formatDuration', () => {
   it('reads MM:SS zero-padded under one hour', () => {
@@ -45,5 +52,25 @@ describe('formatTemp', () => {
 
   it('renders a legit 0F reading (not dropped as falsy)', () => {
     expect(formatTemp(0)).toBe('0F');
+  });
+});
+
+describe('formatMowDayHeading', () => {
+  it('reads short month, day, weekday in uppercase with the ASCII separator', () => {
+    // Local-time constructor so the expectation holds in any test timezone.
+    expect(formatMowDayHeading(new Date(2026, 10, 28, 9, 14).getTime())).toBe('NOV 28 - SATURDAY');
+    expect(formatMowDayHeading(new Date(2026, 6, 5, 23, 59).getTime())).toBe('JUL 5 - SUNDAY');
+  });
+});
+
+describe('formatClockTime', () => {
+  it('reads a 12-hour clock with no leading zero on the hour', () => {
+    expect(formatClockTime(new Date(2026, 10, 28, 9, 14).getTime())).toBe('9:14 AM');
+    expect(formatClockTime(new Date(2026, 10, 28, 13, 5).getTime())).toBe('1:05 PM');
+  });
+
+  it('reads midnight and noon as 12', () => {
+    expect(formatClockTime(new Date(2026, 10, 28, 0, 7).getTime())).toBe('12:07 AM');
+    expect(formatClockTime(new Date(2026, 10, 28, 12, 0).getTime())).toBe('12:00 PM');
   });
 });

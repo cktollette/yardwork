@@ -1,8 +1,11 @@
 import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
-import { propertyRepository } from './asyncStorageRepositories';
-import { formatDuration } from './format';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useAsyncResource } from '../components/useAsyncResource';
+import { formatRelativeDate } from '../profile/sections';
+import { mowRepository, propertyRepository } from './asyncStorageRepositories';
+import { formatClockTime, formatDuration } from './format';
 import type { RootTabScreenProps } from './navigation';
 import {
   activeDurationSeconds,
@@ -31,7 +34,7 @@ import {
 } from '../lawn/prompts';
 import FirstMowSheet from './FirstMowSheet';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 
 type Props = RootTabScreenProps<'Mow'>;
 
@@ -44,7 +47,20 @@ export default function MowTimerScreen({ navigation }: Props) {
   const { state: timer } = useInProgressTimer();
   // The banner never shows on this tab, so only the bar needs clearing.
   const tabBarClearance = useTabBarClearance({ banner: false });
+  const insets = useSafeAreaInsets();
   const focused = useIsFocused();
+  // The Ready sub line ("Last mow 5 days ago") reads the log through the
+  // repository, refreshed on focus so a just-saved mow shows up. It is a nicety:
+  // a failed read never blocks starting a mow, the line is just omitted.
+  const lastMows = useAsyncResource(() => mowRepository.listMows());
+  const lastMowsFailed = lastMows.status === 'error';
+  useEffect(() => {
+    // Omitted from the UI, but never from the logs.
+    if (lastMowsFailed && __DEV__) {
+      console.warn(`[mow] could not read the last mow for the Ready line: ${String(lastMows.error)}`);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastMowsFailed]);
   // Bumped by the cosmetic interval purely to trigger re-renders.
   const [, setTick] = useState(0);
   // First-mow coaching sheet: shown on the first Start, but never stacked on the
@@ -57,7 +73,7 @@ export default function MowTimerScreen({ navigation }: Props) {
   const idle = !running && !paused;
 
   // First-launch onboarding: offer to trace the lawn. Skippable, and once the
-  // user draws one or taps Skip it never shows again (D-002 — optional polygon).
+  // user draws one or taps Skip it never shows again (D-002: optional polygon).
   useEffect(() => {
     let active = true;
     (async () => {
@@ -143,48 +159,68 @@ export default function MowTimerScreen({ navigation }: Props) {
     navigation.navigate('SaveMow', { draft });
   };
 
-  const elapsed = formatDuration(activeDurationSeconds(timer, Date.now()));
-  const label = running ? 'Mowing' : paused ? 'Paused' : 'Ready to mow';
+  const now = Date.now();
+  const elapsed = formatDuration(activeDurationSeconds(timer, now));
+  const status = running ? 'MOWING' : paused ? 'PAUSED' : 'READY TO MOW';
+  const spokenStatus = running ? 'Mowing' : paused ? 'Paused' : 'Ready to mow';
+
+  // One sub line per state. Ready reads off the newest mow (listMows is
+  // newest-first) and is simply omitted with no mows or while the read is out.
+  const lastMow = lastMows.data?.[0];
+  const subLine = running
+    ? `Started ${formatClockTime(timer.segments[0]?.startedAt ?? timer.runningSince ?? now)}`
+    : paused
+      ? 'Time is not counting'
+      : lastMow
+        ? `Last mow ${formatRelativeDate(lastMow.startedAt, now)}`
+        : null;
 
   return (
-    // Centered above the floating tab bar, which takes no layout space.
-    <View style={[styles.container, { paddingBottom: tabBarClearance }]}>
-      <Text style={styles.label}>{label}</Text>
-      <Text style={styles.time} accessibilityLabel={`Elapsed ${elapsed}`}>
-        {elapsed}
-      </Text>
-
-      {idle ? (
-        <Pressable
-          onPress={handleStart}
-          style={({ pressed }) => [styles.button, styles.start, pressed && styles.pressed]}
-          accessibilityRole="button"
-          accessibilityLabel="Start"
-        >
-          <Text style={styles.buttonText}>Start</Text>
-        </Pressable>
-      ) : (
-        <View style={styles.controls}>
-          {/* The green button toggles momentum (Pause/Resume); Finish (outline)
-              ends the mow into the save flow and is available in both states. */}
-          <Pressable
-            onPress={running ? handlePause : handleResume}
-            style={({ pressed }) => [styles.button, styles.start, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel={running ? 'Pause' : 'Resume'}
-          >
-            <Text style={styles.buttonText}>{running ? 'Pause' : 'Resume'}</Text>
-          </Pressable>
-          <Pressable
-            onPress={handleFinish}
-            style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
-            accessibilityRole="button"
-            accessibilityLabel="Finish"
-          >
-            <Text style={[styles.buttonText, styles.secondaryText]}>Finish</Text>
-          </Pressable>
+    // No header and no cards: the readout is centered on the ground and the
+    // controls sit above the floating tab bar, which takes no layout space.
+    <View
+      style={[styles.container, { paddingTop: insets.top, paddingBottom: tabBarClearance }]}
+    >
+      <View style={styles.readout}>
+        <View style={styles.statusRow} accessible accessibilityLabel={spokenStatus}>
+          {!idle && (
+            <View
+              testID="status-pip"
+              style={[styles.pip, running ? styles.pipLive : styles.pipPaused]}
+            />
+          )}
+          <Text style={styles.status}>{status}</Text>
         </View>
-      )}
+        <Text
+          style={styles.time}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          accessibilityLabel={`Elapsed ${elapsed}`}
+        >
+          {elapsed}
+        </Text>
+        {subLine !== null && <Text style={styles.subLine}>{subLine}</Text>}
+      </View>
+
+      <View style={styles.controls}>
+        {idle && (
+          <>
+            <CircleButton label="Start" tone="primary" size={SINGLE_SIZE} onPress={handleStart} />
+            <Text style={styles.hint}>
+              Keep your phone or watch on you so we can count steps.
+            </Text>
+          </>
+        )}
+        {running && (
+          <CircleButton label="Pause" tone="ink" size={SINGLE_SIZE} onPress={handlePause} />
+        )}
+        {paused && (
+          <View style={styles.pair}>
+            <CircleButton label="Resume" tone="outline" size={PAIR_SIZE} onPress={handleResume} />
+            <CircleButton label="Finish" tone="primary" size={PAIR_SIZE} onPress={handleFinish} />
+          </View>
+        )}
+      </View>
 
       <FirstMowSheet
         visible={firstMowSheetVisible}
@@ -194,47 +230,125 @@ export default function MowTimerScreen({ navigation }: Props) {
   );
 }
 
+/** Diameter of a lone control (Start, Pause) and of the paused pair. */
+const SINGLE_SIZE = 112;
+const PAIR_SIZE = 100;
+
+type CircleTone = 'primary' | 'ink' | 'outline';
+
+/** A round record control. `outline` is the quiet one: surface fill, outline edge. */
+function CircleButton({
+  label,
+  tone,
+  size,
+  onPress,
+}: {
+  label: string;
+  tone: CircleTone;
+  size: number;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.circle,
+        { width: size, height: size, borderRadius: size / 2 },
+        tone === 'primary' && styles.circlePrimary,
+        tone === 'ink' && styles.circleInk,
+        tone === 'outline' && styles.circleOutline,
+        pressed && (tone === 'primary' ? styles.circlePrimaryPressed : styles.pressed),
+      ]}
+    >
+      <Text
+        style={[styles.circleLabel, tone === 'outline' && styles.circleLabelOutline]}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+      >
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+const PIP_SIZE = 8;
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: colors.background,
+  },
+  readout: {
+    flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.xxl,
+    paddingHorizontal: spacing.lg,
   },
-  label: {
-    fontSize: typography.title,
+  statusRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  pip: { width: PIP_SIZE, height: PIP_SIZE, borderRadius: PIP_SIZE / 2 },
+  pipLive: { backgroundColor: colors.primary },
+  pipPaused: { backgroundColor: colors.textMuted },
+  status: {
+    fontSize: typography.caption,
+    fontWeight: '600',
     color: colors.textSecondary,
     textTransform: 'uppercase',
-    letterSpacing: 1,
+    letterSpacing: 1.5,
   },
   time: {
-    fontSize: typography.display,
-    fontWeight: '200',
+    alignSelf: 'stretch',
+    textAlign: 'center',
+    fontSize: typography.timer,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
     color: colors.ink,
+    marginTop: spacing.xs,
   },
-  button: {
-    paddingVertical: spacing.lg,
-    paddingHorizontal: spacing.xxl,
-    borderRadius: radii.pill,
+  subLine: {
+    fontSize: typography.bodySmall,
+    color: colors.textSecondary,
+    marginTop: spacing.xs,
   },
-  start: { backgroundColor: colors.primary },
-  secondary: {
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  secondaryText: { color: colors.ink },
   controls: {
-    flexDirection: 'row',
-    gap: spacing.lg,
     alignItems: 'center',
+    paddingHorizontal: spacing.xl,
+    gap: spacing.lg,
+  },
+  pair: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xl,
+  },
+  hint: {
+    fontSize: typography.caption,
+    lineHeight: 18,
+    color: colors.textSecondary,
+    textAlign: 'center',
+  },
+  circle: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+  },
+  circlePrimary: { backgroundColor: colors.primary },
+  circlePrimaryPressed: { backgroundColor: colors.primaryPressed },
+  circleInk: { backgroundColor: colors.ink },
+  circleOutline: {
+    backgroundColor: colors.surface,
+    borderWidth: 1.5,
+    borderColor: colors.outline,
   },
   pressed: { opacity: 0.8 },
-  buttonText: {
+  circleLabel: {
     color: colors.textOnColor,
-    fontSize: typography.heading,
+    fontSize: typography.headline,
     fontWeight: '600',
   },
+  circleLabelOutline: { color: colors.ink },
 });

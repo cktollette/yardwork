@@ -36,6 +36,31 @@ export function formatMowDay(epochMs: number): string {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
+const WEEKDAYS = [
+  'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
+];
+
+/**
+ * The day heading for a mow's eyebrow, already uppercase: short month, day,
+ * weekday in local time, e.g. "NOV 28 - SATURDAY".
+ */
+export function formatMowDayHeading(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${MONTHS[d.getMonth()]} ${d.getDate()} - ${WEEKDAYS[d.getDay()]}`.toUpperCase();
+}
+
+/**
+ * Format an epoch-ms timestamp as a 12-hour local clock time with no leading
+ * zero on the hour, e.g. "9:14 AM", "12:05 PM". Manual for the same reason as
+ * formatMowDate: stable across locales and Hermes builds.
+ */
+export function formatClockTime(epochMs: number): string {
+  const d = new Date(epochMs);
+  const hours = d.getHours();
+  const minutes = String(d.getMinutes()).padStart(2, '0');
+  return `${hours % 12 === 0 ? 12 : hours % 12}:${minutes} ${hours < 12 ? 'AM' : 'PM'}`;
+}
+
 /**
  * Format a captured temperature (whole degrees F) for display, e.g. 72 -> "72F".
  * ASCII only: no degree sign anywhere in app copy.

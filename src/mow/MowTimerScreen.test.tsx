@@ -1,7 +1,8 @@
-import { Alert, Modal } from 'react-native';
+import { Alert, Modal, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import MowTimerScreen from './MowTimerScreen';
 import type { TimerState } from './mowSegments';
+import { colors } from '../theme';
 
 // No onboarding Alert: pretend it's dismissed and the lawn is drawn. First-mow
 // sheet defaults OFF (dismissed) so the transition tests aren't affected; the
@@ -21,12 +22,26 @@ jest.mock('./asyncStorageRepositories', () => ({
   propertyRepository: {
     getOrCreateDefault: jest.fn(() => Promise.resolve({ id: 'prop-1', zones: [] })),
   },
+  // The Ready sub line reads the newest mow; no mows by default.
+  mowRepository: { listMows: jest.fn(() => Promise.resolve([])) },
 }));
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { mowRepository } = require('./asyncStorageRepositories');
 // The screen is a tab; it only ticks while focused. No navigator here, so the
-// focus state is driven directly.
+// focus state is driven directly. useFocusEffect is the faithful effect-based
+// stand-in used by the useAsyncResource tests.
 let mockFocused = true;
-jest.mock('@react-navigation/native', () => ({
-  useIsFocused: () => mockFocused,
+jest.mock('@react-navigation/native', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const React = require('react');
+  return {
+    useIsFocused: () => mockFocused,
+    useFocusEffect: (cb: () => void | (() => void)) => React.useEffect(() => cb(), [cb]),
+  };
+});
+// The screen has no header, so it pads its own top inset. No provider here.
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
 jest.mock('./timerStorage', () => ({
   loadTimerState: jest.fn(),
@@ -65,6 +80,31 @@ function has(tree: ReactTestRenderer, label: string): boolean {
 function labelText(tree: ReactTestRenderer): string {
   return JSON.stringify(tree.toJSON());
 }
+/** Every Text node's content, in order. */
+function texts(tree: ReactTestRenderer): string[] {
+  return tree.root
+    .findAll((n) => (n.type as unknown) === 'Text')
+    .map((n) => [n.props.children].flat().join(''));
+}
+/** The status pip's host node, or undefined when there is none. */
+function pip(tree: ReactTestRenderer) {
+  return tree.root.findAll(
+    (n) => typeof n.type === 'string' && n.props.testID === 'status-pip',
+  )[0];
+}
+/** Resolved rest style of a round control. */
+function circleStyle(tree: ReactTestRenderer, label: string) {
+  return StyleSheet.flatten(
+    tree.root.findByProps({ accessibilityLabel: label }).props.style({ pressed: false }),
+  );
+}
+function circleLabelStyle(tree: ReactTestRenderer, label: string) {
+  return StyleSheet.flatten(
+    tree.root
+      .findByProps({ accessibilityLabel: label })
+      .findAll((n) => (n.type as unknown) === 'Text')[0].props.style,
+  );
+}
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -76,6 +116,7 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => NOW);
   NOW = T0;
   timerStorage.loadTimerState.mockResolvedValue(null); // idle by default
+  mowRepository.listMows.mockResolvedValue([]);
   mockFocused = true;
   // The screen reads the shared in-progress store (a module singleton): reset
   // it so each test hydrates fresh from the mocked storage above.
@@ -88,7 +129,7 @@ afterEach(() => {
 });
 
 describe('MowTimerScreen — pause / resume / finish', () => {
-  it('idle → Start persists a running state and shows Pause + Finish', async () => {
+  it('idle → Start persists a running state and shows Pause', async () => {
     const tree = await renderTimer();
     expect(has(tree, 'Start')).toBe(true);
 
@@ -96,10 +137,10 @@ describe('MowTimerScreen — pause / resume / finish', () => {
 
     expect(timerStorage.saveTimerState).toHaveBeenCalledWith({ segments: [], runningSince: T0 });
     expect(has(tree, 'Pause')).toBe(true);
-    expect(has(tree, 'Finish')).toBe(true);
+    expect(has(tree, 'Finish')).toBe(false); // Finish is offered once paused
     expect(has(tree, 'Finalize')).toBe(false); // renamed everywhere
     expect(labelText(tree)).not.toContain('Finalize');
-    expect(labelText(tree)).toContain('Mowing');
+    expect(texts(tree)).toContain('MOWING');
   });
 
   it('Pause closes the segment, persists paused state, and freezes the label', async () => {
@@ -112,7 +153,7 @@ describe('MowTimerScreen — pause / resume / finish', () => {
       segments: [{ startedAt: T0, endedAt: T0 + 120_000 }],
       runningSince: null,
     });
-    expect(labelText(tree)).toContain('Paused');
+    expect(texts(tree)).toContain('PAUSED');
     expect(has(tree, 'Resume')).toBe(true);
     expect(has(tree, 'Finish')).toBe(true);
     // Frozen active duration = 2:00.
@@ -131,13 +172,16 @@ describe('MowTimerScreen — pause / resume / finish', () => {
       segments: [{ startedAt: T0, endedAt: T0 + 120_000 }],
       runningSince: T0 + 600_000,
     });
-    expect(labelText(tree)).toContain('Mowing');
+    expect(texts(tree)).toContain('MOWING');
   });
 
-  it('Finish while running hands a draft to Save (active duration) and clears', async () => {
+  it('Pause then Finish hands a draft to Save (active duration) and clears', async () => {
+    // The record screen offers Finish only once paused; finishing a RUNNING mow
+    // is the banner's job (covered in MowInProgressBanner.test).
     const tree = await renderTimer();
     press(tree, 'Start');
     NOW = T0 + 1800_000; // 30 min
+    press(tree, 'Pause');
     press(tree, 'Finish');
 
     expect(timerStorage.clearTimerState).toHaveBeenCalled();
@@ -189,7 +233,7 @@ describe('MowTimerScreen - as the Mow tab', () => {
 
     expect(has(tree, 'Start')).toBe(true);
     expect(has(tree, 'Pause')).toBe(false);
-    expect(labelText(tree)).toContain('Ready to mow');
+    expect(texts(tree)).toContain('READY TO MOW');
     expect(labelText(tree)).toContain('00:00');
   });
 
@@ -197,9 +241,165 @@ describe('MowTimerScreen - as the Mow tab', () => {
     const tree = await renderTimer();
     press(tree, 'Start');
     NOW = T0 + 60_000;
+    press(tree, 'Pause');
     press(tree, 'Finish');
     expect(has(tree, 'Start')).toBe(true);
     expect(has(tree, 'Finish')).toBe(false);
+  });
+});
+
+describe('MowTimerScreen - record states (copy and controls)', () => {
+  const HINT = 'Keep your phone or watch on you so we can count steps.';
+
+  it('Ready: status with no pip, one 112pt primary Start, and the hint', async () => {
+    const tree = await renderTimer();
+
+    expect(texts(tree)).toContain('READY TO MOW');
+    expect(pip(tree)).toBeUndefined();
+    expect(texts(tree)).toContain(HINT);
+    expect(circleStyle(tree, 'Start')).toMatchObject({
+      width: 112,
+      height: 112,
+      borderRadius: 56,
+      backgroundColor: colors.primary,
+    });
+    expect(circleLabelStyle(tree, 'Start')).toMatchObject({
+      color: colors.textOnColor,
+      fontSize: 17,
+      fontWeight: '600',
+    });
+    for (const other of ['Pause', 'Resume', 'Finish']) expect(has(tree, other)).toBe(false);
+  });
+
+  it('Mowing: primary pip, Started <local time>, one 112pt ink Pause, no hint', async () => {
+    const tree = await renderTimer();
+    // Local-time start so the expected clock string holds in any timezone.
+    NOW = new Date(2026, 10, 28, 9, 14, 30).getTime();
+    press(tree, 'Start');
+
+    expect(texts(tree)).toContain('MOWING');
+    expect(StyleSheet.flatten(pip(tree).props.style)).toMatchObject({
+      width: 8,
+      height: 8,
+      backgroundColor: colors.primary,
+    });
+    expect(texts(tree)).toContain('Started 9:14 AM');
+    expect(circleStyle(tree, 'Pause')).toMatchObject({
+      width: 112,
+      height: 112,
+      backgroundColor: colors.ink,
+    });
+    expect(texts(tree)).not.toContain(HINT);
+    for (const other of ['Start', 'Resume', 'Finish']) expect(has(tree, other)).toBe(false);
+  });
+
+  it('Paused: muted pip, Time is not counting, outline Resume and primary Finish at 100pt', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    NOW = T0 + 120_000;
+    press(tree, 'Pause');
+
+    expect(texts(tree)).toContain('PAUSED');
+    expect(StyleSheet.flatten(pip(tree).props.style).backgroundColor).toBe(colors.textMuted);
+    expect(texts(tree)).toContain('Time is not counting');
+    expect(circleStyle(tree, 'Resume')).toMatchObject({
+      width: 100,
+      height: 100,
+      backgroundColor: colors.surface,
+      borderWidth: 1.5,
+      borderColor: colors.outline,
+    });
+    expect(circleLabelStyle(tree, 'Resume').color).toBe(colors.ink);
+    expect(circleStyle(tree, 'Finish')).toMatchObject({
+      width: 100,
+      height: 100,
+      backgroundColor: colors.primary,
+    });
+    for (const other of ['Start', 'Pause']) expect(has(tree, other)).toBe(false);
+  });
+
+  it('a resumed mow still reads the ORIGINAL start time', async () => {
+    const tree = await renderTimer();
+    NOW = new Date(2026, 10, 28, 9, 14).getTime();
+    press(tree, 'Start');
+    NOW = new Date(2026, 10, 28, 9, 30).getTime();
+    press(tree, 'Pause');
+    NOW = new Date(2026, 10, 28, 10, 5).getTime();
+    press(tree, 'Resume');
+    expect(texts(tree)).toContain('Started 9:14 AM');
+  });
+
+  it('the readout is 88 bold ink with tabular numbers, one line, shrinking to fit', async () => {
+    const tree = await renderTimer();
+    const time = tree.root.findAll(
+      (n) => (n.type as unknown) === 'Text' && n.props.children === '00:00',
+    )[0];
+    expect(StyleSheet.flatten(time.props.style)).toMatchObject({
+      fontSize: 88,
+      fontWeight: '700',
+      color: colors.ink,
+      fontVariant: ['tabular-nums'],
+    });
+    expect(time.props.numberOfLines).toBe(1);
+    expect(time.props.adjustsFontSizeToFit).toBe(true);
+  });
+
+  it('pads the top inset (no header) and clears the floating tab bar', async () => {
+    const tree = await renderTimer();
+    const root = tree.root.findAll((n) => typeof n.type === 'string')[0];
+    expect(StyleSheet.flatten(root.props.style)).toMatchObject({
+      paddingTop: 47,
+      paddingBottom: 110,
+    });
+  });
+});
+
+describe('MowTimerScreen - Ready sub line (last mow)', () => {
+  const DAY = 86_400_000;
+  const lastMowLine = (tree: ReactTestRenderer) =>
+    texts(tree).filter((t) => t.startsWith('Last mow'));
+
+  it('reads the newest mow with the same relative wording as Profile', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'new', startedAt: T0 - 5 * DAY },
+      { id: 'old', startedAt: T0 - 40 * DAY },
+    ]);
+    expect(lastMowLine(await renderTimer())).toEqual(['Last mow 5 days ago']);
+
+    __resetInProgressTimerStoreForTests();
+    mowRepository.listMows.mockResolvedValue([{ id: 'm', startedAt: T0 - 60_000 }]);
+    expect(lastMowLine(await renderTimer())).toEqual(['Last mow today']);
+
+    __resetInProgressTimerStoreForTests();
+    mowRepository.listMows.mockResolvedValue([{ id: 'm', startedAt: T0 - DAY }]);
+    expect(lastMowLine(await renderTimer())).toEqual(['Last mow yesterday']);
+  });
+
+  it('is omitted when there are no mows', async () => {
+    const tree = await renderTimer(); // listMows resolves []
+    expect(lastMowLine(tree)).toEqual([]);
+    expect(has(tree, 'Start')).toBe(true);
+  });
+
+  it('is omitted on a failed read, dev-logs it, and never blocks starting a mow', async () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    mowRepository.listMows.mockRejectedValue(new Error('disk'));
+    const tree = await renderTimer();
+
+    expect(lastMowLine(tree)).toEqual([]);
+    expect(texts(tree)).toContain('READY TO MOW');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('could not read the last mow'));
+
+    press(tree, 'Start');
+    expect(timerStorage.saveTimerState).toHaveBeenCalledWith({ segments: [], runningSince: T0 });
+    expect(has(tree, 'Pause')).toBe(true);
+  });
+
+  it('gives way to the live sub line once a mow starts', async () => {
+    mowRepository.listMows.mockResolvedValue([{ id: 'm', startedAt: T0 - 5 * DAY }]);
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    expect(lastMowLine(tree)).toEqual([]);
   });
 });
 
@@ -299,7 +499,7 @@ describe('MowTimerScreen — restore', () => {
 
     const tree = await renderTimer();
 
-    expect(labelText(tree)).toContain('Paused');
+    expect(texts(tree)).toContain('PAUSED');
     expect(has(tree, 'Resume')).toBe(true);
     expect(labelText(tree)).toContain('05:00'); // frozen 5:00, independent of now
   });

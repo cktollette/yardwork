@@ -191,8 +191,10 @@ describe('RootTabs - Mow is a real tab', () => {
 
     expect(selected()).toEqual(['Mow']);
     expect(tree.root.findAllByType(MowTimerScreen)).toHaveLength(1);
-    expect(json()).toContain('Ready to mow');
+    expect(json()).toContain('READY TO MOW');
     expect(json()).toContain('00:00');
+    // The record screen has no header: nothing titles the tab.
+    expect(json()).not.toContain('Mow Timer');
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Start' }).length).toBeGreaterThan(0);
     expect(host('floating-tab-bar')).toHaveLength(1);
   });
