@@ -110,15 +110,26 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
      when the week is mowed, empty track when not), header wordmark is flat `primary`, `SEASON`
      relabeled `ALL TIME`, tab order unchanged. Gradient rule: celebration only, never controls
      or containers.
-   - Behavior changes the frames imply, waiting on Kent's explicit yes (asked in session): Mow is
-     a tab screen, not a pushed Timer; while mowing the only control is Pause, and paused shows
-     Resume and Finish ("Finalize" renamed "Finish", idle "Stats" link dropped); Mow detail opens
-     as a read view with Edit in the header and `Share mow` as the one filled action; Log groups by
-     month and each card shows time, sq ft, miles; durations read `42:18` under an hour; two new
-     visuals from existing data, a last-12-weeks bar chart on Statistics and a lawn outline preview
-     on Lawn and Profile.
-   - Still to do: icon pass (Log and Profile are generic), Garage, Equipment form, LawnDraw
-     chrome, Location sheet, share card, then the spec rewrite.
+   - Approved by Kent 2026-12-02 ("they all look great"): Mow is a tab screen, not a pushed
+     Timer; while mowing the only control is Pause, and paused shows Resume and Finish
+     ("Finalize" renamed "Finish", idle "Stats" link dropped); Mow detail opens as a read view
+     with Edit in the header and `Share mow` as the one filled action; Log groups by month and
+     each card shows time, sq ft, miles; durations read `42:18` under an hour; the last-12-weeks
+     bar chart on Statistics; the lawn outline preview on Lawn and Profile. He also asked for more
+     creative latitude from here on.
+   - Round two, drawn the same day, not yet reviewed by Kent. Page `04 App screens` sections
+     `4 Celebrate and share` (58:316) and `5 Garage, lawn drawing, first mow` (59:418):
+     a `LawnArt` component (zones filled with mowing stripes, the app's answer to a route map),
+     used on Lawn, on Mow detail when there is no photo, and on the share card; a `Mow saved`
+     celebration screen after save (large gradient streak ring, a `Best pace yet` pill when this
+     mow beats the user's best sq ft/min, `Share mow` and `Done`); a redrawn 1080 share card;
+     Garage; the lawn drawing screen with floating white controls; the first-mow sheet. Tab bar
+     icons redrawn by hand (striped disc for Mow, stacked cards for Log); Figma's paid icon
+     generator was not used. Home states now use TabBar instances.
+   - Needs Kent's yes before the spec: `Mow saved` is a new step in the save flow (today save
+     lands on Log), and `Best pace yet` is a new callout from data the share card already computes.
+   - Still to do: Equipment form, Location sheet, share card photo variant, then the spec rewrite
+     (Home first, then one spec per screen in the `docs/design/home.md` format).
 3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Wait for the
    rewritten Home spec; they inherit its ground, card, and tab bar decisions.
 4. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
