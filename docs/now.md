@@ -6,30 +6,31 @@ answered. Tracks run in parallel in separate daily sessions; stay inside your tr
 
 ## App track (files: `src/`, `App.tsx`, `app.json`, `eas.json`, `.github/`)
 
+App track sessions run three times a day (5:41, 13:41, 21:41 Central) as of 2026-12-02, at Kent's
+request, to move the redesign faster. One item per run.
+
 TestFlight builds: `.github/workflows/testflight.yml`. Runs Saturdays 13:17 UTC when app files
 changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Redesign phase 1, foundation and Home. Build from `docs/design/redesign.md` (approved by Kent
-   2026-12-02, D-094 and D-095). JS only: tokens, type scale, duration helper, shared components,
-   the opaque floating pill tab bar with the new icons, Mow as a tab, Home in all states, banner
-   restyle, ASCII copy fixes. One PR. Flag it in the digest as a risky UI change and list the
-   spec's device checklist. Fold in issue #74 if the instructions screen is touched.
-2. Redesign phase 2, record and save: Mow record states, first-mow sheet, Save mow, Mow saved.
-3. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
+1. Redesign phase 2, record and save: Mow record states, first-mow sheet, Save mow, Mow saved.
+   Also build here, since these screens are the first to use them: the selectable Chip,
+   Header/Title, and Header/Large (spec lists them under phase 1; phase 1 had no consumer).
+   The Mow tab still shows a plain `Mow Timer` header and the old timer body until this lands.
+2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S. Build it on the redesigned Save mow.
-4. Redesign phase 3: Log feed and Mow detail read view, edit form restyle.
-5. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
-6. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+3. Redesign phase 3: Log feed and Mow detail read view, edit form restyle.
+4. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
+5. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
-7. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-8. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
-   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 9 if it is ready.
-9. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
+6. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
+7. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
+   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 8 if it is ready.
+8. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
    privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
    covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
    linked to identity, not used for tracking, no name, email, address, or precise location. The
@@ -50,8 +51,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - Crash reports carry no logged content: no notes text, no file paths with photo names, no
      coordinates in error messages. Scrub before send.
    - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
-10. Automated UI smoke flows so screenshots can go in the digest.
-11. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+9. Automated UI smoke flows so screenshots can go in the digest.
+10. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
@@ -59,6 +60,20 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 Latest TestFlight build: 1.0.0 (15), cut 2026-12-02. Kent confirmed the EAS submission finished
 and the build is in TestFlight, so the pipeline works end to end now that the Free Apps agreement
 is accepted. Build 14 never landed.
+
+Shipped since the last digest, NOT yet in a TestFlight build (after build 15):
+
+- Redesign phase 1, foundation and Home (PR #100). RISKY UI CHANGE, look at this first. The whole
+  app moves to a light grey ground with white cards; the dark tab bar and raised MOW button are
+  replaced by a floating white pill with five tabs; Mow is now a tab; Home is rebuilt around the
+  last mow, a streak ring, and one button; times read `42:18`; `Finalize` is `Finish`. Verified by
+  types, 743 unit tests, CI, and an independent review. Never run on a phone. Check on device:
+  the tab bar sits 16 pt from the bottom edge and overlaps the home-indicator zone on Face ID
+  phones (as drawn; say if it feels too low); the last row of every tab clears the bar; banner
+  plus bar on a small phone; log two mows in one session and confirm the banner shows on the
+  second; cold start during a mow lands on the Mow tab; the striped Mow icon and the streak ring
+  render cleanly; Profile, Log, Lawn, and Garage still use their old layouts on the new ground
+  until phases 3 to 5.
 
 Shipped since the last digest (in build 15):
 
