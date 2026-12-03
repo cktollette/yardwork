@@ -10,9 +10,23 @@ function render(node: React.ReactElement): ReactTestRenderer {
 }
 
 describe('BagsField', () => {
-  it('shows the Add bags affordance when unset', () => {
+  it('shows the outline Add pill when unset, with no stepper and no "(optional)"', () => {
     const tree = render(<BagsField value={undefined} onChange={() => {}} />);
-    expect(JSON.stringify(tree.toJSON())).toContain('Add bags');
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('Clippings bags');
+    expect(json).not.toContain('optional');
+    const add = tree.root.findByProps({ accessibilityLabel: 'Add clippings bags' });
+    expect(
+      add.findAll((n) => (n.type as unknown) === 'Text').map((n) => n.props.children),
+    ).toEqual(['Add']);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Increase clippings bags' })).toHaveLength(0);
+  });
+
+  it('becomes an ASCII - / + stepper with Clear once set', () => {
+    const tree = render(<BagsField value={2} onChange={() => {}} />);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Add clippings bags' })).toHaveLength(0);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Clear clippings bags' })).toBeTruthy();
+    expect(/[^\x00-\x7F]/.test(JSON.stringify(tree.toJSON()))).toBe(false);
   });
 
   it('seeds BAGS_DEFAULT (1) on tap when no seed is given', () => {

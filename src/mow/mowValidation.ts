@@ -45,7 +45,7 @@ export function isMostlyPaused(activeSeconds: number, wallclockSeconds: number):
 /**
  * The confirmation title for a sub-floor mow. Distinguishes a mostly-paused mow
  * (long wall-clock, little active time) from a genuinely quick one. The
- * mostly-paused copy is ASCII-only, no em dashes; the quick copy is unchanged.
+ * copy is ASCII-only, no em dashes.
  */
 export function shortMowConfirmationTitle(
   activeSeconds: number,
@@ -57,7 +57,7 @@ export function shortMowConfirmationTitle(
       minutes === 1 ? '' : 's'
     } of mowing?`;
   }
-  return `That was quick — save this ${formatShortDuration(activeSeconds)} mow?`;
+  return `That was quick - save this ${formatShortDuration(activeSeconds)} mow?`;
 }
 
 /**

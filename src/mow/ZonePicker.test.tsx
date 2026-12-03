@@ -20,11 +20,11 @@ function chip(tree: ReactTestRenderer, name: string) {
 }
 
 describe('ZonePicker', () => {
-  it('renders a chip per zone, marked checked when selected', () => {
+  it('renders a chip per zone, marked selected when chosen', () => {
     const tree = render(<ZonePicker zones={ZONES} selectedIds={['z1', 'z2', 'z3']} onToggle={() => {}} />);
-    expect(chip(tree, 'Front').props.accessibilityState.checked).toBe(true);
-    expect(chip(tree, 'Back').props.accessibilityState.checked).toBe(true);
-    expect(chip(tree, 'Side').props.accessibilityState.checked).toBe(true);
+    expect(chip(tree, 'Front').props.accessibilityState.selected).toBe(true);
+    expect(chip(tree, 'Back').props.accessibilityState.selected).toBe(true);
+    expect(chip(tree, 'Side').props.accessibilityState.selected).toBe(true);
   });
 
   it('toggles a zone by id', () => {
