@@ -37,9 +37,10 @@ export function formatMowDay(epochMs: number): string {
 }
 
 /**
- * Format a captured temperature (whole °F) for display, e.g. 72 -> "72°F".
+ * Format a captured temperature (whole degrees F) for display, e.g. 72 -> "72F".
+ * ASCII only: no degree sign anywhere in app copy.
  * The value is already rounded at capture time; this only attaches the unit.
  */
 export function formatTemp(tempF: number): string {
-  return `${tempF}°F`;
+  return `${tempF}F`;
 }

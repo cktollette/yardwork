@@ -39,11 +39,11 @@ describe('formatMowDate', () => {
 });
 
 describe('formatTemp', () => {
-  it('attaches the °F unit to a whole-degree reading', () => {
-    expect(formatTemp(72)).toBe('72°F');
+  it('attaches an ASCII F unit (no degree sign) to a whole-degree reading', () => {
+    expect(formatTemp(72)).toBe('72F');
   });
 
-  it('renders a legit 0°F reading (not dropped as falsy)', () => {
-    expect(formatTemp(0)).toBe('0°F');
+  it('renders a legit 0F reading (not dropped as falsy)', () => {
+    expect(formatTemp(0)).toBe('0F');
   });
 });

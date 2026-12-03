@@ -320,7 +320,7 @@ describe('MowDetailScreen — weather display', () => {
     mowRepository.getMowById.mockResolvedValue(mow({ weather: WEATHER }));
 
     const tree = await renderDetail();
-    expect(weatherLine(tree)).toBe('94°F · Clear');
+    expect(weatherLine(tree)).toBe('94F - Clear');
   });
 
   it('renders nothing when the mow has no weather', async () => {
@@ -334,7 +334,7 @@ describe('MowDetailScreen — weather display', () => {
     mowRepository.getMowById.mockResolvedValue(mow({ weather: WEATHER }));
 
     const tree = await renderDetail();
-    expect(weatherLine(tree)).toBe('94°F · Clear');
+    expect(weatherLine(tree)).toBe('94F - Clear');
 
     await act(async () => {
       tree.root.findByProps({ accessibilityLabel: 'Mow notes' }).props.onChangeText('nice');
@@ -348,7 +348,7 @@ describe('MowDetailScreen — weather display', () => {
     const patch = mowRepository.update.mock.calls[0][1];
     expect(patch).not.toHaveProperty('weather');
     // The line was still on screen right up to the save.
-    expect(weatherLine(tree)).toBe('94°F · Clear');
+    expect(weatherLine(tree)).toBe('94F - Clear');
   });
 });
 
@@ -393,7 +393,7 @@ describe('MowDetailScreen — activity display', () => {
     mowRepository.getMowById.mockResolvedValue(mow({ weather: WEATHER, activity: ACTIVITY }));
 
     const tree = await renderDetail();
-    expect(weatherLine(tree)).toBe('94°F · Clear');
+    expect(weatherLine(tree)).toBe('94F - Clear');
     expect(activityLine(tree)).toBe('4,213 steps · 1.87 mi');
   });
 
@@ -480,7 +480,7 @@ describe('MowDetailScreen — native datetime picker', () => {
     expect(patch).not.toHaveProperty('weather');
     expect(patch).not.toHaveProperty('activity');
     // Provenance is still shown; nothing re-fires on edit.
-    expect(weatherLine(tree)).toBe('94°F · Clear');
+    expect(weatherLine(tree)).toBe('94F - Clear');
     expect(activityLine(tree)).toBe('4,213 steps · 1.87 mi');
   });
 });

@@ -1,7 +1,8 @@
 export const typography = {
   micro: 11, // tab labels, banner status
   footnote: 12, // outline pills
-  caption: 13, // also the eyebrow size (regular, uppercase, letterSpacing 1)
+  caption: 13,
+  eyebrow: 13, // Eyebrow labels (regular, uppercase, letterSpacing 1)
   bodySmall: 15,
   body: 16,
   title: 18,

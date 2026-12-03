@@ -13,7 +13,7 @@ export default function Eyebrow({ children, style }: Props) {
 
 const styles = StyleSheet.create({
   eyebrow: {
-    fontSize: typography.caption,
+    fontSize: typography.eyebrow,
     fontWeight: '400',
     color: colors.textSecondary,
     textTransform: 'uppercase',
