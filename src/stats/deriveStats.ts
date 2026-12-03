@@ -119,6 +119,19 @@ export function isoWeekIndex(epochMs: number): number {
   return Math.floor(mondayMs / MS_PER_WEEK);
 }
 
+/**
+ * Whether any mow started in the ISO week that contains `now`. This is the
+ * SAME week rule the streak uses (isoWeekIndex: Monday-based, UTC), exported so
+ * screens never re-derive weeks themselves. Drives the binary streak ring.
+ */
+export function hasMowInCurrentWeek(
+  mows: Pick<StatsMow, 'startedAt'>[],
+  now: number,
+): boolean {
+  const currentWeek = isoWeekIndex(now);
+  return mows.some((m) => isoWeekIndex(m.startedAt) === currentWeek);
+}
+
 function computeStreaks(
   weekIndices: number[],
   currentWeek: number,
