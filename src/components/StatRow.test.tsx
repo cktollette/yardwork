@@ -45,6 +45,15 @@ describe('StatRow', () => {
     expect(dividers(four)).toHaveLength(3);
   });
 
+  it('renders a lone cell with no divider and no dev warning', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const t = render(<StatRow cells={THREE.slice(0, 1)} />);
+    expect(JSON.stringify(t.toJSON())).toContain('mows');
+    expect(dividers(t)).toHaveLength(0);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
   it('dividers are 1 x 34 and take the token for what the row sits on', () => {
     const onSurface = StyleSheet.flatten(dividers(render(<StatRow cells={THREE} />))[0].props.style);
     expect(onSurface).toMatchObject({

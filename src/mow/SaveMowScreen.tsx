@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   ScrollView,
@@ -7,39 +7,40 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
+import Card, { CARD_PADDING } from '../components/Card';
+import Eyebrow from '../components/Eyebrow';
 import type { EquipmentType } from '../equipment/models';
+import { coverageSummary } from '../lawn/zones';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
-import { formatDuration, formatMowDate } from './format';
+import { formatDuration, formatMowDayHeading } from './format';
 import HocField from './HocField';
 import { mostRecentHoc } from './hoc';
 import BagsField from './BagsField';
 import { mostRecentBags } from './bags';
+import type { Zone } from './models';
 import ToolTypePicker from './ToolTypePicker';
 import { mostRecentToolTypes, normalizeToolTypes } from './tools';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
-import ZonePicker, { type PickerZone } from './ZonePicker';
+import ZonePicker from './ZonePicker';
 import { needsShortMowConfirmation, shortMowConfirmationTitle } from './mowValidation';
 import { captureWeatherForMow } from '../weather/captureWeatherForMow';
 import { captureActivityForMow } from '../activity/captureActivityForMow';
 import type { RootStackScreenProps } from './navigation';
-import {
-  dismissThirdMowPrompt,
-  hasLawn,
-  isThirdMowPromptDismissed,
-  shouldPromptAfterMow,
-} from '../lawn/prompts';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 
 type Props = RootStackScreenProps<'SaveMow'>;
 
 /**
- * Shown when the timer stops. Date and duration are pre-filled and read-only;
- * the only input is an optional note. Save persists via the repository (auto-
- * creating the default Property) and lands on the list; Discard drops the mow.
+ * Shown when the timer stops. Three cards: the summary (date, duration, and
+ * coverage, all read-only), the before/after photos, and the optional details.
+ * Save persists via the repository (auto-creating the default Property) and
+ * moves on to Mow saved; Discard drops the mow.
  */
 export default function SaveMowScreen({ navigation, route }: Props) {
   const { draft } = route.params;
+  const insets = useSafeAreaInsets();
   const [notes, setNotes] = useState('');
   const [hocInches, setHocInches] = useState<number | undefined>(undefined);
   // Clippings bags starts UNSET and never auto-fills (bags are the exception per
@@ -51,9 +52,12 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   const [beforePhotoUri, setBeforePhotoUri] = useState<string | undefined>(undefined);
   const [afterPhotoUri, setAfterPhotoUri] = useState<string | undefined>(undefined);
   // Lawn zones + the coverage selection (all selected by default = whole lawn).
-  const [zones, setZones] = useState<PickerZone[]>([]);
+  const [zones, setZones] = useState<Zone[]>([]);
   const [selectedZoneIds, setSelectedZoneIds] = useState<string[]>([]);
   const [saving, setSaving] = useState(false);
+  // `saving` only disables the button on the NEXT render; this ref closes the
+  // gap synchronously so two presses in one frame cannot write two mows.
+  const savingRef = useRef(false);
 
   const setPhoto = useCallback((slot: PhotoSlot, uri: string | undefined) => {
     if (slot === 'before') setBeforePhotoUri(uri);
@@ -80,6 +84,11 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         setZones(property.zones);
         setSelectedZoneIds(property.zones.map((z) => z.id));
       },
+      (e) => {
+        // The prefills are a convenience: the form stays usable (and saves a
+        // whole-lawn mow) without them. Not shown, but never silent.
+        if (__DEV__) console.warn(`[save-mow] prefill read failed: ${String(e)}`);
+      },
     );
     return () => {
       active = false;
@@ -93,14 +102,15 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   }, []);
 
   const performSave = useCallback(async () => {
-    if (saving) return;
+    if (savingRef.current) return;
+    savingRef.current = true;
     setSaving(true);
     try {
       // Every mow needs a Property (D-005); create the default on first save.
       const property = await propertyRepository.getOrCreateDefault();
       const trimmed = notes.trim();
       const normalizedTools = normalizeToolTypes(toolTypes);
-      // "All zones selected" collapses to absent (whole lawn) — never a
+      // "All zones selected" collapses to absent (whole lawn), never a
       // full-membership array (that would be snapshotting; see models.ts). A
       // strict subset is stored explicitly.
       const isAllZones = selectedZoneIds.length === zones.length;
@@ -121,64 +131,29 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       });
 
       // Best-effort provenance captures, fire-and-forget: the save is already
-      // durable above. Deliberately NOT awaited — no capture failure may block,
+      // durable above. Deliberately NOT awaited: no capture failure may block,
       // delay, or error a save. Timer flow only.
       void captureWeatherForMow(saved.id);
       void captureActivityForMow(saved);
 
-      // Once they've logged a few mows but still have no lawn, nudge them once
-      // to trace it (unlocks area/efficiency stats). Skippable, shown at most
-      // once — dismissing it here means it never returns.
-      const [mows, dismissed] = await Promise.all([
-        mowRepository.listMows(),
-        isThirdMowPromptDismissed(),
-      ]);
-      if (
-        shouldPromptAfterMow({
-          mowCount: mows.length,
-          hasBoundary: hasLawn(property.zones),
-          dismissed,
-        })
-      ) {
-        await dismissThirdMowPrompt();
-        Alert.alert(
-          'Trace your lawn?',
-          'Trace your lawn once to unlock area and efficiency stats.',
-          [
-            {
-              text: 'Not now',
-              style: 'cancel',
-              // popTo, not navigate: navigate would push a SECOND Tabs route.
-              onPress: () => navigation.popTo('Tabs', { screen: 'Log' }),
-            },
-            {
-              text: 'Trace lawn',
-              onPress: () =>
-                navigation.replace('LawnDraw', {
-                  propertyId: property.id,
-                  mode: 'create',
-                }),
-            },
-          ],
-        );
-        return;
-      }
-
-      // End the mow flow: pop back to the EXISTING tabs route and land on the
-      // Log tab. (navigate would push a second Tabs route on top of SaveMow.)
-      navigation.popTo('Tabs', { screen: 'Log' });
+      // The flow ends on the celebration step. `replace`, so Mow saved takes
+      // this form's place in the stack: there is no way back to a form whose
+      // mow is already saved. (The one-time "Trace your lawn?" nudge now fires
+      // from Mow saved's Done.)
+      navigation.replace('MowSaved', { mowId: saved.id });
     } catch {
+      savingRef.current = false;
       setSaving(false);
       Alert.alert('Could not save mow', 'Please try again.');
     }
-  }, [saving, notes, hocInches, clippingBags, toolTypes, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
+  }, [notes, hocInches, clippingBags, toolTypes, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
 
   const handleDiscard = useCallback(() => {
     navigation.goBack();
   }, [navigation]);
 
   // A sub-floor active duration is usually a timer mis-tap, so soft-confirm
-  // before saving rather than block — a genuinely quick pass still saves
+  // before saving rather than block: a genuinely quick pass still saves
   // untouched. The copy distinguishes a mostly-paused mow (long wall-clock, little
   // active time) from a genuinely quick one, using the wall-clock span the draft
   // already carries (endedAt - startedAt, pauses included). Timer flow only;
@@ -202,126 +177,154 @@ export default function SaveMowScreen({ navigation, route }: Props) {
     void performSave();
   }, [draft, performSave, handleDiscard]);
 
-  return (
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Date</Text>
-        <Text style={styles.fieldValue}>{formatMowDate(draft.startedAt)}</Text>
-      </View>
+  // Summary meta follows the live zone selection; null with no lawn drawn.
+  const coverage = coverageSummary(zones, selectedZoneIds);
 
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Duration</Text>
-        <Text style={[styles.fieldValue, styles.duration]}>
+  return (
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
+      keyboardShouldPersistTaps="handled"
+      // Notes is the last row: let the scroll view make room for the keyboard.
+      automaticallyAdjustKeyboardInsets
+      keyboardDismissMode="interactive"
+    >
+      <Card>
+        <Eyebrow>{formatMowDayHeading(draft.startedAt)}</Eyebrow>
+        <Text style={styles.duration} numberOfLines={1} adjustsFontSizeToFit>
           {formatDuration(draft.durationSeconds)}
         </Text>
-      </View>
+        {coverage !== null && (
+          <Text style={styles.meta} testID="save-mow-meta">
+            {coverage}
+          </Text>
+        )}
+      </Card>
 
-      {/* Zone coverage — only for multi-zone lawns; a one-choice chooser is
-          noise (single-zone suppression). All selected = whole lawn. */}
-      {zones.length >= 2 && (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Zones covered</Text>
-          <ZonePicker
-            zones={zones}
-            selectedIds={selectedZoneIds}
-            onToggle={toggleZone}
+      <Card>
+        <PhotoSlots
+          before={beforePhotoUri}
+          after={afterPhotoUri}
+          onChange={setPhoto}
+          disabled={saving}
+        />
+      </Card>
+
+      <Card style={styles.details}>
+        <Eyebrow>OPTIONAL DETAILS</Eyebrow>
+
+        <View style={styles.row}>
+          <HocField value={hocInches} onChange={setHocInches} disabled={saving} />
+        </View>
+
+        <View style={[styles.row, styles.rowRule]}>
+          <BagsField
+            value={clippingBags}
+            seed={bagsSeed}
+            onChange={setClippingBags}
             disabled={saving}
           />
         </View>
-      )}
 
-      <HocField value={hocInches} onChange={setHocInches} disabled={saving} />
+        <View style={[styles.row, styles.rowRule, styles.stacked]}>
+          <Text style={styles.rowLabel}>Tools</Text>
+          <ToolTypePicker
+            selected={toolTypes}
+            onToggle={toggleTool}
+            disabled={saving}
+            accessibilityLabel="Jobs done"
+          />
+        </View>
 
-      <BagsField
-        value={clippingBags}
-        seed={bagsSeed}
-        onChange={setClippingBags}
-        disabled={saving}
-      />
+        {/* Zone coverage: only for multi-zone lawns; a one-choice chooser is
+            noise (single-zone suppression). All selected = whole lawn. */}
+        {zones.length >= 2 && (
+          <View style={[styles.row, styles.rowRule, styles.stacked]}>
+            <Text style={styles.rowLabel}>Zones covered</Text>
+            <ZonePicker
+              zones={zones}
+              selectedIds={selectedZoneIds}
+              onToggle={toggleZone}
+              disabled={saving}
+            />
+          </View>
+        )}
 
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Tools (optional)</Text>
-        <ToolTypePicker
-          selected={toolTypes}
-          onToggle={toggleTool}
+        <View style={[styles.row, styles.rowRule, styles.stacked]}>
+          <Text style={styles.rowLabel}>Notes</Text>
+          <TextInput
+            style={styles.notesInput}
+            value={notes}
+            onChangeText={setNotes}
+            placeholder="How did it go?"
+            placeholderTextColor={colors.textMuted}
+            multiline
+            textAlignVertical="top"
+            editable={!saving}
+            accessibilityLabel="Mow notes"
+          />
+        </View>
+      </Card>
+
+      <View style={styles.actions}>
+        <Button
+          label={saving ? 'Saving...' : 'Save mow'}
+          variant="primary"
+          fullWidth
           disabled={saving}
-          accessibilityLabel="Jobs done"
+          onPress={handleSave}
+        />
+        <Button
+          label="Discard"
+          variant="text"
+          fullWidth
+          disabled={saving}
+          onPress={handleDiscard}
         />
       </View>
-
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Notes (optional)</Text>
-        <TextInput
-          style={styles.notesInput}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="How did it go?"
-          placeholderTextColor={colors.textMuted}
-          multiline
-          textAlignVertical="top"
-          editable={!saving}
-          accessibilityLabel="Mow notes"
-        />
-      </View>
-
-      <PhotoSlots
-        before={beforePhotoUri}
-        after={afterPhotoUri}
-        onChange={setPhoto}
-        disabled={saving}
-      />
-
-      <Button
-        label={saving ? 'Saving…' : 'Save'}
-        variant="primary"
-        fullWidth
-        disabled={saving}
-        onPress={handleSave}
-      />
-
-      <Button
-        label="Discard"
-        variant="pill"
-        fullWidth
-        disabled={saving}
-        onPress={handleDiscard}
-      />
     </ScrollView>
   );
 }
 
+const ROW_PADDING = 14;
+
 const styles = StyleSheet.create({
-  container: {
-    padding: spacing.xl,
-    gap: spacing.xl,
+  screen: {
+    flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.lg,
     flexGrow: 1,
   },
-  field: {
-    gap: spacing.sm,
-  },
-  fieldLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  fieldValue: {
-    fontSize: typography.titleLarge,
-    color: colors.ink,
-  },
   duration: {
-    fontVariant: ['tabular-nums'],
-    fontWeight: '600',
-  },
-  notesInput: {
-    minHeight: 96,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    padding: spacing.md,
-    fontSize: typography.body,
+    fontSize: typography.heroValue,
+    fontWeight: '700',
     color: colors.ink,
-    backgroundColor: colors.surface,
+    fontVariant: ['tabular-nums'],
+    marginTop: spacing.xs,
   },
+  meta: {
+    fontSize: typography.bodySmall,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  // The last row's own padding supplies the rest of the card's bottom padding.
+  details: { paddingBottom: CARD_PADDING - ROW_PADDING },
+  row: { paddingVertical: ROW_PADDING },
+  rowRule: {
+    borderTopWidth: 1,
+    borderTopColor: colors.hairlineOnSurface,
+  },
+  stacked: { gap: spacing.md },
+  rowLabel: { fontSize: typography.body, color: colors.ink },
+  notesInput: {
+    minHeight: 72,
+    padding: 0,
+    fontSize: typography.body,
+    lineHeight: 22,
+    color: colors.ink,
+  },
+  actions: { gap: spacing.xs },
 });

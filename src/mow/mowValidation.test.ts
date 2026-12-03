@@ -46,11 +46,11 @@ describe('shortMowConfirmationTitle', () => {
 
   it('keeps the original "that was quick" copy for a genuinely short mow', () => {
     expect(shortMowConfirmationTitle(120, 120)).toBe(
-      'That was quick — save this 2m 0s mow?',
+      'That was quick - save this 2m 0s mow?',
     );
     // Sub-floor active but wall-clock just under the mostly-paused bound: still "quick".
     expect(shortMowConfirmationTitle(45, MOSTLY_PAUSED_WALLCLOCK_SECONDS - 1)).toBe(
-      'That was quick — save this 45s mow?',
+      'That was quick - save this 45s mow?',
     );
   });
 });

@@ -42,6 +42,28 @@ export function coveredAreaSqFt(
 }
 
 /**
+ * One-line coverage summary for a zone selection, e.g. "Whole lawn - 6,200 sq ft"
+ * when every zone is selected or "Front, Back - 4,100 sq ft" for a subset
+ * (names in lawn order). The area segment is dropped when the selection has no
+ * positive area, and the result is null when nothing remains: no lawn drawn
+ * means no line at all, never a filler.
+ */
+export function coverageSummary(
+  zones: Pick<Zone, 'id' | 'name' | 'areaSqFt'>[],
+  selectedIds: string[],
+): string | null {
+  if (zones.length === 0) return null;
+  const chosen = new Set(selectedIds);
+  const selected = zones.filter((z) => chosen.has(z.id));
+  if (selected.length === 0) return null;
+  const names =
+    selected.length === zones.length ? 'Whole lawn' : selected.map((z) => z.name).join(', ');
+  const area = selected.reduce((sum, z) => sum + z.areaSqFt, 0);
+  // `area > 0` is also false for NaN, so a malformed zone drops the segment.
+  return area > 0 ? `${names} - ${Math.round(area).toLocaleString('en-US')} sq ft` : names;
+}
+
+/**
  * All vertices across all zones, flattened into one list. Used to pick a single
  * weather point for the whole lawn: pooling every zone's vertices into the
  * vertex-average centroid puts the point in the middle of the traced area,

@@ -1,9 +1,10 @@
 import { useCallback } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import Eyebrow from '../components/Eyebrow';
 import { colors, radii, spacing, typography } from '../theme';
 
-/** The two fixed slots (D-057) — not a list. */
+/** The two fixed slots (D-057), not a list. */
 export type PhotoSlot = 'before' | 'after';
 
 type Props = {
@@ -19,7 +20,7 @@ const LABELS: Record<PhotoSlot, string> = { before: 'Before', after: 'After' };
 /**
  * Launch the camera or library for one slot. Returns the picked SOURCE (temp)
  * URI, or undefined when the user cancels or denies permission. The temp URI is
- * copied into app-owned storage by the repository at save time — this component
+ * copied into app-owned storage by the repository at save time: this component
  * never touches the file store.
  */
 async function pickImage(source: 'camera' | 'library'): Promise<string | undefined> {
@@ -42,10 +43,16 @@ async function pickImage(source: 'camera' | 'library'): Promise<string | undefin
   return result.assets[0].uri;
 }
 
+/** Tile height from the redesign spec (Save mow, Photos card). */
+const TILE_HEIGHT = 132;
+
+export const PHOTO_CAPTION = 'Your After photo becomes the background of your share card.';
+
 /**
- * Two optional before/after photo slots for a mow. Empty slots show an "Add"
- * affordance (camera or library); filled slots show a thumbnail that can be
- * replaced (tap) or removed. Value/persistence live in the repository + the
+ * Two optional before/after photo tiles for a mow, side by side under a
+ * `PHOTOS` eyebrow. An empty tile is an Add affordance (camera or library); a
+ * filled tile shows the photo under a white tag, replaces on tap, and has a
+ * `Remove` action beneath it. Value/persistence live in the repository + the
  * PhotoStore; this is presentation + picker orchestration only.
  */
 export default function PhotoSlots({ before, after, onChange, disabled = false }: Props) {
@@ -74,86 +81,93 @@ export default function PhotoSlots({ before, after, onChange, disabled = false }
 
   return (
     <View style={styles.field}>
-      <Text style={styles.fieldLabel}>Photos (optional)</Text>
+      <Eyebrow>PHOTOS</Eyebrow>
       <View style={styles.row}>
         {(['before', 'after'] as PhotoSlot[]).map((slot) => {
           const uri = slot === 'before' ? before : after;
           return (
             <View key={slot} style={styles.slot}>
-              <Text style={styles.slotLabel}>{LABELS[slot]}</Text>
               {uri ? (
-                <View>
+                <>
                   <Pressable
                     onPress={() => pickInto(slot)}
                     disabled={disabled}
                     accessibilityRole="button"
                     accessibilityLabel={`Replace ${slot} photo`}
+                    style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
                   >
                     <Image
                       source={{ uri }}
-                      style={styles.thumb}
+                      style={styles.photo}
                       accessibilityLabel={`${slot} photo`}
                       testID={`photo-${slot}`}
                     />
+                    <View style={styles.tag}>
+                      <Text style={styles.tagLabel}>{LABELS[slot]}</Text>
+                    </View>
                   </Pressable>
                   <Pressable
                     onPress={() => onChange(slot, undefined)}
                     disabled={disabled}
                     accessibilityRole="button"
                     accessibilityLabel={`Remove ${slot} photo`}
+                    hitSlop={8}
                     style={({ pressed }) => [styles.remove, pressed && styles.pressed]}
                   >
                     <Text style={styles.removeLabel}>Remove</Text>
                   </Pressable>
-                </View>
+                </>
               ) : (
                 <Pressable
                   onPress={() => pickInto(slot)}
                   disabled={disabled}
                   accessibilityRole="button"
                   accessibilityLabel={`Add ${slot} photo`}
-                  style={({ pressed }) => [styles.add, pressed && styles.pressed]}
+                  style={({ pressed }) => [styles.tile, styles.empty, pressed && styles.pressed]}
                 >
-                  <Text style={styles.addLabel}>Add photo</Text>
+                  <Text style={styles.plus}>+</Text>
+                  <Text style={styles.addLabel}>{`Add ${slot}`}</Text>
                 </Pressable>
               )}
             </View>
           );
         })}
       </View>
+      <Text style={styles.caption}>{PHOTO_CAPTION}</Text>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  field: { gap: spacing.sm },
-  fieldLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  row: { flexDirection: 'row', gap: spacing.md },
+  field: { gap: spacing.md },
+  row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.md },
   slot: { flex: 1, gap: spacing.xs },
-  slotLabel: { fontSize: typography.bodySmall, color: colors.textSecondary, fontWeight: '600' },
-  thumb: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: radii.lg,
+  tile: {
+    height: TILE_HEIGHT,
+    borderRadius: radii.md,
+    backgroundColor: colors.background,
+    overflow: 'hidden',
+  },
+  empty: { alignItems: 'center', justifyContent: 'center', gap: 2 },
+  plus: {
+    fontSize: typography.heading,
+    lineHeight: typography.heading + 4,
+    color: colors.textSecondary,
+  },
+  addLabel: { fontSize: typography.caption, fontWeight: '500', color: colors.ink },
+  photo: { width: '100%', height: '100%' },
+  tag: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
     backgroundColor: colors.surface,
   },
-  add: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  addLabel: { fontSize: typography.bodySmall, color: colors.ink, fontWeight: '600' },
+  tagLabel: { fontSize: typography.footnote, fontWeight: '600', color: colors.ink },
   remove: { paddingVertical: spacing.xs, alignItems: 'center' },
-  removeLabel: { fontSize: typography.bodySmall, color: colors.textSecondary, fontWeight: '500' },
+  removeLabel: { fontSize: typography.caption, color: colors.textSecondary, fontWeight: '500' },
+  caption: { fontSize: typography.caption, lineHeight: 18, color: colors.textSecondary },
   pressed: { opacity: 0.7 },
 });

@@ -32,6 +32,8 @@ export type RootStackParamList = {
   /** The full stats screen — pushed from the Profile tab (was the Stats tab). */
   Statistics: undefined;
   SaveMow: { draft: DraftMow };
+  /** The celebration step shown once after a successful save (replaces SaveMow). */
+  MowSaved: { mowId: string };
   /** Edit or delete a single logged mow, loaded by id. */
   MowDetail: { mowId: string };
   /**

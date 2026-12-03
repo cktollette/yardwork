@@ -11,10 +11,33 @@ function render(node: React.ReactElement): ReactTestRenderer {
   return tree;
 }
 
+/** Text content under a node. */
+function texts(node: ReturnType<ReactTestRenderer['root']['findByProps']>): string[] {
+  return node
+    .findAll((n) => (n.type as unknown) === 'Text')
+    .map((n) => String(n.props.children));
+}
+
 describe('HocField', () => {
-  it('shows the Set HOC affordance when unset', () => {
+  it('shows the outline Set pill when unset, with no stepper and no "(optional)"', () => {
     const tree = render(<HocField value={undefined} onChange={() => {}} />);
-    expect(JSON.stringify(tree.toJSON())).toContain('Set HOC');
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('Height of cut');
+    expect(json).not.toContain('optional');
+    const set = tree.root.findByProps({ accessibilityLabel: 'Set height of cut' });
+    expect(texts(set)).toEqual(['Set']);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Increase height of cut' })).toHaveLength(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Clear height of cut' })).toHaveLength(0);
+  });
+
+  it('shows a - / + stepper around the value when set, in ASCII', () => {
+    const tree = render(<HocField value={0.75} onChange={() => {}} />);
+    expect(texts(tree.root.findByProps({ accessibilityLabel: 'Decrease height of cut' }))).toEqual(['-']);
+    expect(texts(tree.root.findByProps({ accessibilityLabel: 'Increase height of cut' }))).toEqual(['+']);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('0.75\\"');
+    expect(/[^\x00-\x7F]/.test(json)).toBe(false);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Set height of cut' })).toHaveLength(0);
   });
 
   it('seeds a default HOC when Set HOC is pressed', () => {
@@ -86,7 +109,12 @@ describe('HocField — cut-height info affordance', () => {
     expect(title).toBe(HOC_GUIDANCE_TITLE);
     // The actual educational copy, not just that a call happened.
     expect(body).toContain('vary by brand and model');
-    expect(body).toContain('never cut more than ⅓');
+    expect(body).toContain('never cut more than 1/3');
+  });
+
+  it('the info affordance is an ASCII i', () => {
+    const tree = render(<HocField value={undefined} onChange={() => {}} />);
+    expect(texts(tree.root.findByProps({ accessibilityLabel: 'About height of cut' }))).toEqual(['i']);
   });
 
   it('tapping the info icon never calls onChange (no disruption to value/seeding)', () => {

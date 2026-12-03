@@ -57,7 +57,8 @@ export default function RootTabs() {
         <Tab.Screen
           name="Mow"
           component={MowTimerScreen}
-          options={{ title: 'Mow Timer', tabBarLabel: 'Mow' }}
+          // The record screen has no header: its readout sits on the ground.
+          options={{ title: 'Mow', tabBarLabel: 'Mow', headerShown: false }}
         />
         <Tab.Screen
           name="Log"

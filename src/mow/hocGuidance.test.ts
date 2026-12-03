@@ -7,11 +7,15 @@ describe('HOC guidance copy', () => {
 
   // Guards the mandated copy verbatim so a future edit can't silently drift it.
   it.each([
-    'Typical push-mower deck range: lowest notch ≈ 1–1.5", highest ≈ 3.5–4"',
-    'Exact notch heights vary by brand and model — your manual has the real numbers (or measure blade-to-ground on a hard surface)',
-    "Rule of thumb: never cut more than ⅓ of the blade height in one mow; if it's been a while, raise the HOC a notch to avoid scalping",
+    'Typical push-mower deck range: lowest notch about 1-1.5", highest about 3.5-4"',
+    'Exact notch heights vary by brand and model - your manual has the real numbers (or measure blade-to-ground on a hard surface)',
+    "Rule of thumb: never cut more than 1/3 of the blade height in one mow; if it's been a while, raise the HOC a notch to avoid scalping",
   ])('contains the mandated line verbatim: %s', (line) => {
     expect(HOC_GUIDANCE_BODY).toContain(line);
+  });
+
+  it('is ASCII only', () => {
+    expect(/[^\x00-\x7F]/.test(HOC_GUIDANCE_TITLE + HOC_GUIDANCE_BODY)).toBe(false);
   });
 
   it('separates the three lines with blank lines', () => {

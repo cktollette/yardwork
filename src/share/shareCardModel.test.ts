@@ -1,4 +1,5 @@
 import {
+  bestPaceYetSqFtPerMinute,
   bestSqFtPerMinute,
   buildShareCardModel,
   perMowSqFtPerMinute,
@@ -102,5 +103,73 @@ describe('buildShareCardModel', () => {
       efficiencyRing: null,
       backgroundPhotoUri: null,
     });
+  });
+});
+
+describe('bestPaceYetSqFtPerMinute', () => {
+  // 5000 sq ft whole lawn: 60 min -> 83.3, 50 min -> 100, 40 min -> 125.
+  const earlier = [
+    mow({ id: 'e1', durationSeconds: 3600 }),
+    mow({ id: 'e2', durationSeconds: 3000 }),
+    mow({ id: 'e3', durationSeconds: 2400 }),
+  ];
+
+  it('returns this mow\'s rate when it strictly beats at least 3 other rated mows', () => {
+    const fast = mow({ id: 'new', durationSeconds: 1800 }); // 166.7
+    expect(bestPaceYetSqFtPerMinute(fast, ZONES, [fast, ...earlier])).toBeCloseTo(5000 / 30, 6);
+  });
+
+  it('is null with fewer than 3 other rated mows, however fast', () => {
+    const fast = mow({ id: 'new', durationSeconds: 600 });
+    expect(bestPaceYetSqFtPerMinute(fast, ZONES, [fast, ...earlier.slice(0, 2)])).toBeNull();
+    expect(bestPaceYetSqFtPerMinute(fast, ZONES, [fast])).toBeNull();
+  });
+
+  it('does not count mows without a computable rate toward the 3', () => {
+    const fast = mow({ id: 'new', durationSeconds: 600 });
+    const unrated = mow({ id: 'e3', zoneIds: [] }); // covered nothing
+    expect(
+      bestPaceYetSqFtPerMinute(fast, ZONES, [fast, earlier[0], earlier[1], unrated]),
+    ).toBeNull();
+  });
+
+  it('is null on a tie: equal is not a new best', () => {
+    const tie = mow({ id: 'new', durationSeconds: 2400 }); // 125, same as e3
+    expect(bestPaceYetSqFtPerMinute(tie, ZONES, [tie, ...earlier])).toBeNull();
+  });
+
+  it('is null when a slower mow than the best', () => {
+    const slow = mow({ id: 'new', durationSeconds: 2700 });
+    expect(bestPaceYetSqFtPerMinute(slow, ZONES, [slow, ...earlier])).toBeNull();
+  });
+
+  it('is null with no lawn drawn', () => {
+    const fast = mow({ id: 'new', durationSeconds: 600, zoneIds: undefined });
+    const history = earlier.map((m) => ({ ...m, zoneIds: undefined }));
+    expect(bestPaceYetSqFtPerMinute(fast, [], [fast, ...history])).toBeNull();
+  });
+
+  it('a mis-tap short mow never earns a best, however fast its rate', () => {
+    const misTap = mow({ id: 'new', durationSeconds: 179 }); // under the 180s confirm floor
+    expect(bestPaceYetSqFtPerMinute(misTap, ZONES, [misTap, ...earlier])).toBeNull();
+    const atFloor = mow({ id: 'new', durationSeconds: 180 });
+    expect(bestPaceYetSqFtPerMinute(atFloor, ZONES, [atFloor, ...earlier])).not.toBeNull();
+  });
+
+  it('leaves short mows out of the rated mows it compares against', () => {
+    const fast = mow({ id: 'new', durationSeconds: 1800 }); // 166.7
+    const misTap = mow({ id: 'tap', durationSeconds: 60 }); // 5000/min, not a real pace
+    // The mis-tap neither blocks the best...
+    expect(bestPaceYetSqFtPerMinute(fast, ZONES, [fast, misTap, ...earlier])).toBeCloseTo(5000 / 30, 6);
+    // ...nor counts toward the 3 rated mows.
+    expect(
+      bestPaceYetSqFtPerMinute(fast, ZONES, [fast, misTap, earlier[0], earlier[1]]),
+    ).toBeNull();
+  });
+
+  it('never compares the mow against itself', () => {
+    const fast = mow({ id: 'new', durationSeconds: 1800 });
+    // Passing the mow in the history (as screens do) must not make it tie itself.
+    expect(bestPaceYetSqFtPerMinute(fast, ZONES, [...earlier, fast])).not.toBeNull();
   });
 });

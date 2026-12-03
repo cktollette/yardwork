@@ -10,9 +10,12 @@
 
 export const HOC_GUIDANCE_TITLE = 'Height of cut';
 
-/** The three guidance lines, verbatim, separated by blank lines for the alert. */
+/**
+ * The three guidance lines, verbatim, separated by blank lines for the alert.
+ * ASCII only, like all app copy.
+ */
 export const HOC_GUIDANCE_BODY = [
-  'Typical push-mower deck range: lowest notch ≈ 1–1.5", highest ≈ 3.5–4"',
-  'Exact notch heights vary by brand and model — your manual has the real numbers (or measure blade-to-ground on a hard surface)',
-  "Rule of thumb: never cut more than ⅓ of the blade height in one mow; if it's been a while, raise the HOC a notch to avoid scalping",
+  'Typical push-mower deck range: lowest notch about 1-1.5", highest about 3.5-4"',
+  'Exact notch heights vary by brand and model - your manual has the real numbers (or measure blade-to-ground on a hard surface)',
+  "Rule of thumb: never cut more than 1/3 of the blade height in one mow; if it's been a while, raise the HOC a notch to avoid scalping",
 ].join('\n\n');

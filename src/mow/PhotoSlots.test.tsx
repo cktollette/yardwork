@@ -1,5 +1,7 @@
 import { Alert } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { StyleSheet } from 'react-native';
+import { colors } from '../theme';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
 
 jest.mock('expo-image-picker', () => ({
@@ -18,6 +20,11 @@ function render(node: React.ReactElement): ReactTestRenderer {
   });
   return tree;
 }
+
+type Node = ReturnType<ReactTestRenderer['root']['findByProps']>;
+const tileStyle = (node: Node) => StyleSheet.flatten(node.props.style({ pressed: false }));
+const texts = (node: Node): string[] =>
+  node.findAll((n) => (n.type as unknown) === 'Text').map((n) => String(n.props.children));
 
 /** Press a slot's affordance and then invoke one of the resulting action-sheet buttons. */
 async function pressAddThenChoose(
@@ -48,10 +55,38 @@ beforeEach(() => {
 });
 
 describe('PhotoSlots', () => {
-  it('shows an Add affordance for each empty slot', () => {
+  it('shows an Add tile for each empty slot under the PHOTOS eyebrow, with the caption', () => {
     const tree = render(<PhotoSlots before={undefined} after={undefined} onChange={() => {}} />);
-    expect(tree.root.findByProps({ accessibilityLabel: 'Add before photo' })).toBeTruthy();
-    expect(tree.root.findByProps({ accessibilityLabel: 'Add after photo' })).toBeTruthy();
+    const before = tree.root.findByProps({ accessibilityLabel: 'Add before photo' });
+    const after = tree.root.findByProps({ accessibilityLabel: 'Add after photo' });
+    expect(tileStyle(before)).toMatchObject({
+      height: 132,
+      borderRadius: 10,
+      backgroundColor: colors.background,
+    });
+    expect(texts(before)).toEqual(['+', 'Add before']);
+    expect(texts(after)).toEqual(['+', 'Add after']);
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('PHOTOS');
+    expect(json).not.toContain('optional');
+    expect(json).toContain('Your After photo becomes the background of your share card.');
+  });
+
+  it('a filled tile carries a Before / After tag and replaces on tap', async () => {
+    ImagePicker.launchImageLibraryAsync.mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: 'file:///tmp/new.jpg' }],
+    });
+    const onChange = jest.fn();
+    const tree = render(
+      <PhotoSlots before={undefined} after={'file:///app/mow-photos/a.jpg'} onChange={onChange} />,
+    );
+    const replace = tree.root.findByProps({ accessibilityLabel: 'Replace after photo' });
+    expect(tileStyle(replace).height).toBe(132);
+    expect(texts(replace)).toEqual(['After']);
+
+    await pressAddThenChoose(tree, 'Replace after photo', 'Choose from library');
+    expect(onChange).toHaveBeenCalledWith('after', 'file:///tmp/new.jpg');
   });
 
   it('picks from the library and reports the temp URI for that slot', async () => {
