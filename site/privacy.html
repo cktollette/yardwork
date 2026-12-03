@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Klippa Privacy Policy</title>
-  <meta name="description" content="Privacy policy for the Klippa iOS app. Your data stays on your device. We run no servers.">
+  <meta name="description" content="Privacy policy for the Klippa iOS app. What you log stays on your device. No accounts, no ads, never sold.">
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="favicon.png">
   <style>
@@ -72,43 +72,63 @@
 <body>
   <main class="wrap">
     <h1>Privacy Policy</h1>
-    <p class="effective">Effective date: August 18, 2026. This policy applies to the Klippa iOS app (beta) and the getklippa.com website.</p>
+    <p class="effective">Effective date: December 2, 2026. This policy applies to the Klippa iOS app (beta) and the getklippa.com website.</p>
 
     <div class="callout">
-      <p>All of your mow data, including mows, durations, stats, and your lawn boundary, is stored locally on your device. We operate no servers and hold no user accounts. We cannot see your data.</p>
+      <p>Your mows, photos, notes, and lawn boundary are stored on your device, not with us. There are no user accounts, and we cannot read what is in your log or see your lawn. Your data is never sold.</p>
     </div>
 
+    <h2>What stays on your device</h2>
+    <p>Everything you log in Klippa is saved locally on your iPhone: each mow and its duration, height of cut, equipment, notes, photos, weather, steps and distance, your stats and streak, and the lawn boundary you trace. We do not upload these records. Photos are re-encoded before they are saved, which removes their embedded location and camera details.</p>
+
+    <h2>Apple Health</h2>
+    <p>With your permission, the app reads your steps, walking distance, and active energy from Apple Health for the time you spent mowing and saves the totals on that mow. It only reads. It never writes to Apple Health. These numbers stay on your device, are not sent to us or to anyone else, and are never included in analytics or used for advertising.</p>
+
+    <h2>Usage analytics and crash reports</h2>
+    <p>Beta build 1.0.0 (15) and earlier send none of this. Starting with a later beta build, the app sends us two kinds of anonymous data so we can see which features get used and fix what breaks:</p>
+    <ul>
+      <li><strong>Usage events.</strong> A record that something happened in the app, such as a mow being saved or a screen being opened. An event can carry counts and categories (for example, the job type). It never carries what you typed, your photos, your lawn boundary, your location, or your Apple Health numbers.</li>
+      <li><strong>Crash reports.</strong> If the app crashes or hits an error, a report with the error and the place in our code where it happened. We build these reports so they do not include what you logged.</li>
+    </ul>
+    <p>Both arrive with basic device details, such as iPhone model, screen size, iOS version, app version and build, language, and time zone.</p>
+    <p>This data is not linked to you. The app creates a random ID when it is installed so that events from one install can be counted together. That ID is not your name, email, Apple ID, or advertising identifier, and reinstalling the app creates a new one. We do not store your IP address and we do not use it to work out where you are. We do not record your screen.</p>
+    <p>We use <a href="https://posthog.com/privacy">PostHog</a> to receive and store this data on our behalf, on servers in the United States. It is used only to improve Klippa. It is not used for advertising, it is not used to track you across other apps or websites, it is not combined with the email list below, and it is never shared or sold.</p>
+    <p>Because this data is not linked to you, we cannot look up or delete one person's events on request. Deleting the app stops all collection.</p>
+
     <h2>Location</h2>
-    <p>With your permission, the app reads your location once per map session to center the satellite map on your yard. This happens in the foreground only, while you are using the app. We do not store your coordinates off your device.</p>
+    <p>With your permission, the app reads your location to center the satellite map on your yard the first time you trace your lawn. This happens in the foreground only, while you are using the app. If you have not traced a lawn, it may also use your last known location for the weather lookup described below. We do not receive or store your coordinates. The two services below receive a location from your device to do their job.</p>
 
     <h2>Maps and Mapbox</h2>
-    <p>Maps are provided by Mapbox. When the map loads, your device sends Mapbox the map area being viewed, which is typically your home area, along with your IP address and our Mapbox access token. The Mapbox SDK also collects anonymized usage telemetry by default. You can read how Mapbox handles this data in the <a href="https://www.mapbox.com/legal/privacy">Mapbox privacy policy</a>.</p>
+    <p>Maps are provided by Mapbox. When the map loads, your device sends Mapbox the map area being viewed, which is typically your home area, along with your IP address and our Mapbox access token. If you search for an address to find your yard, the text you type is sent to Mapbox to look it up. The app moves the map to the result and does not save the address. We turn off the Mapbox SDK's usage telemetry in the app. You can read how Mapbox handles this data in the <a href="https://www.mapbox.com/legal/privacy">Mapbox privacy policy</a>.</p>
+
+    <h2>Weather</h2>
+    <p>When you save a mow, the app looks up the current temperature, humidity, and conditions so they can be shown on that mow. To do that, your device sends OpenWeather a single coordinate: the center of your traced lawn, or your last known location if you have not traced a lawn and have already allowed location access. The request also carries your IP address and our OpenWeather key. It does not include your name, your email, or any Klippa ID. The result is saved on your device with the mow. See the <a href="https://openweather.co.uk/privacy-policy">OpenWeather privacy policy</a>.</p>
 
     <h2>Website signup</h2>
-    <p>If you enter your email address in the signup form on getklippa.com, we store your email address and the date you signed up so we can send you Klippa updates. We use Cloudflare Turnstile to confirm the form is submitted by a person and not a bot. Your email is used only for Klippa updates. It is never shared or sold. Email us at <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a> to have it removed at any time.</p>
+    <p>If you enter your email address in the signup form on getklippa.com, we store your email address, the date you signed up, which form you used, your country as reported by Cloudflare, and your browser type, so we can send you Klippa updates and spot abuse. We use Cloudflare Turnstile to confirm the form is submitted by a person and not a bot, which involves sending Cloudflare your IP address. We do not store your IP address. Your email is used only for Klippa updates. It is never shared or sold. Email us at <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a> to have it removed at any time.</p>
 
     <h2>What we do not do</h2>
     <ul>
-      <li>No analytics.</li>
-      <li>No crash reporting.</li>
-      <li>No ads.</li>
-      <li>No tracking SDKs.</li>
       <li>No sale of your data.</li>
+      <li>No ads.</li>
+      <li>No tracking across other apps or websites, and no advertising identifier.</li>
+      <li>No screen recording.</li>
       <li>No user accounts.</li>
       <li>No email collection inside the app.</li>
+      <li>No home address stored.</li>
     </ul>
 
     <h2>Deleting your data</h2>
-    <p>Deleting the app deletes all of your data, because it only exists on your device.</p>
+    <p>Deleting the app deletes your mows, photos, and lawn boundary from your device, which is the only place we put them. If you back up your iPhone, Apple may keep a copy in your backup. To be removed from the email list, or to have an email you sent us deleted, write to <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>.</p>
 
-    <h2>Beta note</h2>
-    <p>This policy covers the current beta. If we add accounts or sync in the future, we will update this policy before those features ship.</p>
+    <h2>Changes to this policy</h2>
+    <p>This policy covers the current beta. If what the app collects changes, or if we add accounts or sync, we will update this page before that build ships and change the effective date above.</p>
 
     <h2>Children</h2>
     <p>The app is not directed at children under 13.</p>
 
     <h2>Contact</h2>
-    <p>Questions? Email us at <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>.</p>
+    <p>Questions? Email us at <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>. If you email us, including from the Send feedback row in the app, we receive your email address and whatever you write, and we use them only to reply. Feedback sent from the app starts with one line showing your app version and iOS version, which you can delete before sending.</p>
 
     <footer>
       <a href="index.html">Home</a> | <a href="privacy.html">Privacy Policy</a> | contact: <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>
