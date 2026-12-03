@@ -14,23 +14,22 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Redesign phase 2, record and save: Mow record states, first-mow sheet, Save mow, Mow saved.
-   Also build here, since these screens are the first to use them: the selectable Chip,
-   Header/Title, and Header/Large (spec lists them under phase 1; phase 1 had no consumer).
-   The Mow tab still shows a plain `Mow Timer` header and the old timer body until this lands.
-2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
+1. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S. Build it on the redesigned Save mow.
-3. Redesign phase 3: Log feed and Mow detail read view, edit form restyle.
-4. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
-5. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+2. Redesign phase 3: Log feed and Mow detail read view, edit form restyle. Build Header/Large
+   here (Log is its first consumer). The Mow detail edit form already uses the new field rows,
+   chips, and photo tiles from phase 2 inside its old layout and still says `(optional)` on two
+   labels and has two non-ASCII strings; finish it here.
+3. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
+4. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
-6. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-7. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
-   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 8 if it is ready.
-8. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
+5. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
+6. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
+   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 7 if it is ready.
+7. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
    privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
    covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
    linked to identity, not used for tracking, no name, email, address, or precise location. The
@@ -51,17 +50,30 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - Crash reports carry no logged content: no notes text, no file paths with photo names, no
      coordinates in error messages. Scrub before send.
    - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
-9. Automated UI smoke flows so screenshots can go in the digest.
-10. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+8. Automated UI smoke flows so screenshots can go in the digest.
+9. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
 
-Latest TestFlight build: 1.0.0 (15), cut 2026-12-02. Kent confirmed the EAS submission finished
-and the build is in TestFlight, so the pipeline works end to end now that the Free Apps agreement
-is accepted. Build 14 never landed.
+Latest TestFlight build: 1.0.0 (16), queued 2026-12-02 with redesign phase 1. Whether it landed is
+unverified from here: https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/d88e5ead-f637-460b-855c-c1845352f35b
+Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed.
 
-Shipped since the last digest, NOT yet in a TestFlight build (after build 15):
+Shipped since the last digest (phase 1 is in build 16; phase 2 is in the next build after it):
+
+- Redesign phase 2, record and save (PR #101). RISKY UI CHANGE. The Mow tab is now a bare 88 pt
+  clock with round controls (`Start`; `Pause` while mowing; `Resume` and `Finish` when paused, so
+  finishing from the Mow tab is Pause then Finish); the first-mow sheet is a bottom sheet; Save
+  mow is three cards (summary, photo tiles, optional details with steppers and chips); a save
+  now lands on a new `Mow saved` screen with the streak ring, a `Best pace yet` pill when
+  earned, `Share mow`, and `Done`. Verified by types, 841 unit tests, CI, and an independent
+  review. Never run on a phone, and the 88 pt clock size merged unsettled (the spec wanted it
+  checked on a device first). Check on device: the clock at `H:MM:SS` width and whether digits
+  jitter; the round controls against the tab bar on a small phone; the Mow tab under the status
+  bar with no header; the height of cut row on a narrow phone or large text size; notes against
+  the keyboard; Mow saved centering, that swipe-back is disabled, and `Done` landing on Log.
+
 
 - Redesign phase 1, foundation and Home (PR #100). RISKY UI CHANGE, look at this first. The whole
   app moves to a light grey ground with white cards; the dark tab bar and raised MOW button are
@@ -161,8 +173,8 @@ nothing below rests on them.
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0. EAS builds this month: 2 of 15 included iOS builds (build 14, 2026-12-01;
-  build 15, 2026-12-02). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+- December 2026: $0. EAS builds this month: 3 of 15 included iOS builds (build 14, 2026-12-01;
+  builds 15 and 16, 2026-12-02). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here.
