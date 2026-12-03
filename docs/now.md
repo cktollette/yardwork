@@ -34,13 +34,14 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
 2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
-3. Implement the Home screen spec: `docs/design/home.md` (Figma linked there). JS only, no native
-   or storage changes: hero streak on the ground with a status pill, one primary button that swaps
-   between `Start a mow` and `Share last mow`, gated sq ft ring, new `track` token, cool `border`,
-   MOW button ring, selected chips to `primary`. Flag it in the digest as a risky UI change (see
-   the spec's device checklist). Then the queued native batch: build number in the feedback diagnostics line (needs
-   `expo-application`), app icon wiring and splash flip to
-   white. Fold in issue #74 if the instructions screen is touched.
+3. ON HOLD, do not build: Home screen. Kent ruled on 2026-12-02 that the September design is the
+   base (D-094), not `docs/design/home.md` as written on 2026-12-01. That spec contradicts the
+   design Kent and the review council accepted in September and must not be implemented. The
+   design track is redrawing Home in all states in the September Figma file and will rewrite the
+   spec; this item reopens when the spec says "ready to build" again. Expect it to stop being JS
+   only: the floating pill tab bar needs `expo-blur`, so it batches with the queued native work
+   (build number in the feedback diagnostics line via `expo-application`, app icon wiring, splash
+   flip, whose target becomes `#F4F4F5`). Fold in issue #74 if the instructions screen is touched.
 4. Automated UI smoke flows so screenshots can go in the digest.
 5. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
@@ -84,9 +85,21 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 1. Privacy trust page on getklippa.com (backlog, v1, S). Plain-language summary that links to the
    policy; reuse the wording in `site/privacy.html` so the two never disagree.
-2. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Follow the
-   format and the system decisions in `docs/design/home.md`; add frames to the same Figma file.
-3. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
+2. Home, redrawn on the September base (D-094). Source of truth for the accepted design: the
+   project doc `claude/phase2-home-design-handoff.md` and the Figma file
+   https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY (accepted frame: node 21:114; pill tab
+   bar: 40:2). Read the handoff's "Explicitly rejected" list before drawing anything. Draw all
+   seven states there (mowed this week, streak at risk, streak lapsed, no lawn drawn, mow in
+   progress, empty, error), keeping from the 2026-12-01 spec only what fits on top: a status in
+   every state, the primary button swapping to `Share last mow` once the week is mowed, the gated
+   sq ft stat with an unlock hint, and the empty, error, and in-progress states. Settle the open
+   items in the handoff (header mark flat or gradient, streak ring denominator, tab order, icon
+   pass, gradient scope rule). Then rewrite `docs/design/home.md` to match and lift the hold on
+   app track item 3. The December Figma file (LGL88AtvXehzHeBCOJeGJd) is reference only.
+   In progress in a live session with Kent as of 2026-12-02.
+3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Wait for the
+   rewritten Home spec; they inherit its ground, card, and tab bar decisions.
+4. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
 
 ## Recommended adds (for the digest)
 
