@@ -1,4 +1,5 @@
 import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
+import { BlurView } from 'expo-blur';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { RootTabParamList } from '../mow/navigation';
 import { colors, shadows, typography } from '../theme';
@@ -15,9 +16,19 @@ const CAPSULE_RADIUS = (TAB_BAR_HEIGHT - CAPSULE_INSET * 2) / 2;
  * move up by the safe-area inset). It is absolutely positioned and takes no layout
  * space, so every tab screen pads its own content (see `useTabBarClearance`).
  *
- * Phase 1 is a near-opaque white with a soft shadow; the translucent blur
- * arrives with `expo-blur` in the native batch.
+ * The surface is translucent: a blur of whatever scrolls beneath, under a 72
+ * percent white wash (`tabBarSurface`). The blur and wash sit in their own
+ * clipped layer so the pill itself is not clipped and keeps its shadow. With
+ * Reduce Transparency on, iOS is expected to replace the blur with a fill
+ * (unverified on a device); the wash keeps the labels readable either way.
  */
+
+/**
+ * expo-blur intensity (1 to 100) for the spec's 26 pt blur. The scale is not
+ * in points, so this is a starting value to tune on a device.
+ */
+export const TAB_BAR_BLUR_INTENSITY = 60;
+
 export default function FloatingTabBar({
   state,
   descriptors,
@@ -29,6 +40,16 @@ export default function FloatingTabBar({
       accessibilityRole="tablist"
       testID="floating-tab-bar"
     >
+      {/* Decorative surface: never a touch target, never read by VoiceOver. */}
+      <View style={styles.surface} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <BlurView
+          intensity={TAB_BAR_BLUR_INTENSITY}
+          tint="light"
+          style={StyleSheet.absoluteFill}
+          testID="floating-tab-bar-blur"
+        />
+        <View style={[StyleSheet.absoluteFill, styles.wash]} />
+      </View>
       {state.routes.map((route, index) => {
         const focused = state.index === index;
         const { options } = descriptors[route.key];
@@ -91,9 +112,19 @@ const styles = StyleSheet.create({
     padding: CAPSULE_INSET,
     flexDirection: 'row',
     alignItems: 'stretch',
-    backgroundColor: colors.tabBarSurface,
     ...shadows.tabBar,
   },
+  // The clip lives here, not on the bar: clipping the bar would cut its shadow.
+  surface: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderRadius: TAB_BAR_HEIGHT / 2,
+    overflow: 'hidden',
+  },
+  wash: { backgroundColor: colors.tabBarSurface },
   tab: {
     flex: 1,
     borderRadius: CAPSULE_RADIUS,

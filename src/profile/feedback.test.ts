@@ -12,6 +12,21 @@ describe('feedback mailto', () => {
     expect(feedbackDiagnosticsLine(context)).toBe('Klippa 1.0.0 - iOS 18.2');
   });
 
+  it('carries the build number when the binary reports one', () => {
+    expect(feedbackDiagnosticsLine({ ...context, buildNumber: '18' })).toBe(
+      'Klippa 1.0.0 (18) - iOS 18.2',
+    );
+    expect(feedbackBody({ ...context, buildNumber: '18' })).toBe(
+      '\r\n\r\n\r\n--\r\nKlippa 1.0.0 (18) - iOS 18.2',
+    );
+  });
+
+  it('falls back to the version alone with no build number', () => {
+    for (const buildNumber of [null, undefined, '', '  ']) {
+      expect(feedbackDiagnosticsLine({ ...context, buildNumber })).toBe('Klippa 1.0.0 - iOS 18.2');
+    }
+  });
+
   it('leaves room to type above the diagnostics line', () => {
     expect(feedbackBody(context)).toBe('\r\n\r\n\r\n--\r\nKlippa 1.0.0 - iOS 18.2');
   });

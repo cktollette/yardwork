@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import * as Application from 'expo-application';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import appConfig from '../../app.json';
 import Card from '../components/Card';
@@ -60,7 +61,10 @@ function SectionRow({
  */
 async function sendFeedback(): Promise<void> {
   const url = buildFeedbackMailto({
-    appVersion: appConfig.expo.version,
+    // What the installed binary reports; app.json is the fallback (it can run
+    // ahead of the binary only in development).
+    appVersion: Application.nativeApplicationVersion ?? appConfig.expo.version,
+    buildNumber: Application.nativeBuildVersion,
     osName: Platform.OS === 'ios' ? 'iOS' : 'Android',
     osVersion: String(Platform.Version),
   });
