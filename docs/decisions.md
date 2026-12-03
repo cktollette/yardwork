@@ -52,3 +52,16 @@ One line per decision: number, date, the call, reversibility. History before D-0
   is chosen on Save mow and defaults to Mow every time (never seeded from the last session, so
   a mow cannot be mislabelled by default). Reversible: cheap (a read-time rule; stored data
   does not change).
+- **D-097** (2026-12-03): Analytics and crash reports go to PostHog through a small first-party
+  client for its public capture endpoint (`src/analytics`), not the `posthog-react-native` SDK.
+  Alternative rejected: the SDK (5.0.0), which is less code to own and adds session ids and
+  lifecycle events, but always loads remote config (the option to disable it is now a no-op), so
+  project settings can switch on console-log capture, error autocapture, surveys, and replay from
+  the server, and it attaches device properties by default. The privacy policy makes absolute
+  promises (D-093), and with our own client every field sent is built by our code from an
+  allowlist that unit tests check (event properties are typed per key; crash reports carry a
+  known error type, bundle positions, and a message only for engine errors, scrubbed word by
+  word). It also needs no native module. Cost: we own queueing and retry (about 300 lines),
+  there are no PostHog session ids, and native-code crashes are not captured (the SDK would also
+  need its native plugin for those). Sits behind `AnalyticsService`. Reversible: cheap (swap the
+  implementation behind the interface).

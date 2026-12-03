@@ -14,8 +14,8 @@ the Saturday build." Until the scheduled build on Saturday 2026-12-05 13:17 UTC:
 - Do not trigger a build by hand. Saturday's run is the build.
 - A run may take a second item when the first is merged with green CI and a clean review. The
   review and test rules do not loosen: nothing merges half-built to make the build.
-- Order for this push: the native batch first (item 5, then item 6: native changes can only
-  ship with a build, and this is the build), then phase 3, then phase 4.
+- Order for this push: the native batch is done (PRs #104 and #107; analytics turned out to need
+  no native module, D-097), so phase 3, then phase 4.
 - Stop merging app files after the Friday 21:41 Central run, so Saturday's build is what was
   reviewed, not what was mid-flight.
 - Every merged item gets its device checks listed below under "Shipped since the last digest",
@@ -41,37 +41,12 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
 4. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-5. Native batch: DONE except analytics. `expo-blur` (tab bar) and `expo-application` (build
-   number in the feedback line) merged in PR #107; the app icon and splash in PR #104. What is
-   left of the batch is item 6, which should make Saturday's build if it can.
-6. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
-   privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
-   covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
-   linked to identity, not used for tracking, no name, email, address, or precise location. The
-   event that matters: mow saved. Target: mows per active user per month becomes measurable.
-   Native dependency, so batch it with the queued native work.
-   The build must match what `site/privacy.html` now promises. If any of these cannot hold, change
-   the policy first (site track), then ship:
-   - Never call `identify`; the only ID is the SDK's random per-install anonymous ID. No IDFA, no
-     App Tracking Transparency prompt.
-   - Event properties are counts and categories only (job: mow or leaf cleanup, has photo, tool
-     count). No free
-     text, no photo data, no lawn geometry, no coordinates, no address or city.
-   - GeoIP off in the SDK config, so no location is derived from IP. The project already discards
-     client IPs (`anonymize_ips` on, checked 2026-12-02) and is US-hosted (`us.i.posthog.com`).
-   - No session replay, no autocapture of touches or text. Explicit events and screen names only.
-   - Device details sent are limited to model, iOS version, app version and build, language, and
-     time zone.
-   - Nothing from Apple Health (steps, distance, energy) in any event or crash report.
-   - Crash reports carry no logged content: no notes text, no file paths with photo names, no
-     coordinates in error messages. Scrub before send.
-   - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
-7. Automated UI smoke flows so screenshots can go in the digest.
-8. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+5. Automated UI smoke flows so screenshots can go in the digest.
+6. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
-9. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+7. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -83,8 +58,10 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
      do not promise a soil-temp trigger. (b) Logging the first pre-emergent of the year marks the
      season open: a celebration moment, the streak restarts from there, and a "2027 season open"
      share card. No points, no leaderboard, no new badge system (Badges is v1.5).
-   - `expo-notifications` is a native dependency: add it to the native batch (item 5) so it does
-     not cost its own build. Flag the permission prompt in the digest as a device-only check.
+   - `expo-notifications` is a native dependency, and the native batch it was meant to ride with
+     has shipped. Batch it with the next native change, or let it take its own build. Its config
+     plugin adds a push entitlement, so do not slip it into a build at the last minute. Flag the
+     permission prompt in the digest as a device-only check.
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
 
@@ -95,6 +72,40 @@ Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed
 
 Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet; the next
 build is Saturday's, or run the workflow by hand):
+
+- Anonymous usage analytics and crash reports (PostHog, D-093, D-097). NO UI CHANGE, nothing to
+  look at on the phone. Starting with Saturday's build the app sends four things to PostHog US:
+  `Application Opened`, `$screen` (the route name only), `mow_saved` (job, has photo, tool count,
+  has HOC, has notes: counts and categories, never the record), and `$exception` (uncaught JS
+  errors and unhandled promise rejections: the error type and bundle positions; the message is
+  sent only for engine errors such as TypeError, scrubbed word by word, and withheld for every
+  other error; at most 10 non-fatal reports per launch). The only ID is a random per-install
+  UUID in app storage; `identify` is never called;
+  GeoIP is off on every event; no person profiles. Release builds only: a dev build and the test
+  runner send nothing. It is a small first-party client for PostHog's capture endpoint, not the
+  PostHog SDK (D-097), so there is no new native module and no build risk from this item.
+  Device details sent: iOS version, app version and build, language, time zone. The iPhone model
+  and screen size are NOT sent (the policy allows them; they would need `expo-device`).
+  Verified by types, 1040 unit tests, CI, and an independent review whose two privacy findings
+  (free text surviving the first message scrubber and stack parser) were fixed by making both
+  allowlists before merge. Never run on a phone, and
+  NOT VERIFIED AGAINST THE LIVE ENDPOINT: the agent sandbox cannot reach `us.i.posthog.com`, so
+  the request shape follows PostHog's capture API docs and has not been seen to ingest.
+  FIRST RUN AFTER BUILD 18 IS ON KENT'S PHONE: query the PostHog project (MCP: events where
+  `$lib` = `klippa-app`) and confirm `Application Opened`, `$screen`, and `mow_saved` arrive, that
+  no event carries `$geoip_*` or `$ip` properties, and that no person profile was created. If
+  nothing arrives after Kent has opened the build, treat it as a bug and fix it first.
+  Check on device (Kent, 1 minute, low risk): open the build, save a mow, background the app.
+  That is all; an agent session checks PostHog. One behaviour to know about: on a fatal JS
+  crash the app now holds for up to 1.5 seconds (to write the report to disk and try to send
+  it) before it closes, so a crash may look like a brief freeze first.
+  Known limits: crashes inside native code (Mapbox, HealthKit) are not reported, only JS errors;
+  Apple's crash logs in App Store Connect cover those. Stack frames are positions in the minified
+  bundle until source maps are uploaded (see Recommended adds). Kent's own usage is counted like
+  anyone's. Events queue on disk (200 max) and send in the foreground and on backgrounding;
+  a failed send retries with a growing delay. A failure inside analytics leaves no trace on a
+  release build (it is quiet by design), so the PostHog check above is the only signal. A crash
+  report says where, not what: plain `Error` messages are withheld, so expect to read frames.
 
 - Translucent tab bar and the build number in feedback (PR #107). RISKY UI CHANGE, look at the
   tab bar first: its look cannot be judged without a phone. The floating tab bar is now a
@@ -226,6 +237,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   v1, S. Why: the new policy has to say deleting the app is the only way to stop collection, which
   is the weakest line in it for an audience that picks Klippa over store-owned apps.
 
+- Crash symbolication: upload the Hermes source map for each build to PostHog so crash reports
+  show file and line instead of a position in the minified bundle. No pillar (tooling). v1, S.
+  Needs a PostHog personal API key stored as an EAS secret, which is a credential, so it needs
+  Kent: it is listed here once and moves to Needs your call if he wants it.
+
 ## Proposed cuts (for the digest)
 
 - Marketplace (v3) and Remote consulting (v3): both need payments between users, which the
@@ -244,7 +260,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   must match the binary). Approved 2026-12-02 (D-093). Steps: App Store Connect > Klippa > App
   Privacy > Edit. Data types: Usage Data > Product Interaction, and Diagnostics > Crash Data. For
   each: purpose Analytics (Crash Data also App Functionality), linked to the user: No, used for
-  tracking: No. The session that ships analytics confirms these against what the SDK sends.
+  tracking: No. Confirmed against what the app sends (PR for D-097, 2026-12-03): those two types
+  cover every event. Add one more to be safe: Identifiers > Device ID, purpose Analytics, linked
+  to the user: No, used for tracking: No. Reason: events carry a random per-install ID, and
+  Apple's label counts an app-generated install ID as a device-level ID. Do NOT tick Location
+  (GeoIP is off and no coordinate is sent), Contact Info, User Content, or Health and Fitness.
+  When: after build 18 (Saturday 2026-12-05) is in TestFlight. TestFlight does not show the
+  label, so this blocks nothing until App Store submission.
 
 ## Spend this month (limit: $50 without asking)
 
