@@ -16,7 +16,7 @@ import Button from '../components/Button';
 import type { EquipmentType } from '../equipment/models';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
 import { formatDateField, formatTimeField, parseDateTimeField } from './datetimeField';
-import { formatMowDate } from './format';
+import { formatMowDate, formatTemp } from './format';
 import HocField from './HocField';
 import BagsField from './BagsField';
 import ToolTypePicker from './ToolTypePicker';
@@ -339,7 +339,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           <Text style={styles.fieldLabel}>Weather</Text>
           {/* Capture-only provenance (D-040) — read-only, never editable. */}
           <Text style={styles.weatherValue} testID="mow-weather">
-            {`${mow.weather.tempF}°F · ${mow.weather.condition}`}
+            {`${formatTemp(mow.weather.tempF)} - ${mow.weather.condition}`}
           </Text>
         </View>
       )}

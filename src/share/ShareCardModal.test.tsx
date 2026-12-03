@@ -13,7 +13,7 @@ const { captureAndShare } = require('./captureAndShare');
 
 const MODEL: ShareCardModel = {
   dateLabel: 'Jul 22, 2026',
-  durationLabel: '00:30:00',
+  durationLabel: '30:00',
   tempLabel: '72F',
   toolsLabel: 'Mower',
   areaRing: { value: '5.0k', label: 'sq ft' },

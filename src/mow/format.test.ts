@@ -1,15 +1,32 @@
-import { formatDuration, formatMowDate, formatTemp } from './format';
+import { formatDuration, formatMowDate, formatMowDay, formatTemp } from './format';
 
 describe('formatDuration', () => {
-  it('formats whole seconds as HH:MM:SS', () => {
-    expect(formatDuration(0)).toBe('00:00:00');
-    expect(formatDuration(2400)).toBe('00:40:00');
-    expect(formatDuration(3661)).toBe('01:01:01');
+  it('reads MM:SS zero-padded under one hour', () => {
+    expect(formatDuration(0)).toBe('00:00');
+    expect(formatDuration(5)).toBe('00:05');
+    expect(formatDuration(2538)).toBe('42:18');
+    expect(formatDuration(2400)).toBe('40:00');
+    expect(formatDuration(3599)).toBe('59:59');
   });
 
-  it('clamps negatives and floors fractions', () => {
-    expect(formatDuration(-5)).toBe('00:00:00');
-    expect(formatDuration(90.9)).toBe('00:01:30');
+  it('reads H:MM:SS from one hour', () => {
+    expect(formatDuration(3600)).toBe('1:00:00');
+    expect(formatDuration(3738)).toBe('1:02:18');
+    expect(formatDuration(3661)).toBe('1:01:01');
+    expect(formatDuration(36_000)).toBe('10:00:00');
+  });
+
+  it('clamps negatives, floors fractions, and tolerates non-finite input', () => {
+    expect(formatDuration(-5)).toBe('00:00');
+    expect(formatDuration(90.9)).toBe('01:30');
+    expect(formatDuration(Number.NaN)).toBe('00:00');
+  });
+});
+
+describe('formatMowDay', () => {
+  it('formats short month + day in local time', () => {
+    expect(formatMowDay(new Date(2026, 10, 28, 9, 0).getTime())).toBe('Nov 28');
+    expect(formatMowDay(new Date(2026, 0, 3, 23, 59).getTime())).toBe('Jan 3');
   });
 });
 
@@ -22,11 +39,11 @@ describe('formatMowDate', () => {
 });
 
 describe('formatTemp', () => {
-  it('attaches the °F unit to a whole-degree reading', () => {
-    expect(formatTemp(72)).toBe('72°F');
+  it('attaches an ASCII F unit (no degree sign) to a whole-degree reading', () => {
+    expect(formatTemp(72)).toBe('72F');
   });
 
-  it('renders a legit 0°F reading (not dropped as falsy)', () => {
-    expect(formatTemp(0)).toBe('0°F');
+  it('renders a legit 0F reading (not dropped as falsy)', () => {
+    expect(formatTemp(0)).toBe('0F');
   });
 });

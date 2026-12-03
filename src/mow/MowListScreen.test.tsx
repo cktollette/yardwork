@@ -7,6 +7,11 @@ jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => cb(),
 }));
 
+// The tab-bar clearance hook reads the in-progress timer store, which hydrates
+// from AsyncStorage; use the in-memory mock shipped with the package.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('./asyncStorageRepositories', () => ({
   mowRepository: { listMows: jest.fn() },
 }));
@@ -46,7 +51,7 @@ describe('MowListScreen — captured temperature', () => {
     const tree = await renderList();
     // The chip is present AND shows the actual value.
     expect(tree.root.findByProps({ testID: 'mow-temp' })).toBeTruthy();
-    expect(JSON.stringify(tree.toJSON())).toContain('72°F');
+    expect(JSON.stringify(tree.toJSON())).toContain('72F');
   });
 
   it('omits the temperature entirely when the mow has no weather', async () => {
@@ -55,7 +60,7 @@ describe('MowListScreen — captured temperature', () => {
     const tree = await renderList();
     // No chip, no placeholder, no stray unit.
     expect(tree.root.findAllByProps({ testID: 'mow-temp' })).toHaveLength(0);
-    expect(JSON.stringify(tree.toJSON())).not.toContain('°F');
+    expect(JSON.stringify(tree.toJSON())).not.toMatch(/"\d+F"/);
   });
 });
 

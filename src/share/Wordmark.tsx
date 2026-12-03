@@ -13,6 +13,9 @@ import type { StyleProp, ViewStyle } from 'react-native';
  *     the tagline glyphs are solid dark green (#2e5e43). Used on the white card.
  *   - 'white': every shape is white. Used in the photo variant of MowShareCard,
  *     where the wordmark sits white and bottom-anchored over the scrim (D-082).
+ *   - 'mark': the letterforms only, in one flat `color`. Same geometry with the
+ *     viewBox cropped to 0 0 1080 194 and the tagline group dropped. Used as the
+ *     Home header artwork, where the gradient is not allowed (functional chrome).
  *
  * Gradient note: the source defines one linearGradient plus five xlink:href
  * references to it (same stops, slightly different coordinates). react-native-svg
@@ -25,6 +28,8 @@ import type { StyleProp, ViewStyle } from 'react-native';
 
 const VIEWBOX_WIDTH = 1080;
 const VIEWBOX_HEIGHT = 258;
+/** Height of the letterforms alone: the 'mark' variant crops the tagline off. */
+const MARK_VIEWBOX_HEIGHT = 194;
 
 const STOP_LIGHT = '#66b287';
 const STOP_DARK = '#2e5e43';
@@ -94,13 +99,20 @@ const LETTER_PATHS = [
   },
 ];
 
-export type WordmarkVariant = 'gradient' | 'white';
+export type WordmarkVariant = 'gradient' | 'white' | 'mark';
 
 type Props = {
-  /** 'gradient' (white card) or 'white' (over the photo scrim). */
+  /** 'gradient' (white card), 'white' (over the photo scrim), or 'mark' (flat, no tagline). */
   variant?: WordmarkVariant;
-  /** Rendered width in px; height derives from the 1080:258 aspect ratio. */
+  /** Rendered width in px; height derives from the variant's aspect ratio. */
   width?: number;
+  /**
+   * Rendered height in px. When given it wins over `width`, which is then
+   * derived from the aspect ratio (the Home header sizes the mark by height).
+   */
+  height?: number;
+  /** Flat fill for the 'mark' variant. Ignored by the other variants. */
+  color?: string;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -108,26 +120,33 @@ type Props = {
 export default function Wordmark({
   variant = 'gradient',
   width = 520,
+  height,
+  color = STOP_DARK,
   style,
   testID,
 }: Props) {
-  const height = (width * VIEWBOX_HEIGHT) / VIEWBOX_WIDTH;
   const isWhite = variant === 'white';
+  const isMark = variant === 'mark';
+  const viewBoxHeight = isMark ? MARK_VIEWBOX_HEIGHT : VIEWBOX_HEIGHT;
+  const renderedHeight = height ?? (width * viewBoxHeight) / VIEWBOX_WIDTH;
+  const renderedWidth =
+    height !== undefined ? (height * VIEWBOX_WIDTH) / viewBoxHeight : width;
+  const usesGradient = !isWhite && !isMark;
   const taglineFill = isWhite ? '#fff' : STOP_DARK;
   const letterFill = (gradientId: string) =>
-    isWhite ? '#fff' : `url(#${gradientId})`;
+    isMark ? color : isWhite ? '#fff' : `url(#${gradientId})`;
 
   return (
     <Svg
-      width={width}
-      height={height}
-      viewBox={`0 0 ${VIEWBOX_WIDTH} ${VIEWBOX_HEIGHT}`}
+      width={renderedWidth}
+      height={renderedHeight}
+      viewBox={`0 0 ${VIEWBOX_WIDTH} ${viewBoxHeight}`}
       accessible
       accessibilityLabel="Klippa"
       testID={testID}
       style={style}
     >
-      {!isWhite && (
+      {usesGradient && (
         <Defs>
           {LETTER_GRADIENTS.map((g) => (
             <LinearGradient
@@ -146,11 +165,13 @@ export default function Wordmark({
         </Defs>
       )}
 
-      <G>
-        {TAGLINE_PATHS.map((d, i) => (
-          <Path key={`tagline-${i}`} d={d} fill={taglineFill} />
-        ))}
-      </G>
+      {!isMark && (
+        <G>
+          {TAGLINE_PATHS.map((d, i) => (
+            <Path key={`tagline-${i}`} d={d} fill={taglineFill} />
+          ))}
+        </G>
+      )}
 
       {LETTER_POLYGONS.map((p, i) => (
         <Polygon key={`poly-${i}`} points={p.points} fill={letterFill(p.gradient)} />

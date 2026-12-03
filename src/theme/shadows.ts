@@ -1,9 +1,10 @@
 import { colors } from './colors';
 
 /**
- * Named elevation styles. `floating` canonicalizes the two ad-hoc `#000` shadows
- * used by floating chrome (the MOW center button and the in-progress banner) into
- * a single ink-tinted elevation. Consumers migrate to it in Phase 1b.
+ * Named elevation styles, both ink-tinted.
+ * - `floating`: tight lift for small dark chrome (the in-progress banner).
+ * - `tabBar`: wide, soft lift for the white floating tab bar (and, later, the
+ *   lawn-drawing controls that share its shadow).
  */
 export const shadows = {
   floating: {
@@ -12,5 +13,12 @@ export const shadows = {
     shadowRadius: 6,
     shadowOffset: { width: 0, height: 2 },
     elevation: 6,
+  },
+  tabBar: {
+    shadowColor: colors.ink,
+    shadowOpacity: 0.12,
+    shadowRadius: 16,
+    shadowOffset: { width: 0, height: 6 },
+    elevation: 8,
   },
 } as const;

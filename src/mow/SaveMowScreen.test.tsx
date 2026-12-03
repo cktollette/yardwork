@@ -46,7 +46,12 @@ const { captureWeatherForMow } = require('../weather/captureWeatherForMow');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { captureActivityForMow } = require('../activity/captureActivityForMow');
 
-const navigation = { navigate: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
+const navigation = {
+  navigate: jest.fn(),
+  popTo: jest.fn(),
+  replace: jest.fn(),
+  goBack: jest.fn(),
+};
 
 const STARTED_AT = Date.parse('2026-07-20T10:00:00Z');
 
@@ -309,7 +314,7 @@ describe('SaveMowScreen — best-effort weather capture', () => {
     await pressSave(tree);
 
     // Save still finished and navigated on, despite capture hanging forever.
-    expect(navigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
   });
 });
 
@@ -341,6 +346,33 @@ describe('SaveMowScreen — best-effort activity capture', () => {
     const tree = await renderSave(600);
     await pressSave(tree);
 
-    expect(navigation.navigate).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+  });
+});
+
+describe('SaveMowScreen - leaving the flow never stacks a second Tabs route', () => {
+  it('a save pops to the existing Tabs route on the Log tab (popTo, not navigate)', async () => {
+    const tree = await renderSave(600);
+    await pressSave(tree);
+
+    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+    // navigate('Tabs', ...) from a pushed screen would push a duplicate Tabs.
+    expect(navigation.navigate).not.toHaveBeenCalledWith('Tabs', expect.anything());
+  });
+
+  it('"Not now" on the trace-your-lawn nudge also pops to the Log tab', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const prompts = require('../lawn/prompts');
+    prompts.shouldPromptAfterMow.mockReturnValueOnce(true);
+    const tree = await renderSave(600);
+    await pressSave(tree);
+
+    const calls = (Alert.alert as jest.Mock).mock.calls;
+    const buttons = calls[calls.length - 1][2] as { text: string; onPress: () => void }[];
+    expect(navigation.popTo).not.toHaveBeenCalled(); // waits for the choice
+    buttons.find((b) => b.text === 'Not now')!.onPress();
+
+    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+    expect(navigation.navigate).not.toHaveBeenCalledWith('Tabs', expect.anything());
   });
 });

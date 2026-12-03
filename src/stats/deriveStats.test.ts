@@ -1,4 +1,4 @@
-import { deriveStats, isoWeekIndex, type StatsMow } from './deriveStats';
+import { deriveStats, hasMowInCurrentWeek, isoWeekIndex, type StatsMow } from './deriveStats';
 
 /**
  * Build a mow from an ISO-8601 UTC timestamp. We use explicit `Z` (UTC) strings
@@ -399,5 +399,38 @@ describe('lifetimeDistanceMi (gated on activity data)', () => {
       { now: NOW },
     );
     expect(s.lifetimeDistanceMi).toBe(2.13); // 0.9 + 1.234 -> 2.134 -> 2.13
+  });
+});
+
+describe('hasMowInCurrentWeek (same Monday-based UTC weeks as the streak)', () => {
+  // 2026-11-30 is a Monday; 2026-12-06 is the Sunday that closes that ISO week.
+  const MON = Date.UTC(2026, 10, 30, 0, 0, 0);
+  const SUN_LATE = Date.UTC(2026, 11, 6, 23, 59, 59);
+  const PREV_SUN_LATE = Date.UTC(2026, 10, 29, 23, 59, 59);
+  const NEXT_MON = Date.UTC(2026, 11, 7, 0, 0, 0);
+
+  it('is false for an empty log', () => {
+    expect(hasMowInCurrentWeek([], MON)).toBe(false);
+  });
+
+  it('is true for a mow anywhere from Monday 00:00 to Sunday 23:59 UTC of the current week', () => {
+    expect(hasMowInCurrentWeek([{ startedAt: MON }], SUN_LATE)).toBe(true);
+    expect(hasMowInCurrentWeek([{ startedAt: SUN_LATE }], MON)).toBe(true);
+  });
+
+  it('is false when the only mows fall in the previous or the next week', () => {
+    expect(hasMowInCurrentWeek([{ startedAt: PREV_SUN_LATE }], MON)).toBe(false);
+    expect(hasMowInCurrentWeek([{ startedAt: NEXT_MON }], SUN_LATE)).toBe(false);
+  });
+
+  it('agrees with the streak: a current-week mow counts toward currentStreakWeeks', () => {
+    const lastWeek = { startedAt: PREV_SUN_LATE, endedAt: PREV_SUN_LATE + 1000, durationSeconds: 1 };
+    const atRisk = deriveStats([lastWeek], { now: MON });
+    expect(atRisk.currentStreakWeeks).toBe(1); // grace week keeps the streak alive
+    expect(hasMowInCurrentWeek([lastWeek], MON)).toBe(false); // but the ring is empty
+
+    const thisWeek = { startedAt: MON, endedAt: MON + 1000, durationSeconds: 1 };
+    expect(deriveStats([lastWeek, thisWeek], { now: MON }).currentStreakWeeks).toBe(2);
+    expect(hasMowInCurrentWeek([lastWeek, thisWeek], MON)).toBe(true);
   });
 });

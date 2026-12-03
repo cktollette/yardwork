@@ -4,14 +4,14 @@ import { loadTimerState } from './timerStorage';
 
 /**
  * A tiny shared store for the ONE in-progress mow timer, so several surfaces stay
- * in sync without a state library: the launch gate (cold-launch routing, item 3),
- * the cross-tab in-progress banner (item 4), and the Timer screen itself.
+ * in sync without a state library: the launch gate (cold-launch routing), the
+ * in-progress banner, Home's "Mowing now" state, and the Mow tab itself.
  *
- * The Timer screen remains the writer — it owns local state and persists every
- * transition — but it also PUBLISHES here so the banner reflects the live state.
- * On launch the store hydrates once from storage (the same loadTimerState the
- * Timer screen uses, which also performs quarantine), so the gate can decide
- * whether to resume before the navigator renders.
+ * The store is the single source of truth. The Mow tab (which stays mounted
+ * while other tabs are focused) renders from it and PUBLISHES every transition
+ * here, persisting each one; the banner's Finish clears it. On launch the store
+ * hydrates once from storage (loadTimerState, which also performs quarantine),
+ * so the gate can decide whether to resume before the navigator renders.
  */
 
 export interface InProgressSnapshot {
@@ -28,13 +28,13 @@ function emit(): void {
   for (const l of listeners) l();
 }
 
-/** Latest timer state — call from the Timer screen on every transition/restore. */
+/** Latest timer state: call from the Mow tab on every transition. */
 export function publishTimerState(state: TimerState): void {
   current = { loaded: true, state };
   emit();
 }
 
-/** Reset the store to idle — call on Finalize. */
+/** Reset the store to idle: call on Finish. */
 export function publishTimerCleared(): void {
   current = { loaded: true, state: IDLE_TIMER };
   emit();
@@ -77,7 +77,7 @@ export function useInProgressTimer(): InProgressSnapshot {
 
 /**
  * Whether a hydrated snapshot represents a mow to resume (running or paused).
- * Idle → no resume. Used by the launch gate to route to the Timer screen.
+ * Idle: no resume. Used by the launch gate to open on the Mow tab.
  */
 export function shouldResumeTimer(state: TimerState): boolean {
   return !isIdle(state);

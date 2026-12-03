@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import Svg, { LinearGradient, Path, Polygon } from 'react-native-svg';
+import Svg, { G, LinearGradient, Path, Polygon } from 'react-native-svg';
 import Wordmark from './Wordmark';
 
 function render(node: React.ReactElement): ReactTestRenderer {
@@ -56,5 +56,33 @@ describe('Wordmark', () => {
     expect(svg.props.width).toBe(520);
     // Height derives from the 1080:258 aspect ratio.
     expect(svg.props.height).toBeCloseTo((520 * 258) / 1080, 5);
+  });
+
+  it('mark variant: letterforms only in one flat color, viewBox cropped above the tagline', () => {
+    const tree = render(<Wordmark variant="mark" color="#2E5E43" height={22} testID="mark" />);
+    const svg = tree.root.findByType(Svg);
+    expect(svg.props.viewBox).toBe('0 0 1080 194');
+    expect(svg.props.accessibilityLabel).toBe('Klippa');
+    // Sized by height; width derives from the cropped 1080:194 aspect ratio.
+    expect(svg.props.height).toBe(22);
+    expect(svg.props.width).toBeCloseTo((22 * 1080) / 194, 5);
+
+    // No gradient (functional chrome) and no tagline group.
+    expect(tree.root.findAllByType(LinearGradient)).toHaveLength(0);
+    expect(tree.root.findAllByType(G)).toHaveLength(0);
+    // Same letterform geometry as the other variants: 3 polygons + 3 paths.
+    const polys = tree.root.findAllByType(Polygon);
+    const paths = tree.root.findAllByType(Path);
+    expect(polys).toHaveLength(3);
+    expect(paths).toHaveLength(3);
+    for (const shape of [...polys, ...paths]) {
+      expect(shape.props.fill).toBe('#2E5E43');
+    }
+  });
+
+  it('the full variants keep the 1080:258 viewBox and their tagline', () => {
+    const tree = render(<Wordmark variant="white" />);
+    expect(tree.root.findByType(Svg).props.viewBox).toBe('0 0 1080 258');
+    expect(tree.root.findAllByType(G)).toHaveLength(1);
   });
 });

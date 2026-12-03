@@ -86,9 +86,10 @@ export default function StatsScreen({ navigation }: Props) {
               value={`${Math.round(totalAreaSqFt(property.zones)).toLocaleString()} sq ft`}
             />
             <Pressable
-              // A lawn now has multiple zones; edit them on the Lawn tab. This
-              // screen is now pushed on the root stack, so reach the tab via Tabs.
-              onPress={() => navigation.navigate('Tabs', { screen: 'Lawn' })}
+              // A lawn has multiple zones; edit them on the Lawn tab. This screen
+              // is pushed on the root stack, so pop back to the EXISTING Tabs
+              // route (navigate would push a second one on top).
+              onPress={() => navigation.popTo('Tabs', { screen: 'Lawn' })}
               accessibilityRole="button"
             >
               <Text style={styles.lawnLink}>Manage zones</Text>

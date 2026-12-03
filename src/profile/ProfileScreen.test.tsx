@@ -10,6 +10,11 @@ jest.mock('@react-navigation/native', () => ({
     React.useEffect(cb, []);
   },
 }));
+// The tab-bar clearance hook reads the in-progress timer store, which hydrates
+// from AsyncStorage; use the in-memory mock shipped with the package.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('../mow/asyncStorageRepositories', () => ({
   mowRepository: { listMows: jest.fn() },
   propertyRepository: { getOrCreateDefault: jest.fn() },

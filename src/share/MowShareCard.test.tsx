@@ -6,7 +6,7 @@ import type { ShareCardModel } from './shareCardModel';
 
 const FULL: ShareCardModel = {
   dateLabel: 'Jul 22, 2026',
-  durationLabel: '00:30:00',
+  durationLabel: '30:00',
   tempLabel: '72F',
   toolsLabel: 'Mower, Trimmer',
   areaRing: { value: '5.0k', label: 'sq ft' },
@@ -38,7 +38,7 @@ describe('MowShareCard', () => {
     const json = text(tree);
     expect(json).toContain('getklippa.com');
     expect(json).toContain('Jul 22, 2026');
-    expect(json).toContain('00:30:00');
+    expect(json).toContain('30:00');
     expect(json).toContain('72F');
     expect(json).toContain('Mower, Trimmer');
   });
@@ -78,7 +78,7 @@ describe('MowShareCard', () => {
     expect(rings(tree)).toHaveLength(0);
     // The card still renders date + duration.
     expect(text(tree)).toContain('Jul 22, 2026');
-    expect(text(tree)).toContain('00:30:00');
+    expect(text(tree)).toContain('30:00');
   });
 
   it('renders a single ring when only the area ring is present', () => {

@@ -47,7 +47,7 @@ describe('buildShareCardModel', () => {
     const model = buildShareCardModel(withWeatherTools, ZONES, [withWeatherTools, faster]);
 
     expect(model.dateLabel).toBe('Jul 22, 2026');
-    expect(model.durationLabel).toBe('00:30:00');
+    expect(model.durationLabel).toBe('30:00');
     expect(model.tempLabel).toBe('72F');
     expect(model.toolsLabel).toBe('Mower, Trimmer');
     expect(model.areaRing).toEqual({ value: '5.0k', label: 'sq ft' });
@@ -87,7 +87,7 @@ describe('buildShareCardModel', () => {
     expect(model.efficiencyRing).toBeNull();
     // The rest of the card still builds.
     expect(model.dateLabel).toBe('Jul 22, 2026');
-    expect(model.durationLabel).toBe('00:30:00');
+    expect(model.durationLabel).toBe('30:00');
   });
 
   it('minimum mow (no tools, no weather, no area): only date and duration', () => {
@@ -95,7 +95,7 @@ describe('buildShareCardModel', () => {
     const model = buildShareCardModel(bare, [], [bare]);
     expect(model).toEqual({
       dateLabel: 'Jul 22, 2026',
-      durationLabel: '00:30:00',
+      durationLabel: '30:00',
       tempLabel: null,
       toolsLabel: null,
       areaRing: null,

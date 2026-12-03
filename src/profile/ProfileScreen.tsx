@@ -10,6 +10,7 @@ import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { deriveStats } from '../stats/deriveStats';
+import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import { colors, radii, spacing, typography } from '../theme';
 import { FEEDBACK_EMAIL, buildFeedbackMailto } from './feedback';
 import LocationSheet from './LocationSheet';
@@ -79,6 +80,8 @@ function FeedbackCard() {
 }
 
 export default function ProfileScreen({ navigation }: Props) {
+  // The floating tab bar takes no layout space; the last row must clear it.
+  const tabBarClearance = useTabBarClearance();
   const [sheetOpen, setSheetOpen] = useState(false);
 
   // Refreshes on focus (and via reload() after a location save).
@@ -128,7 +131,10 @@ export default function ProfileScreen({ navigation }: Props) {
   const lastMowStartedAt = mows.length > 0 ? mows[0].startedAt : null; // newest-first
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}
+    >
       {/* Header: name + tappable location/identity line. */}
       <View style={styles.header}>
         <Text style={styles.name}>{displayName}</Text>

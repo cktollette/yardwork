@@ -1,22 +1,32 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import Card from '../components/Card';
 import ErrorState from '../components/ErrorState';
-import StatRing from '../components/StatRing';
+import Eyebrow from '../components/Eyebrow';
+import Pill, { type PillTone } from '../components/Pill';
+import StatRow, { type StatCell } from '../components/StatRow';
+import StreakRing from '../components/StreakRing';
 import { useAsyncResource } from '../components/useAsyncResource';
+import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
-import { formatDuration, formatMowDate } from '../mow/format';
-import type { Mow, Property } from '../mow/models';
+import { formatDuration, formatMowDay } from '../mow/format';
+import { isIdle } from '../mow/mowSegments';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
-import { deriveStats } from '../stats/deriveStats';
-import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
+import { useInProgressTimer } from '../mow/useInProgressTimer';
+import { useTabBarClearance } from '../navigation/tabBarMetrics';
+import ShareCardModal from '../share/ShareCardModal';
+import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
+import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
 import { colors, spacing, typography } from '../theme';
 
 type Props = RootTabScreenProps<'Home'>;
 
-/** Compact number for the small stat rings (e.g. 52,340 sq ft -> "52k"). */
+const RING_SIZE = 68;
+const RING_BAND = 6;
+
+/** Compact number for a stat cell (e.g. 52,340 sq ft -> "52k"). */
 function compact(n: number): string {
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
@@ -24,17 +34,37 @@ function compact(n: number): string {
   return String(Math.round(n));
 }
 
+/** The four hero states of a Home that has at least one mow. */
+type HomeStatus = 'inProgress' | 'mowedThisWeek' | 'streakAtRisk' | 'streakLapsed';
+
+const STATUS_PILL: Record<HomeStatus, { label: string; tone: PillTone }> = {
+  inProgress: { label: 'Mowing now', tone: 'positive' },
+  mowedThisWeek: { label: 'Mowed this week', tone: 'positive' },
+  streakAtRisk: { label: 'Mow to keep your streak', tone: 'neutral' },
+  streakLapsed: { label: 'Start a new streak', tone: 'neutral' },
+};
+
+/** The streak ring with its label, pinned to the right of the hero card. */
+function HeroRing({ value, full }: { value: number; full: boolean }) {
+  return (
+    <View style={styles.ringColumn}>
+      <StreakRing value={value} size={RING_SIZE} band={RING_BAND} full={full} />
+      <Text style={styles.ringLabel}>wk streak</Text>
+    </View>
+  );
+}
+
 /**
- * The Home tab: a card-based dashboard. All data comes through the repository
- * interfaces (D-013); the derived numbers come from the shared deriveStats
- * module. Refreshes on focus so a just-saved mow shows up on return.
+ * The Home tab: one hero (the last mow and the streak), one action, and the
+ * all-time totals on the ground. All data comes through the repository
+ * interfaces; the derived numbers come from the shared deriveStats module.
+ * Refreshes on focus so a just-saved mow shows up on return.
  */
 export default function HomeScreen({ navigation }: Props) {
   // On launch, offer to manually log an in-progress mow that survived a kill but
-  // could not be restored (quarantined by timerStorage). Home is the launch
-  // landing screen, so a mount here is "on launch"; the hook shows at most once.
-  // "Yes" routes the salvaged draft into the normal SaveMow flow — no record is
-  // written unless the user taps Save there.
+  // could not be restored (quarantined by timerStorage). The hook shows at most
+  // once. "Yes" routes the salvaged draft into the normal SaveMow flow; no
+  // record is written unless the user taps Save there.
   useUnfinishedMowRecovery(
     useCallback((draft) => navigation.navigate('SaveMow', { draft }), [navigation]),
   );
@@ -46,6 +76,10 @@ export default function HomeScreen({ navigation }: Props) {
       propertyRepository.getOrCreateDefault(),
     ]),
   );
+  // The same shared store the in-progress banner reads.
+  const timer = useInProgressTimer();
+  const tabBarClearance = useTabBarClearance();
+  const [shareModel, setShareModel] = useState<ShareCardModel | null>(null);
 
   // A rejected read surfaces the error state instead of hanging on blank.
   if (status === 'error') return <ErrorState onRetry={reload} />;
@@ -53,82 +87,145 @@ export default function HomeScreen({ navigation }: Props) {
   if (data === null) return <View style={styles.container} />;
   const [mows, property] = data;
 
-  // Cold start: no mow ever logged.
+  const mowInProgress = timer.loaded && !isIdle(timer.state);
+  const contentStyle = [styles.content, { paddingBottom: tabBarClearance }];
+  const startMow = () => navigation.navigate('Mow');
+
+  // Empty: no mow ever logged.
   if (mows.length === 0) {
     return (
-      <View style={[styles.container, styles.emptyWrap]}>
-        <Card>
-          <Text style={styles.welcomeTitle}>Welcome to Klippa</Text>
-          <Text style={styles.welcomeBody}>
-            Tap the green Mow button to time and log your first mow. Your streak
-            starts with one.
-          </Text>
-          <View style={styles.welcomeAction}>
-            <Button
-              label="Log your first mow"
-              variant="primary"
-              fullWidth
-              onPress={() => navigation.navigate('Timer')}
-            />
-          </View>
-        </Card>
-      </View>
+      <ScrollView style={styles.container} contentContainerStyle={contentStyle}>
+        {/* One VoiceOver element that reads the card's content. */}
+        <View
+          accessible
+          accessibilityLabel="No mows yet. Log your first mow. Start the timer when the mower starts. Your streak starts at one. 0 week streak"
+        >
+          <Card style={styles.hero}>
+            <View style={styles.heroMain}>
+              <Eyebrow>NO MOWS YET</Eyebrow>
+              <Text style={styles.emptyTitle}>Log your first mow</Text>
+              <Text style={styles.emptyBody}>
+                Start the timer when the mower starts. Your streak starts at one.
+              </Text>
+            </View>
+            <HeroRing value={0} full={false} />
+          </Card>
+        </View>
+        {/* While the first mow is running the banner carries Finish instead. */}
+        {!mowInProgress && (
+          <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+        )}
+      </ScrollView>
     );
   }
 
+  const now = Date.now();
   // Total lawn area = sum of zone areas; null (no zones) keeps area stats gated.
   const totalArea = totalAreaSqFt(property.zones);
   const areaSqFt = totalArea > 0 ? totalArea : null;
   // Each mow contributes the area it covered (per its zone selection) so partial
-  // mows don't skew efficiency; absent zoneIds resolves to the whole lawn.
+  // mows don't skew the totals; absent zoneIds resolves to the whole lawn.
   const stats = deriveStats(
     mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, property.zones) })),
-    { areaSqFt, now: Date.now() },
+    { areaSqFt, now },
   );
   const lastMow = mows[0]; // listMows returns newest-first
   const streak = stats.currentStreakWeeks;
+  // Same Monday-based UTC weeks the streak counts in (deriveStats).
+  const mowedThisWeek = hasMowInCurrentWeek(mows, now);
+
+  const homeStatus: HomeStatus = mowInProgress
+    ? 'inProgress'
+    : mowedThisWeek
+      ? 'mowedThisWeek'
+      : streak > 0
+        ? 'streakAtRisk'
+        : 'streakLapsed';
+  const pill = STATUS_PILL[homeStatus];
+
+  // The area THAT mow covered; the segment is dropped with no lawn drawn (or
+  // when every zone it covered has since been deleted).
+  const lastMowArea = areaSqFt !== null ? coveredAreaSqFt(lastMow.zoneIds, property.zones) : 0;
+  const meta =
+    lastMowArea > 0
+      ? `${formatMowDay(lastMow.startedAt)} - ${Math.round(lastMowArea).toLocaleString('en-US')} sq ft`
+      : formatMowDay(lastMow.startedAt);
+
+  const duration = formatDuration(lastMow.durationSeconds);
+  // The card is one button, so its label must carry the content (a bare
+  // "open" label would hide the numbers from VoiceOver); the action is the hint.
+  const heroLabel = `Last mow ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
+
+  const areaLocked = stats.lifetimeAreaSqFt === null;
+  const allTime: StatCell[] = [
+    { value: stats.lifetimeMows, label: 'mows' },
+    { value: stats.lifetimeHours.toFixed(1), label: 'hours' },
+    areaLocked
+      ? { value: '--', label: 'sq ft', muted: true }
+      : { value: compact(stats.lifetimeAreaSqFt ?? 0), label: 'sq ft' },
+  ];
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <Card style={styles.heroCard}>
-        <Text style={styles.heroNumber}>{streak}</Text>
-        <Text style={styles.heroLabel}>week streak</Text>
-        {streak === 0 && (
-          <Text style={styles.heroRestart}>
-            Mow this week to start a new streak.
-          </Text>
-        )}
-      </Card>
+    <>
+      <ScrollView style={styles.container} contentContainerStyle={contentStyle}>
+        <Pressable
+          onPress={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
+          accessibilityRole="button"
+          accessibilityLabel={heroLabel}
+          accessibilityHint="Opens mow detail"
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Card style={styles.hero}>
+            <View style={styles.heroMain}>
+              <Eyebrow>LAST MOW</Eyebrow>
+              <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
+                {duration}
+              </Text>
+              <Text style={styles.heroMeta}>{meta}</Text>
+              <Pill label={pill.label} tone={pill.tone} style={styles.heroPill} />
+            </View>
+            {/* Binary ring: full only when this week has a mow. A mow in
+                progress is not logged yet, so its ring stays empty. */}
+            <HeroRing value={streak} full={homeStatus === 'mowedThisWeek'} />
+          </Card>
+        </Pressable>
 
-      <Pressable
-        onPress={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
-        accessibilityRole="button"
-        style={({ pressed }) => pressed && styles.pressed}
-      >
-        <Card>
-          <Text style={styles.cardLabel}>Last mow</Text>
-          <Text style={styles.cardValue}>{formatMowDate(lastMow.startedAt)}</Text>
-          <Text style={styles.cardMeta}>
-            {formatDuration(lastMow.durationSeconds)}
-            {areaSqFt !== null
-              ? ` · ${Math.round(areaSqFt).toLocaleString()} sq ft`
-              : ''}
-          </Text>
-        </Card>
-      </Pressable>
-
-      <Card>
-        <Text style={styles.cardLabel}>Season totals</Text>
-        <View style={styles.rings}>
-          <StatRing value={stats.lifetimeMows} label="mows" />
-          <StatRing value={stats.lifetimeHours.toFixed(1)} label="hours" />
-          <StatRing
-            value={stats.lifetimeAreaSqFt !== null ? compact(stats.lifetimeAreaSqFt) : '—'}
-            label="sq ft"
+        {homeStatus === 'mowedThisWeek' && (
+          <Button
+            label="Share last mow"
+            variant="primary"
+            fullWidth
+            onPress={() =>
+              setShareModel(buildShareCardModel(lastMow, property.zones, mows))
+            }
           />
+        )}
+        {(homeStatus === 'streakAtRisk' || homeStatus === 'streakLapsed') && (
+          <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+        )}
+
+        <View style={styles.allTime}>
+          <Eyebrow>ALL TIME</Eyebrow>
+          <View style={styles.rule} />
+          <StatRow cells={allTime} on="ground" />
+          {areaLocked && (
+            <Pressable
+              onPress={() =>
+                navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
+              }
+              accessibilityRole="link"
+              hitSlop={8}
+              style={({ pressed }) => [styles.unlock, pressed && styles.pressed]}
+            >
+              <Text style={styles.unlockText}>Draw your lawn to unlock sq ft</Text>
+            </Pressable>
+          )}
         </View>
-      </Card>
-    </ScrollView>
+      </ScrollView>
+      {shareModel && (
+        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
+      )}
+    </>
   );
 }
 
@@ -141,66 +238,66 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
   },
-  emptyWrap: {
-    padding: spacing.lg,
-    justifyContent: 'center',
-  },
-  heroCard: {
+  hero: {
+    flexDirection: 'row',
     alignItems: 'center',
+    gap: spacing.lg,
   },
-  heroNumber: {
-    fontSize: typography.display,
+  heroMain: {
+    flex: 1,
+  },
+  heroValue: {
+    fontSize: typography.heroValue,
     fontWeight: '700',
     color: colors.ink,
     fontVariant: ['tabular-nums'],
-  },
-  heroLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
     marginTop: spacing.xs,
   },
-  heroRestart: {
+  heroMeta: {
     fontSize: typography.bodySmall,
     color: colors.textSecondary,
-    textAlign: 'center',
-    marginTop: spacing.sm,
+    marginTop: 2,
   },
-  cardLabel: {
-    fontSize: typography.caption,
+  heroPill: {
+    marginTop: spacing.md,
+  },
+  ringColumn: {
+    alignItems: 'center',
+    gap: spacing.xs + 2,
+  },
+  ringLabel: {
+    fontSize: typography.footnote,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: spacing.xs,
   },
-  cardValue: {
-    fontSize: typography.titleLarge,
-    fontWeight: '600',
-    color: colors.ink,
-  },
-  cardMeta: {
-    fontSize: typography.body,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
-  rings: {
-    flexDirection: 'row',
-    justifyContent: 'space-around',
-    marginTop: spacing.sm,
-  },
-  welcomeTitle: {
+  emptyTitle: {
     fontSize: typography.heading,
     fontWeight: '700',
     color: colors.ink,
-    marginBottom: spacing.sm,
+    marginTop: spacing.sm,
   },
-  welcomeBody: {
-    fontSize: typography.body,
+  emptyBody: {
+    fontSize: typography.bodySmall,
+    lineHeight: 21,
     color: colors.textSecondary,
+    marginTop: spacing.xs,
   },
-  welcomeAction: {
-    marginTop: spacing.lg,
+  allTime: {
+    marginTop: spacing.sm,
+  },
+  rule: {
+    height: 1,
+    backgroundColor: colors.hairlineOnGround,
+    marginTop: spacing.sm,
+    marginBottom: spacing.lg,
+  },
+  unlock: {
+    alignSelf: 'center',
+    marginTop: spacing.md,
+  },
+  unlockText: {
+    fontSize: typography.bodySmall,
+    fontWeight: '600',
+    color: colors.primary,
   },
   pressed: {
     opacity: 0.7,

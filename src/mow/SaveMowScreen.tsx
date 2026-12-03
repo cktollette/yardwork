@@ -148,7 +148,8 @@ export default function SaveMowScreen({ navigation, route }: Props) {
             {
               text: 'Not now',
               style: 'cancel',
-              onPress: () => navigation.navigate('Tabs', { screen: 'Log' }),
+              // popTo, not navigate: navigate would push a SECOND Tabs route.
+              onPress: () => navigation.popTo('Tabs', { screen: 'Log' }),
             },
             {
               text: 'Trace lawn',
@@ -163,8 +164,9 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         return;
       }
 
-      // End the mow flow: pop back to the tabs and land on the Log tab.
-      navigation.navigate('Tabs', { screen: 'Log' });
+      // End the mow flow: pop back to the EXISTING tabs route and land on the
+      // Log tab. (navigate would push a second Tabs route on top of SaveMow.)
+      navigation.popTo('Tabs', { screen: 'Log' });
     } catch {
       setSaving(false);
       Alert.alert('Could not save mow', 'Please try again.');
