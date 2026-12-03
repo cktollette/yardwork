@@ -96,7 +96,29 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    items in the handoff (header mark flat or gradient, streak ring denominator, tab order, icon
    pass, gradient scope rule). Then rewrite `docs/design/home.md` to match and lift the hold on
    app track item 3. The December Figma file (LGL88AtvXehzHeBCOJeGJd) is reference only.
-   In progress in a live session with Kent as of 2026-12-02.
+   Status 2026-12-02 (live session with Kent, who reviewed the Home states and said keep going):
+   - Drawn in the September file. Page `03 Home states`: Home in all seven states (section node
+     50:478). Page `04 App screens`: Mow record screen (ready, mowing, paused), Save mow, Mow
+     detail, Log (feed and empty), Statistics (populated and new-user gated), Profile, Lawn (drawn
+     and empty), in sections 56:498, 56:499, 56:500. Page `00 Components`: TabBar variant set,
+     Header/Wordmark, Header/Title, Header/Large, Button/Primary, Secondary, Text.
+   - New Figma color variables: `ground` #F4F4F5 (the code token `background` takes this value),
+     `track` #D9D9DA, `hairlineOnSurface` #E2E1E2, `hairlineOnGround` #D9D9DA, `primaryTint`
+     #EAEFEC, `outline` #D1D0D2, `lawnFill` #B9C7C0. A paint bound to a color variable ignores
+     paint opacity in Figma, so tints are their own variables.
+   - Calls made on Home, shown to Kent, not objected to: streak ring is binary (full gradient ring
+     when the week is mowed, empty track when not), header wordmark is flat `primary`, `SEASON`
+     relabeled `ALL TIME`, tab order unchanged. Gradient rule: celebration only, never controls
+     or containers.
+   - Behavior changes the frames imply, waiting on Kent's explicit yes (asked in session): Mow is
+     a tab screen, not a pushed Timer; while mowing the only control is Pause, and paused shows
+     Resume and Finish ("Finalize" renamed "Finish", idle "Stats" link dropped); Mow detail opens
+     as a read view with Edit in the header and `Share mow` as the one filled action; Log groups by
+     month and each card shows time, sq ft, miles; durations read `42:18` under an hour; two new
+     visuals from existing data, a last-12-weeks bar chart on Statistics and a lawn outline preview
+     on Lawn and Profile.
+   - Still to do: icon pass (Log and Profile are generic), Garage, Equipment form, LawnDraw
+     chrome, Location sheet, share card, then the spec rewrite.
 3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Wait for the
    rewritten Home spec; they inherit its ground, card, and tab bar decisions.
 4. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
