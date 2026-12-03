@@ -95,16 +95,22 @@ export default function HomeScreen({ navigation }: Props) {
   if (mows.length === 0) {
     return (
       <ScrollView style={styles.container} contentContainerStyle={contentStyle}>
-        <Card style={styles.hero}>
-          <View style={styles.heroMain}>
-            <Eyebrow>NO MOWS YET</Eyebrow>
-            <Text style={styles.emptyTitle}>Log your first mow</Text>
-            <Text style={styles.emptyBody}>
-              Start the timer when the mower starts. Your streak starts at one.
-            </Text>
-          </View>
-          <HeroRing value={0} full={false} />
-        </Card>
+        {/* One VoiceOver element that reads the card's content. */}
+        <View
+          accessible
+          accessibilityLabel="No mows yet. Log your first mow. Start the timer when the mower starts. Your streak starts at one. 0 week streak"
+        >
+          <Card style={styles.hero}>
+            <View style={styles.heroMain}>
+              <Eyebrow>NO MOWS YET</Eyebrow>
+              <Text style={styles.emptyTitle}>Log your first mow</Text>
+              <Text style={styles.emptyBody}>
+                Start the timer when the mower starts. Your streak starts at one.
+              </Text>
+            </View>
+            <HeroRing value={0} full={false} />
+          </Card>
+        </View>
         {/* While the first mow is running the banner carries Finish instead. */}
         {!mowInProgress && (
           <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
@@ -145,6 +151,11 @@ export default function HomeScreen({ navigation }: Props) {
       ? `${formatMowDay(lastMow.startedAt)} - ${Math.round(lastMowArea).toLocaleString('en-US')} sq ft`
       : formatMowDay(lastMow.startedAt);
 
+  const duration = formatDuration(lastMow.durationSeconds);
+  // The card is one button, so its label must carry the content (a bare
+  // "open" label would hide the numbers from VoiceOver); the action is the hint.
+  const heroLabel = `Last mow ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
+
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const allTime: StatCell[] = [
     { value: stats.lifetimeMows, label: 'mows' },
@@ -160,14 +171,15 @@ export default function HomeScreen({ navigation }: Props) {
         <Pressable
           onPress={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
           accessibilityRole="button"
-          accessibilityLabel="Open your last mow"
+          accessibilityLabel={heroLabel}
+          accessibilityHint="Opens mow detail"
           style={({ pressed }) => pressed && styles.pressed}
         >
           <Card style={styles.hero}>
             <View style={styles.heroMain}>
               <Eyebrow>LAST MOW</Eyebrow>
               <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-                {formatDuration(lastMow.durationSeconds)}
+                {duration}
               </Text>
               <Text style={styles.heroMeta}>{meta}</Text>
               <Pill label={pill.label} tone={pill.tone} style={styles.heroPill} />

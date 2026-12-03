@@ -22,6 +22,12 @@ jest.mock('./asyncStorageRepositories', () => ({
     getOrCreateDefault: jest.fn(() => Promise.resolve({ id: 'prop-1', zones: [] })),
   },
 }));
+// The screen is a tab; it only ticks while focused. No navigator here, so the
+// focus state is driven directly.
+let mockFocused = true;
+jest.mock('@react-navigation/native', () => ({
+  useIsFocused: () => mockFocused,
+}));
 jest.mock('./timerStorage', () => ({
   loadTimerState: jest.fn(),
   saveTimerState: jest.fn(),
@@ -70,6 +76,7 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => NOW);
   NOW = T0;
   timerStorage.loadTimerState.mockResolvedValue(null); // idle by default
+  mockFocused = true;
   // The screen reads the shared in-progress store (a module singleton): reset
   // it so each test hydrates fresh from the mocked storage above.
   __resetInProgressTimerStoreForTests();
@@ -193,6 +200,42 @@ describe('MowTimerScreen - as the Mow tab', () => {
     press(tree, 'Finish');
     expect(has(tree, 'Start')).toBe(true);
     expect(has(tree, 'Finish')).toBe(false);
+  });
+});
+
+describe('MowTimerScreen - cosmetic tick', () => {
+  // Count the screen's own 1s intervals (the scheduler also uses timers).
+  const tickStarts = (spy: jest.SpyInstance) =>
+    spy.mock.calls.filter((c) => c[1] === 1000).length;
+
+  it('ticks once a second only while running AND focused', async () => {
+    const setSpy = jest.spyOn(globalThis, 'setInterval');
+    const clearSpy = jest.spyOn(globalThis, 'clearInterval');
+    const tree = await renderTimer();
+    expect(tickStarts(setSpy)).toBe(0); // idle: no interval
+    press(tree, 'Start');
+    expect(tickStarts(setSpy)).toBe(1);
+    press(tree, 'Pause');
+    expect(clearSpy).toHaveBeenCalledTimes(1); // paused display is frozen
+    expect(tickStarts(setSpy)).toBe(1);
+  });
+
+  it('a hidden Mow tab does not re-render every second, yet shows the true time on refocus', async () => {
+    const setSpy = jest.spyOn(globalThis, 'setInterval');
+    mockFocused = false;
+    const tree = await renderTimer();
+    press(tree, 'Start'); // running, but the tab is not focused
+    expect(tickStarts(setSpy)).toBe(0); // no interval
+
+    // 90s pass with no tick at all; elapsed is timestamp-derived, so a
+    // refocus render shows it without having counted anything.
+    NOW = T0 + 90_000;
+    mockFocused = true;
+    await act(async () => {
+      tree.update(<MowTimerScreen navigation={navigation as never} route={{} as never} />);
+    });
+    expect(labelText(tree)).toContain('01:30');
+    expect(tickStarts(setSpy)).toBe(1); // ticking again
   });
 });
 

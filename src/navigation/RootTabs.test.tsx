@@ -10,6 +10,7 @@ import { __resetInProgressTimerStoreForTests } from '../mow/useInProgressTimer';
 import { colors } from '../theme';
 import { initialNavigationState } from './initialState';
 import RootTabs, { TAB_BAR_CLEARANCE } from './RootTabs';
+import { BANNER_CLEARANCE } from './tabBarMetrics';
 
 // The tabs reach the repositories (AsyncStorage) on mount. Use the in-memory
 // mock shipped with the package, same as the repository tests.
@@ -124,7 +125,7 @@ describe('RootTabs - floating tab bar', () => {
     expect(wordmark.props.viewBox).toBe('0 0 1080 194');
   });
 
-  it('is a floating pill: absolute, 64 tall, radius 32, inset 12, 16 above the safe area', async () => {
+  it('is a floating pill: absolute, 64 tall, radius 32, inset 12, 16 above the physical bottom edge', async () => {
     await renderTabs();
     expect(StyleSheet.flatten(host('floating-tab-bar')[0].props.style)).toMatchObject({
       position: 'absolute',
@@ -132,7 +133,7 @@ describe('RootTabs - floating tab bar', () => {
       borderRadius: 32,
       left: 12,
       right: 12,
-      bottom: METRICS.insets.bottom + 16,
+      bottom: 16, // NOT lifted by the 34pt bottom safe-area inset
       backgroundColor: 'rgba(255, 255, 255, 0.96)',
     });
     expect(TAB_BAR_CLEARANCE).toBe(110);
@@ -151,16 +152,33 @@ describe('RootTabs - floating tab bar', () => {
     expect(tabStyle('Home').backgroundColor).toBeUndefined();
   });
 
-  it('every tab screen pads its scroll content to clear the bar (110 + bottom inset)', async () => {
+  const paddings = () =>
+    tree.root
+      .findAll((n) => typeof n.type === 'string' && n.props.contentContainerStyle !== undefined)
+      .map((n) => StyleSheet.flatten(n.props.contentContainerStyle).paddingBottom);
+
+  it('every tab screen pads its scroll content by the flat 110 (no safe-area inset added)', async () => {
     await renderTabs();
-    const clearance = TAB_BAR_CLEARANCE + METRICS.insets.bottom;
-    const paddings = () =>
-      tree.root
-        .findAll((n) => typeof n.type === 'string' && n.props.contentContainerStyle !== undefined)
-        .map((n) => StyleSheet.flatten(n.props.contentContainerStyle).paddingBottom);
     for (const name of ['Profile', 'Lawn']) await pressTab(name);
     // Home, Profile, and Lawn are mounted scroll views; all clear the bar.
-    expect(paddings()).toEqual([clearance, clearance, clearance]);
+    expect(paddings()).toEqual([110, 110, 110]);
+  });
+
+  it('while a mow is in progress the clearance also clears the banner (52 + 10)', async () => {
+    await renderTabs();
+    for (const name of ['Profile', 'Lawn', 'Mow']) await pressTab(name);
+    await pressLabel('Start');
+    expect(BANNER_CLEARANCE).toBe(62);
+    expect(paddings()).toEqual([172, 172, 172]);
+    // The Mow tab never shows the banner, so it keeps the flat clearance.
+    const timerRoot = tree.root.findByType(MowTimerScreen).findAll(
+      (n) => typeof n.type === 'string' && n.props.style !== undefined,
+    )[0];
+    expect(StyleSheet.flatten(timerRoot.props.style).paddingBottom).toBe(110);
+
+    await pressTab('Home');
+    await pressLabel('Finish mow'); // banner gone: back to the flat clearance
+    expect(paddings()).toEqual([110, 110, 110]);
   });
 });
 
@@ -210,7 +228,10 @@ describe('RootTabs - in-progress banner', () => {
     await pressTab('Log');
     expect(bannerShown()).toBe(true);
 
-    await pressLabel('Open the mow in progress');
+    await act(async () => {
+      tree.root.findByProps({ testID: 'mow-in-progress-open', accessibilityRole: 'button' }).props.onPress();
+    });
+    await flush();
     expect(selected()).toEqual(['Mow']);
     expect(bannerShown()).toBe(false);
   });

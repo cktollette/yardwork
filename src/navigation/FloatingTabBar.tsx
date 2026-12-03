@@ -10,8 +10,9 @@ const CAPSULE_INSET = 6;
 const CAPSULE_RADIUS = (TAB_BAR_HEIGHT - CAPSULE_INSET * 2) / 2;
 
 /**
- * The floating pill tab bar: five equal tabs in a white pill that hovers above
- * the bottom safe-area edge. It is absolutely positioned and takes no layout
+ * The floating pill tab bar: five equal tabs in a white pill that hovers 16
+ * above the physical bottom edge of the screen (per the spec, it does not
+ * move up by the safe-area inset). It is absolutely positioned and takes no layout
  * space, so every tab screen pads its own content (see `useTabBarClearance`).
  *
  * Phase 1 is a near-opaque white with a soft shadow; the translucent blur
@@ -21,11 +22,10 @@ export default function FloatingTabBar({
   state,
   descriptors,
   navigation,
-  insets,
 }: BottomTabBarProps) {
   return (
     <View
-      style={[styles.bar, { bottom: insets.bottom + TAB_BAR_BOTTOM_GAP }]}
+      style={styles.bar}
       accessibilityRole="tablist"
       testID="floating-tab-bar"
     >
@@ -83,6 +83,7 @@ export default function FloatingTabBar({
 const styles = StyleSheet.create({
   bar: {
     position: 'absolute',
+    bottom: TAB_BAR_BOTTOM_GAP,
     left: TAB_BAR_INSET,
     right: TAB_BAR_INSET,
     height: TAB_BAR_HEIGHT,

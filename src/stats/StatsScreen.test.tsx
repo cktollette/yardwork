@@ -22,7 +22,7 @@ jest.mock('../mow/asyncStorageRepositories', () => ({
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { mowRepository, propertyRepository } = require('../mow/asyncStorageRepositories');
 
-const navigation = { navigate: jest.fn() };
+const navigation = { navigate: jest.fn(), popTo: jest.fn() };
 const PROPERTY: Property = { id: 'p1', name: 'My Lawn', createdAt: 0, zones: [] };
 function mow(over: Partial<Mow> = {}): Mow {
   return {
@@ -54,6 +54,23 @@ describe('StatsScreen', () => {
     const json = JSON.stringify((await renderStats()).toJSON());
     expect(json).toContain('Lifetime');
     expect(json).toContain('Mows');
+  });
+
+  it('Manage zones pops to the existing Tabs route on the Lawn tab (never stacks a second Tabs)', async () => {
+    mowRepository.listMows.mockResolvedValue([mow()]);
+    propertyRepository.getOrCreateDefault.mockResolvedValue({
+      ...PROPERTY,
+      zones: [{ id: 'z1', name: 'Lawn', vertices: [], areaSqFt: 5000 }],
+    });
+    const tree = await renderStats();
+    let node = tree.root.findAll(
+      (n) => (n.type as unknown) === 'Text' && n.props.children === 'Manage zones',
+    )[0].parent;
+    while (node && typeof node.props.onPress !== 'function') node = node.parent;
+    act(() => node!.props.onPress());
+
+    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Lawn' });
+    expect(navigation.navigate).not.toHaveBeenCalledWith('Tabs', expect.anything());
   });
 
   it('renders the error state (not an eternal blank) when a read rejects', async () => {

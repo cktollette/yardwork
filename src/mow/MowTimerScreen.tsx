@@ -1,3 +1,4 @@
+import { useIsFocused } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { propertyRepository } from './asyncStorageRepositories';
@@ -41,7 +42,9 @@ export default function MowTimerScreen({ navigation }: Props) {
   // Finish clears the store and this screen returns to Ready. The store
   // hydrates from storage once (a restored running or paused mow shows up here).
   const { state: timer } = useInProgressTimer();
-  const tabBarClearance = useTabBarClearance();
+  // The banner never shows on this tab, so only the bar needs clearing.
+  const tabBarClearance = useTabBarClearance({ banner: false });
+  const focused = useIsFocused();
   // Bumped by the cosmetic interval purely to trigger re-renders.
   const [, setTick] = useState(0);
   // First-mow coaching sheet: shown on the first Start, but never stacked on the
@@ -101,14 +104,15 @@ export default function MowTimerScreen({ navigation }: Props) {
     };
   }, [navigation]);
 
-  // Cosmetic 1s interval ONLY while running — so a paused timer's display is
-  // frozen. All elapsed time is derived from timestamps, so a missed/killed
-  // tick loses no time (D-011).
+  // Cosmetic 1s interval ONLY while running AND this tab is focused: a paused
+  // timer's display is frozen, and the hidden (still mounted) Mow tab does not
+  // re-render every second. All elapsed time is derived from timestamps, so a
+  // skipped tick loses no time (D-011); refocusing re-renders with the truth.
   useEffect(() => {
-    if (!running) return;
+    if (!running || !focused) return;
     const id = setInterval(() => setTick((t) => t + 1), 1000);
     return () => clearInterval(id);
-  }, [running]);
+  }, [running, focused]);
 
   // Each transition publishes to the shared store (this screen, the banner,
   // and Home re-render from it) AND persists, so a crash/kill restores the exact

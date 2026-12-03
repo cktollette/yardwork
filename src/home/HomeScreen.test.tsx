@@ -175,6 +175,45 @@ describe('HomeScreen - hero', () => {
     expect(textStyle(t, '42:18')).toMatchObject({ fontSize: 40, fontWeight: '700' });
   });
 
+  it('VoiceOver reads the card content; the action is the hint', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', zoneIds: ['front'] }),
+      makeMow({ id: 'b', startedAt: LAST_WEEK }),
+    ]);
+    const t = await renderHome();
+    const day = `Dec ${new Date(THIS_WEEK).getDate()}`;
+    const card = t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' });
+    expect(card.props.accessibilityLabel).toBe(
+      `Last mow 42:18, ${day} - 6,200 sq ft. Mowed this week. 2 week streak`,
+    );
+    expect(text(t)).not.toContain('Open your last mow');
+  });
+
+  it('the label follows the state and drops the area with no lawn', async () => {
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const t = await renderHome();
+    const d = new Date(LONG_AGO);
+    const month = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    expect(
+      t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' }).props
+        .accessibilityLabel,
+    ).toBe(`Last mow 42:18, ${month} ${d.getDate()}. Start a new streak. 0 week streak`);
+  });
+
+  it('pads the scroll content by 110, plus the banner (62) while a mow is in progress', async () => {
+    const padding = (t: ReactTestRenderer) =>
+      StyleSheet.flatten(
+        t.root.findAll(
+          (n) => typeof n.type === 'string' && n.props.contentContainerStyle !== undefined,
+        )[0].props.contentContainerStyle,
+      ).paddingBottom;
+    listMows.mockResolvedValue([makeMow({})]);
+    expect(padding(await renderHome())).toBe(110); // bottom inset (34) is NOT added
+    setTimer(start(NOW - 60_000));
+    expect(padding(await renderHome())).toBe(172);
+  });
+
   it('a whole-lawn mow (no zone selection) shows the whole lawn area', async () => {
     listMows.mockResolvedValue([makeMow({})]);
     expect(text(await renderHome())).toContain(' - 10,000 sq ft');
@@ -312,6 +351,16 @@ describe('HomeScreen - state table', () => {
       'Start the timer when the mower starts. Your streak starts at one.',
     );
     expect(ring(t)).toMatchObject({ value: 0, full: false });
+    // One VoiceOver element that reads the whole card.
+    expect(
+      t.root.findAll(
+        (n) =>
+          typeof n.type === 'string' &&
+          n.props.accessible === true &&
+          n.props.accessibilityLabel ===
+            'No mows yet. Log your first mow. Start the timer when the mower starts. Your streak starts at one. 0 week streak',
+      ),
+    ).toHaveLength(1);
     expect(buttons(t)).toEqual(['Start mow']);
     expect(text(t)).not.toContain('ALL TIME');
     expect(text(t)).not.toContain('LAST MOW');

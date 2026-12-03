@@ -33,9 +33,6 @@ jest.mock('@react-navigation/native', () => ({
   useNavigationState: (selector: (s: typeof mockNavState) => unknown) =>
     selector(mockNavState),
 }));
-jest.mock('react-native-safe-area-context', () => ({
-  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
-}));
 jest.mock('./timerStorage', () => ({ clearTimerState: jest.fn() }));
 jest.mock('./useInProgressTimer', () => ({
   useInProgressTimer: jest.fn(),
@@ -124,7 +121,7 @@ it('is an ink capsule (height 52, radius 26, inset 12) floating 10 above the tab
     borderRadius: 26,
     left: 12,
     right: 12,
-    bottom: 0 + 16 + 64 + 10, // safe-area inset + bar gap + bar height + banner gap
+    bottom: 16 + 64 + 10, // bar gap + bar height + banner gap, from the physical edge
   });
 });
 
@@ -159,7 +156,7 @@ it('Finish finalizes into SaveMow and clears the timer', () => {
 it('tapping the bar opens the Mow tab', () => {
   useTimer.mockReturnValue({ loaded: true, state: start(T0) });
   const t = render();
-  press(t, 'Open the mow in progress');
+  t.root.findByProps({ testID: 'mow-in-progress-open', accessibilityRole: 'button' }).props.onPress();
   expect(mockNavigate).toHaveBeenCalledWith('Tabs', { screen: 'Mow' });
 });
 
@@ -198,22 +195,80 @@ it('is suppressed while SaveMow is pushed over the tabs', () => {
   expect(render().toJSON()).toBeNull();
 });
 
+it('after a save stacked a second Tabs route, reads the FOCUSED one, not the buried one', () => {
+  // [Tabs(Mow), SaveMow, Tabs(Log)]: the first Tabs is stale. The banner must
+  // show (focused tab is Log), not hide because the buried route says Mow.
+  mockNavState = {
+    index: 2,
+    routes: [...onTab('Mow').routes, { name: 'SaveMow' }, { name: 'Tabs', params: { screen: 'Log' } }],
+  };
+  useTimer.mockReturnValue({ loaded: true, state: start(T0) });
+  expect(json(render())).toContain('MOWING');
+
+  // And the mirror image: focused Tabs on Mow hides it whatever is buried.
+  mockNavState = {
+    index: 2,
+    routes: [...onTab('Home').routes, { name: 'SaveMow' }, ...onTab('Mow').routes],
+  };
+  expect(render().toJSON()).toBeNull();
+});
+
+it('VoiceOver reaches both actions: a plain container with two sibling buttons', () => {
+  NOW = T0 + 65_000;
+  useTimer.mockReturnValue({ loaded: true, state: start(T0) });
+  const t = render();
+  const container = t.root.findAll(
+    (n) => typeof n.type === 'string' && n.props.testID === 'mow-in-progress-banner',
+  )[0];
+  expect(container.props.accessible).toBeUndefined(); // not one big element
+  expect(container.props.accessibilityRole).toBeUndefined();
+  expect(container.props.onPress).toBeUndefined();
+
+  const hostButtons = container.findAll(
+    (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'button',
+  );
+  expect(hostButtons.map((b) => b.props.accessibilityLabel)).toEqual([
+    'Open mow timer. Mowing, 01:05',
+    'Finish mow',
+  ]);
+  // Siblings: Finish is not nested inside the open button.
+  expect(
+    hostButtons[0].findAll((n) => n.props.accessibilityLabel === 'Finish mow'),
+  ).toHaveLength(0);
+});
+
 describe('focusedTabName', () => {
-  it('reads the focused tab from the Tabs route nested state', () => {
-    expect(focusedTabName(onTab('Log').routes)).toBe('Log');
-    expect(focusedTabName(onTab('Mow').routes)).toBe('Mow');
+  const at = (routes: MockRoute[], index = routes.length - 1) => ({ index, routes });
+
+  it('reads the focused tab from the focused Tabs route nested state', () => {
+    expect(focusedTabName(onTab('Log'))).toBe('Log');
+    expect(focusedTabName(onTab('Mow'))).toBe('Mow');
   });
 
   it('reads a partial (cold-start) state whose only route is the Mow tab', () => {
     expect(
-      focusedTabName([{ name: 'Tabs', state: { index: 0, routes: [{ name: 'Mow' }] } }]),
+      focusedTabName(at([{ name: 'Tabs', state: { index: 0, routes: [{ name: 'Mow' }] } }])),
     ).toBe('Mow');
-    expect(focusedTabName([{ name: 'Tabs', state: { routes: [{ name: 'Mow' }] } }])).toBe('Mow');
+    expect(focusedTabName(at([{ name: 'Tabs', state: { routes: [{ name: 'Mow' }] } }]))).toBe('Mow');
   });
 
   it('falls back to a screen param, then to Home, before the tabs report state', () => {
-    expect(focusedTabName([{ name: 'Tabs', params: { screen: 'Mow' } }])).toBe('Mow');
-    expect(focusedTabName([{ name: 'Tabs' }])).toBe('Home');
-    expect(focusedTabName([])).toBe('Home');
+    expect(focusedTabName(at([{ name: 'Tabs', params: { screen: 'Mow' } }]))).toBe('Mow');
+    expect(focusedTabName(at([{ name: 'Tabs' }]))).toBe('Home');
+  });
+
+  it('uses routes[index], never the first Tabs found', () => {
+    const stacked = [
+      ...onTab('Mow').routes,
+      { name: 'SaveMow' },
+      { name: 'Tabs', params: { screen: 'Log' } },
+    ];
+    expect(focusedTabName(at(stacked))).toBe('Log');
+    expect(focusedTabName(at(stacked, 0))).toBe('Mow');
+  });
+
+  it('is undefined while a pushed screen is focused', () => {
+    expect(focusedTabName(at([...onTab('Mow').routes, { name: 'SaveMow' }]))).toBeUndefined();
+    expect(focusedTabName({ index: 0, routes: [] })).toBeUndefined();
   });
 });
