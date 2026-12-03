@@ -3,7 +3,6 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import type { Mow, Property } from '../mow/models';
 import ProfileScreen from './ProfileScreen';
 
-// Run the focus effect once, like a mount effect, without a real navigator.
 // The binary's version and build number. Null (as on a platform that reports
 // none) unless a test sets them; reset before each test.
 const mockApplication: { nativeApplicationVersion: string | null; nativeBuildVersion: string | null } = {
@@ -23,6 +22,7 @@ beforeEach(() => {
   mockApplication.nativeBuildVersion = null;
 });
 
+// Run the focus effect once, like a mount effect, without a real navigator.
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => {
     const React = require('react');

@@ -92,7 +92,8 @@ build is Saturday's, or run the workflow by hand):
   row); the bar's shadow (it may read heavier or show through the bar now that the bar is
   translucent); the blur strength, which is a guessed starting value
   (`TAB_BAR_BLUR_INTENSITY` 60 for the spec's 26 pt); Settings > Accessibility > Reduce
-  Transparency on (the bar should turn solid); and Send feedback shows the build number.
+  Transparency on (the bar should turn solid or near it); background the app, come back, and
+  check the bar still blurs; and Send feedback shows the build number.
 
 - New app icon and launch screen (PR #104), pulled forward at Kent's request on 2026-12-03.
   The icon is the delivered green icon (`assets/brand/app-icon-green-1024.png`: white K with
@@ -187,6 +188,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    additions (the `Mow saved` step and the `Best pace yet` callout). Remaining design work, as
    the app track reaches each phase: draw the Mow detail edit form and the lawn drawing
    in-progress state if the build needs them, and answer spec questions in the spec, not in PRs.
+   From the app track (PR #107): the tab bar blur shipped (`TAB_BAR_BLUR_INTENSITY` 60 as a
+   starting value); the TabBar paragraph in the spec still describes the 96 percent phase 1
+   pill. Update it.
    From the app track (PR #103): Save mow now has a `Mow` / `Leaf cleanup` chip pair in the
    summary card under the coverage line, and a leaf cleanup swaps `Height of cut` and `Tools`
    for a `Method` chip row. Neither is in the spec or the Figma file. Add them to

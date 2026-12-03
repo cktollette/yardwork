@@ -18,8 +18,9 @@ const CAPSULE_RADIUS = (TAB_BAR_HEIGHT - CAPSULE_INSET * 2) / 2;
  *
  * The surface is translucent: a blur of whatever scrolls beneath, under a 72
  * percent white wash (`tabBarSurface`). The blur and wash sit in their own
- * clipped layer so the pill itself is not clipped and keeps its shadow. iOS
- * swaps the blur for a solid fill by itself when Reduce Transparency is on.
+ * clipped layer so the pill itself is not clipped and keeps its shadow. With
+ * Reduce Transparency on, iOS is expected to replace the blur with a fill
+ * (unverified on a device); the wash keeps the labels readable either way.
  */
 
 /**
