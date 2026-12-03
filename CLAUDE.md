@@ -78,14 +78,16 @@ Short enough to read on a phone in two minutes. Sections 3 to 5 come from the qu
 Agent sessions own design. Kent does not review frames.
 
 - Register: Strava first (confidence, restraint, data as celebration), The Grint second.
-- Palette: primary `#2E5E43`, greenLight `#66B287`, ink `#2D2A32`, white ground. No warm neutrals.
-- The gradient (`#2E5E43` to `#66B287`) is for brand moments only (splash, share card, wordmark),
-  never functional UI.
+- Palette: primary `#2E5E43`, greenLight `#66B287`, ink `#2D2A32`, ground `#F4F4F5` with white
+  cards (no borders, no shadows on cards). No warm neutrals.
+- The gradient (`#2E5E43` to `#66B287`) is for celebration and the mark only (a full streak ring,
+  splash, share card wordmark), never a control or a container.
 - Tokens are surface-relative: dark chrome takes `greenLight`, light surfaces take `primary`.
   One token, one job. If a token is doing two jobs, split it.
 - Outline pills carry information; filled pills mean chosen.
 - All copy is ASCII-only. Separator is " - ".
-- `docs/design-audit.md` holds the baseline findings. Next up is the Home screen hierarchy pass.
+- `docs/design/redesign.md` is the approved redesign spec (D-094, D-095) and the source of truth
+  for every screen. `docs/design-audit.md` holds the older baseline findings.
 
 ## Engineering conventions that still hold
 
