@@ -13,7 +13,7 @@
           "image": "./assets/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#F2EDEB"
+          "backgroundColor": "#F4F4F5"
         }
       ],
       [
@@ -43,7 +43,7 @@
     },
     "android": {
       "adaptiveIcon": {
-        "backgroundColor": "#468367",
+        "backgroundColor": "#2E5E43",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },

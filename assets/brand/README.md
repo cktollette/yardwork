@@ -12,7 +12,7 @@ implicitly wired into `app.json` / `app.config.js`.
 | `wordmark-gradient.svg` | Gradient wordmark (light `#66B287` → dark `#2E5E43`), tagline outlined. Consumed in-app via the hand-ported `src/share/Wordmark.tsx`. | Verbatim copy of `Wordmark/Svg/Wordmark-01.svg`. |
 | `wordmark-white.svg` | White wordmark for dark/photo backgrounds. | Verbatim copy of `Wordmark/Svg/Wordmark-02.svg`. |
 | `k-mark.svg` | Standalone K mark on a transparent 1024 canvas, single fill `#2E5E43`. | Mechanical extraction of the K paths from `App Icon/Svg/App Icon-01-01.svg` (green field rect dropped, fill recolored). No redraw. |
-| `app-icon-green-1024.png` | App Store icon, green field. 1024×1024, RGB, no alpha, square corners. **Parked** — not yet wired into `app.json`; rides the first Phase 2 PR that forces a native rebuild. | Rendered from `App Icon/Svg/App Icon-01-01.svg` (see command below). |
+| `app-icon-green-1024.png` | App Store icon, green field. 1024×1024, RGB, no alpha, square corners. Wired in on 2026-12-03: `assets/icon.png` is this file converted to plain RGB. | Rendered from `App Icon/Svg/App Icon-01-01.svg` (see command below). |
 | `app-icon-white-inverse-1024.png` | App Store icon, white-inverse field. 1024×1024, RGB, no alpha, square corners. | Rendered from `App Icon/Svg/App Icon-01-02.svg`. |
 
 ## Vector masters live OUTSIDE this repo
@@ -41,3 +41,16 @@ dependency. Run from the delivered brand package:
 
 Verify: `sips -g pixelWidth -g pixelHeight -g hasAlpha <file>` → 1024×1024,
 `hasAlpha: no`, and all four corners fully opaque in the field color.
+
+## Build inputs derived from these files
+
+`assets/icon.png`, `assets/splash-icon.png`, `assets/favicon.png`, and the
+`android-icon-foreground` / `-monochrome` pair are generated from the files above.
+Regenerate them the same way if the mark changes (`rsvg-convert` and Pillow):
+
+- `icon.png`: `app-icon-green-1024.png` converted to RGB (no alpha). `favicon.png` is the same at 48 px.
+- `splash-icon.png`: `k-mark.svg` with `viewBox="212 212 600 600"`, rendered at 1200 px on a
+  transparent canvas (the K fills about 80 percent of the width). The ground is
+  `#F4F4F5`, set on the `expo-splash-screen` plugin in `app.json`.
+- `android-icon-foreground.png` and `android-icon-monochrome.png`: `k-mark.svg` with the fill
+  set to `#ffffff`, rendered at 1024 px. The adaptive background is `#2E5E43` in `app.json`.
