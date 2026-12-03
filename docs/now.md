@@ -66,7 +66,8 @@ Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet;
 build is Saturday's, or run the workflow by hand):
 
 - Leaf cleanup as a job (PR #103, D-096). UI CHANGE, look at it on a phone. Save mow has two
-  chips under the duration, `Mow` (default) and `Leaf cleanup`. Leaf cleanup drops the height of
+  chips in the summary card (under the coverage line, or under the duration with no lawn
+  drawn), `Mow` (default) and `Leaf cleanup`. Leaf cleanup drops the height of
   cut row, turns `Clippings bags` into `Leaf bags`, swaps `Tools` for `Method` (`Sweeper`,
   `Blower`, `Mulching mower`, any number), and the button reads `Save leaf cleanup`. It keeps
   the week streak and fills the ring, and counts toward hours and miles. It is not a mow, so it
@@ -74,13 +75,17 @@ build is Saturday's, or run the workflow by hand):
   average HOC. Home reads `LAST LEAF CLEANUP` and `Leaves cleared this week`; the Log card
   shows `Leaf cleanup` and the methods as pills; the edit form can relabel a session either
   way. Storage is additive (schema v16, two optional fields, nothing rewritten). Verified by
-  types, 909 unit tests, CI, and an independent review. Never run on a phone. Check on device:
-  the two job chips under the 42:18 duration; `LAST LEAF CLEANUP` and the `Leaves cleared this
+  types, 911 unit tests, CI, and an independent review. Never run on a phone. Check on device:
+  the two job chips in the Save mow summary card; `LAST LEAF CLEANUP` and the `Leaves cleared this
   week` pill beside the streak ring on a small phone (both are longer than the mow wording);
   the three method chips wrapping on a narrow phone.
+  Relabelling a mow as a leaf cleanup in the edit form drops its stored height of cut and
+  tools for good (no confirm); the bag count is kept. Profile reads `Last leaf cleanup: ...`
+  when the log has no mow yet.
   Known limits: the timer still says `Start mow` and `MOWING` while you clear leaves, because
   the job is picked at save time; the share card names the job in its tools line but is
-  otherwise the mow card until phase 5.
+  otherwise the mow card until phase 5; Mow saved and the share card still show the `sq ft`
+  covered for a leaf cleanup.
 
 Shipped since the last digest (phases 1 and 2 are both in build 17):
 

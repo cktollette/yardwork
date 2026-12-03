@@ -36,9 +36,15 @@ export interface MowSavedModel {
  * The line under the title for a given current streak. Shared by both jobs: a
  * leaf cleanup counts toward the streak like a mow.
  */
-export function mowSavedLine(streak: number): string {
-  // An old-dated mow (e.g. a recovered one) can leave the current streak at 0.
-  if (streak <= 0) return 'Logged. Mow this week to start a streak.';
+export function mowSavedLine(streak: number, leaf = false): string {
+  // An old-dated session (e.g. a recovered one) can leave the current streak
+  // at 0. A leaf cleanup this week would start one too, so its line does not
+  // say "mow".
+  if (streak <= 0) {
+    return leaf
+      ? 'Logged. Log a session this week to start a streak.'
+      : 'Logged. Mow this week to start a streak.';
+  }
   if (streak === 1) return 'Your streak starts now.';
   return `${streak} weeks in a row. Your lawn is on a run.`;
 }
@@ -50,6 +56,7 @@ export function buildMowSavedModel(
   now: number,
 ): MowSavedModel {
   const streak = deriveStats(allMows, { now }).currentStreakWeeks;
+  const leaf = isLeafCleanup(mow);
 
   const cells: StatCell[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
   // The area THIS mow covered; omitted with no lawn drawn (or when every zone
@@ -67,14 +74,12 @@ export function buildMowSavedModel(
 
   const bestPace = bestPaceYetSqFtPerMinute(mow, zones, allMows);
 
-  const leaf = isLeafCleanup(mow);
-
   return {
     title: leaf ? 'Leaf cleanup saved' : 'Mow saved',
     shareLabel: leaf ? 'Share leaf cleanup' : 'Share mow',
     streak,
     ringFull: hasMowInCurrentWeek(allMows, now),
-    line: mowSavedLine(streak),
+    line: mowSavedLine(streak, leaf),
     bestPaceLabel:
       bestPace !== null
         ? `Best pace yet - ${Math.round(bestPace).toLocaleString('en-US')} sq ft/min`

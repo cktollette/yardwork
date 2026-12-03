@@ -552,6 +552,29 @@ describe('MowDetailScreen - job and leaf methods', () => {
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Trim' })).toHaveLength(0);
   });
 
+  it('names the session by its job in the delete action, the confirm, and the labels', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mowRepository.getMowById.mockResolvedValue(mow({ job: 'leaf_cleanup' }));
+    const tree = await renderDetail();
+
+    expect(json(tree)).toContain('Delete leaf cleanup');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Leaf cleanup notes' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Mow notes' })).toHaveLength(0);
+    // The nearest pressable ancestor of the delete label.
+    const del = tree.root.findAll(
+      (n) =>
+        typeof n.props.onPress === 'function' &&
+        n.findAll(
+          (c) => (c.type as unknown) === 'Text' && c.props.children === 'Delete leaf cleanup',
+        ).length > 0,
+    );
+    await act(async () => {
+      del[del.length - 1].props.onPress();
+    });
+    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Delete this leaf cleanup?');
+    (Alert.alert as jest.Mock).mockRestore();
+  });
+
   it('an untouched leaf cleanup produces no patch', async () => {
     mowRepository.getMowById.mockResolvedValue(
       mow({ job: 'leaf_cleanup', leafMethods: ['blower', 'sweeper'] }), // stored out of order

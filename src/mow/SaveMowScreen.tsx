@@ -184,7 +184,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
     } catch {
       savingRef.current = false;
       setSaving(false);
-      Alert.alert('Could not save mow', 'Please try again.');
+      Alert.alert(isLeaf ? 'Could not save leaf cleanup' : 'Could not save mow', 'Please try again.');
     }
   }, [notes, hocInches, clippingBags, toolTypes, isLeaf, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
 

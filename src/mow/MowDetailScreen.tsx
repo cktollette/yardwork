@@ -148,6 +148,12 @@ export default function MowDetailScreen({ navigation, route }: Props) {
     );
   }, []);
 
+  // The screen names the session by the job chosen on it, like Save mow does.
+  // (Relabelling here keeps the bag count and only renames it: an edit fixes
+  // a mislabel, where Save mow's switch starts a different entry.)
+  const noun = job === 'leaf_cleanup' ? 'leaf cleanup' : 'mow';
+  const Noun = job === 'leaf_cleanup' ? 'Leaf cleanup' : 'Mow';
+
   const toggleLeafMethod = useCallback((method: LeafMethod) => {
     setLeafMethods((prev) =>
       prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method],
@@ -262,7 +268,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
 
   const handleDelete = useCallback(() => {
     if (!mow || busy) return;
-    Alert.alert('Delete this mow?', 'This permanently removes it from your log.', [
+    Alert.alert(`Delete this ${noun}?`, 'This permanently removes it from your log.', [
       { text: 'Keep', style: 'cancel' },
       {
         text: 'Delete',
@@ -274,12 +280,12 @@ export default function MowDetailScreen({ navigation, route }: Props) {
             navigation.goBack();
           } catch {
             setBusy(false);
-            Alert.alert("Couldn't delete this mow", 'Please try again.');
+            Alert.alert(`Couldn't delete this ${noun}`, 'Please try again.');
           }
         },
       },
     ]);
-  }, [mow, busy, navigation]);
+  }, [mow, busy, navigation, noun]);
 
   // Build the share-card model from the saved mow + zones + full history (the
   // efficiency ring compares against your personal best), then open the preview.
@@ -303,13 +309,13 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           onPress={onShare}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Share this mow"
+          accessibilityLabel={`Share this ${noun}`}
         >
           <Text style={styles.shareLink}>Share</Text>
         </Pressable>
       ),
     });
-  }, [navigation, mow, onShare]);
+  }, [navigation, mow, onShare, noun]);
 
   if (mow === undefined) return <View style={styles.container} />;
 
@@ -335,7 +341,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           display={Platform.OS === 'ios' ? 'compact' : 'default'}
           onValueChange={onValueChangeDate}
           testID="mow-date-picker"
-          accessibilityLabel="Mow date"
+          accessibilityLabel={`${Noun} date`}
         />
       </View>
 
@@ -347,7 +353,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           display={Platform.OS === 'ios' ? 'compact' : 'default'}
           onValueChange={onValueChangeTime}
           testID="mow-time-picker"
-          accessibilityLabel="Mow start time"
+          accessibilityLabel={`${Noun} start time`}
         />
       </View>
 
@@ -361,7 +367,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           placeholder="e.g. 40"
           placeholderTextColor={colors.textMuted}
           editable={!busy}
-          accessibilityLabel="Mow duration in minutes"
+          accessibilityLabel={`${Noun} duration in minutes`}
         />
       </View>
 
@@ -452,7 +458,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           multiline
           textAlignVertical="top"
           editable={!busy}
-          accessibilityLabel="Mow notes"
+          accessibilityLabel={`${Noun} notes`}
         />
       </View>
 
@@ -477,7 +483,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
         style={({ pressed }) => [styles.button, pressed && styles.pressed]}
         accessibilityRole="button"
       >
-        <Text style={styles.deleteText}>Delete mow</Text>
+        <Text style={styles.deleteText}>{`Delete ${noun}`}</Text>
       </Pressable>
     </ScrollView>
     {shareModel && (

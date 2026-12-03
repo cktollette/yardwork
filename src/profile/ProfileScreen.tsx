@@ -131,6 +131,7 @@ export default function ProfileScreen({ navigation }: Props) {
   );
   // Newest-first. "Last mow" means a mow: a leaf cleanup is skipped.
   const lastMowStartedAt = mows.find((m) => !isLeafCleanup(m))?.startedAt ?? null;
+  const lastLeafStartedAt = mows.find((m) => isLeafCleanup(m))?.startedAt ?? null;
 
   return (
     <ScrollView
@@ -189,7 +190,7 @@ export default function ProfileScreen({ navigation }: Props) {
         />
         <SectionRow
           title="Mows"
-          subtitle={mowsSubtitle(lastMowStartedAt, Date.now())}
+          subtitle={mowsSubtitle(lastMowStartedAt, Date.now(), lastLeafStartedAt)}
           onPress={() => navigation.navigate('Log')}
         />
         <SectionRow

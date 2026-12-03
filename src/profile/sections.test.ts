@@ -30,6 +30,10 @@ describe('section subtitles (ASCII, " - " separators, empty states)', () => {
   it('mows: last-mow relative date, or empty state', () => {
     expect(mowsSubtitle(NOW - 2 * day, NOW)).toBe('Last mow: 2 days ago');
     expect(mowsSubtitle(null, NOW)).toBe('No mows yet');
+    // A log with only leaf cleanups is not empty.
+    expect(mowsSubtitle(null, NOW, NOW - day)).toBe('Last leaf cleanup: yesterday');
+    expect(mowsSubtitle(NOW - 2 * day, NOW, NOW - day)).toBe('Last mow: 2 days ago');
+    expect(statisticsSubtitle({ lifetimeMows: 0, lifetimeHours: 1.5 })).toBe('0 mows - 1.5h');
   });
 
   it('my lawn: zones + area, singular/plural, or empty state', () => {

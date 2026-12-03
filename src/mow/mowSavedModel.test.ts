@@ -176,6 +176,13 @@ describe('buildMowSavedModel - leaf cleanup', () => {
     expect(model.line).toBe('2 weeks in a row. Your lawn is on a run.');
   });
 
+  it('an old-dated leaf cleanup (streak 0) does not tell you to mow', () => {
+    const old = mow({ job: 'leaf_cleanup', startedAt: NOW - 5 * WEEK, endedAt: NOW - 5 * WEEK + 1 });
+    expect(buildMowSavedModel(old, [old], ZONES, NOW).line).toBe(
+      'Logged. Log a session this week to start a streak.',
+    );
+  });
+
   it('never shows a best pace', () => {
     const leaf = mow({ job: 'leaf_cleanup', durationSeconds: 600 });
     const history = [
