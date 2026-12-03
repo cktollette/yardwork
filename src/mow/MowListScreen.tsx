@@ -8,6 +8,7 @@ import type { RootTabScreenProps } from './navigation';
 import ToolBadges from './ToolBadges';
 import ErrorState from '../components/ErrorState';
 import { useAsyncResource } from '../components/useAsyncResource';
+import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import { colors, radii, spacing, typography } from '../theme';
 
 // The Log tab's root screen. Navigates to MowDetail, which pushes on the root
@@ -16,6 +17,8 @@ type Props = RootTabScreenProps<'Log'>;
 
 /** Reverse-chronological list of saved mows: date, duration, notes preview. */
 export default function MowListScreen({ navigation }: Props) {
+  // The floating tab bar takes no layout space; the last row must clear it.
+  const tabBarClearance = useTabBarClearance();
   // Reloads whenever the screen regains focus so a freshly saved mow appears.
   const { status, data: mows, reload } = useAsyncResource(() =>
     mowRepository.listMows(),
@@ -28,7 +31,7 @@ export default function MowListScreen({ navigation }: Props) {
 
   if (mows.length === 0) {
     return (
-      <View style={[styles.container, styles.empty]}>
+      <View style={[styles.container, styles.empty, { paddingBottom: tabBarClearance }]}>
         <Text style={styles.emptyTitle}>No mows yet</Text>
         <Text style={styles.emptyHint}>
           Start the timer to log your first mow.
@@ -40,7 +43,7 @@ export default function MowListScreen({ navigation }: Props) {
   return (
     <FlatList
       style={styles.container}
-      contentContainerStyle={styles.listContent}
+      contentContainerStyle={[styles.listContent, { paddingBottom: tabBarClearance }]}
       data={mows}
       keyExtractor={(mow) => mow.id}
       renderItem={({ item }) => (

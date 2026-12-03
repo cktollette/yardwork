@@ -1,5 +1,5 @@
 import Mapbox from '@rnmapbox/maps';
-import { NavigationContainer, type InitialState } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
@@ -8,10 +8,10 @@ import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
 import GarageScreen from './src/equipment/GarageScreen';
 import LawnDrawScreen from './src/lawn/LawnDrawScreen';
 import MowDetailScreen from './src/mow/MowDetailScreen';
-import MowTimerScreen from './src/mow/MowTimerScreen';
 import type { RootStackParamList } from './src/mow/navigation';
 import SaveMowScreen from './src/mow/SaveMowScreen';
-import { shouldResumeTimer, useInProgressTimer } from './src/mow/useInProgressTimer';
+import { useInProgressTimer } from './src/mow/useInProgressTimer';
+import { initialNavigationState } from './src/navigation/initialState';
 import RootTabs from './src/navigation/RootTabs';
 import StatsScreen from './src/stats/StatsScreen';
 import { colors } from './src/theme';
@@ -27,7 +27,7 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 
 export default function App() {
   // Resolve any in-progress mow BEFORE the navigator mounts, so a resumed timer
-  // opens directly on the Timer screen with no flash of Home first (item 3). The
+  // opens directly on the Mow tab with no flash of Home first. The
   // read is a fast AsyncStorage hit; until it lands we render a bare themed
   // background rather than the navigator.
   const timer = useInProgressTimer();
@@ -40,17 +40,16 @@ export default function App() {
     );
   }
 
-  // Resume: seed the stack as [Tabs, Timer] so the Timer screen is on top but a
-  // back gesture still returns to the tabs. Idle: default (Tabs).
-  const initialState: InitialState | undefined = shouldResumeTimer(timer.state)
-    ? { index: 1, routes: [{ name: 'Tabs' }, { name: 'Timer' }] }
-    : undefined;
+  // Resume: open on the Mow tab (the live timer, tab bar visible). Idle: the
+  // default state (Home tab).
+  const initialState = initialNavigationState(timer.state);
 
   return (
     <SafeAreaProvider>
       <NavigationContainer initialState={initialState}>
-        {/* Root stack: the tabs are the base screen; the mow flow and the
-            full-screen lawn editor push ABOVE the tabs, covering the tab bar.
+        {/* Root stack: the tabs are the base screen (the Mow timer is one of
+            them); Save mow, Mow detail, and the full-screen lawn editor push
+            ABOVE the tabs, covering the tab bar.
             headerBackButtonDisplayMode "minimal" => chevron-only back buttons,
             so pushed screens don't inherit a stale text label. */}
         <Stack.Navigator
@@ -60,11 +59,6 @@ export default function App() {
             name="Tabs"
             component={RootTabs}
             options={{ headerShown: false }}
-          />
-          <Stack.Screen
-            name="Timer"
-            component={MowTimerScreen}
-            options={{ title: 'Mow Timer' }}
           />
           <Stack.Screen
             name="Statistics"

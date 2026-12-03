@@ -8,9 +8,9 @@ import type { DraftMow } from './timer';
 
 /**
  * The app is a root native-stack whose first screen hosts a bottom-tab
- * navigator (RootTabParamList). Push flows — the mow timer, the mow log, and
- * the full-screen lawn editor — live on the root stack ABOVE the tabs, so they
- * cover the tab bar while active.
+ * navigator (RootTabParamList). Push flows (Save mow, Mow detail, Statistics,
+ * the full-screen lawn editor, the garage) live on the root stack ABOVE the
+ * tabs, so they cover the tab bar while active.
  */
 export type RootTabParamList = {
   Home: undefined;
@@ -18,11 +18,10 @@ export type RootTabParamList = {
    *  reachable from Profile as the pushed `Statistics` route. */
   Profile: undefined;
   /**
-   * The center action button. Never rendered as a screen — its custom
-   * tabBarButton pushes the Timer flow instead of switching tabs — but the
-   * navigator still needs a route entry for it.
+   * The record screen (MowTimerScreen). A real tab: tapping it shows the timer
+   * with the tab bar visible, and a cold start with a mow in progress opens here.
    */
-  MowAction: undefined;
+  Mow: undefined;
   /** The mow log. Its stack root is MowListScreen; MowDetail pushes on the root stack. */
   Log: undefined;
   Lawn: undefined;
@@ -30,7 +29,6 @@ export type RootTabParamList = {
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
-  Timer: undefined;
   /** The full stats screen — pushed from the Profile tab (was the Stats tab). */
   Statistics: undefined;
   SaveMow: { draft: DraftMow };

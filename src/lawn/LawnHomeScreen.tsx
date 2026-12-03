@@ -8,6 +8,7 @@ import { useAsyncResource } from '../components/useAsyncResource';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import type { Property, Zone } from '../mow/models';
 import type { RootTabScreenProps } from '../mow/navigation';
+import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import { colors, spacing, typography } from '../theme';
 import { GRASS_TYPES } from './grassTypes';
 import { hasLawn } from './prompts';
@@ -93,6 +94,8 @@ function ZoneRow({
  * All property access goes through the repository interface (D-013).
  */
 export default function LawnHomeScreen({ navigation }: Props) {
+  // The floating tab bar takes no layout space; the last row must clear it.
+  const tabBarClearance = useTabBarClearance();
   // Reloads on focus so the list reflects a zone just drawn/edited/removed.
   // The zone mutations below persist and then reload() — data-wins keeps the
   // current lawn on screen during the re-read, so there is no flash.
@@ -158,7 +161,10 @@ export default function LawnHomeScreen({ navigation }: Props) {
   const drawn = hasLawn(property.zones);
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}
+    >
       {drawn ? (
         <>
           <Card>

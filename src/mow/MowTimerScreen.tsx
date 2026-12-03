@@ -1,10 +1,9 @@
-import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { propertyRepository } from './asyncStorageRepositories';
-import type { RootStackParamList } from './navigation';
+import { formatDuration } from './format';
+import type { RootTabScreenProps } from './navigation';
 import {
-  IDLE_TIMER,
   activeDurationSeconds,
   finalize,
   isPaused,
@@ -14,12 +13,12 @@ import {
   start as startTimer,
   type TimerState,
 } from './mowSegments';
+import { clearTimerState, saveTimerState } from './timerStorage';
 import {
-  clearTimerState,
-  loadTimerState,
-  saveTimerState,
-} from './timerStorage';
-import { publishTimerCleared, publishTimerState } from './useInProgressTimer';
+  publishTimerCleared,
+  publishTimerState,
+  useInProgressTimer,
+} from './useInProgressTimer';
 import {
   dismissFirstMowSheet,
   dismissOnboarding,
@@ -30,22 +29,19 @@ import {
   shouldShowOnboarding,
 } from '../lawn/prompts';
 import FirstMowSheet from './FirstMowSheet';
+import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import { colors, radii, spacing, typography } from '../theme';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Timer'>;
-
-/** Format whole seconds as HH:MM:SS. */
-function formatElapsed(totalSeconds: number): string {
-  const h = Math.floor(totalSeconds / 3600);
-  const m = Math.floor((totalSeconds % 3600) / 60);
-  const s = totalSeconds % 60;
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(h)}:${pad(m)}:${pad(s)}`;
-}
+type Props = RootTabScreenProps<'Mow'>;
 
 export default function MowTimerScreen({ navigation }: Props) {
-  // The whole timer state (segments + open interval) is the source of truth.
-  const [timer, setTimer] = useState<TimerState>(IDLE_TIMER);
+  // The shared in-progress store is the single source of truth for the timer
+  // (segments + open interval). As a tab this screen stays mounted while the
+  // user is elsewhere, so it must follow changes made off-screen: the banner's
+  // Finish clears the store and this screen returns to Ready. The store
+  // hydrates from storage once (a restored running or paused mow shows up here).
+  const { state: timer } = useInProgressTimer();
+  const tabBarClearance = useTabBarClearance();
   // Bumped by the cosmetic interval purely to trigger re-renders.
   const [, setTick] = useState(0);
   // First-mow coaching sheet: shown on the first Start, but never stacked on the
@@ -56,21 +52,6 @@ export default function MowTimerScreen({ navigation }: Props) {
   const running = isTimerRunning(timer);
   const paused = isPaused(timer);
   const idle = !running && !paused;
-
-  // On mount, restore an in-progress timer persisted before a crash/force-quit —
-  // running (resumes its open interval) OR paused (frozen).
-  useEffect(() => {
-    let active = true;
-    loadTimerState().then((restored) => {
-      if (active && restored) {
-        setTimer(restored);
-        publishTimerState(restored); // keep the shared store (banner) in sync
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
 
   // First-launch onboarding: offer to trace the lawn. Skippable, and once the
   // user draws one or taps Skip it never shows again (D-002 — optional polygon).
@@ -92,8 +73,8 @@ export default function MowTimerScreen({ navigation }: Props) {
       firstMowGateRef.current = { onboardingActive, firstMowSheetDismissed };
       if (!onboardingActive) return;
       Alert.alert(
-        'Welcome to Yardwork',
-        'Trace your lawn to unlock area and efficiency stats. You can always do this later from Stats.',
+        'Welcome to Klippa',
+        'Trace your lawn to unlock area and efficiency stats. You can always do this later from the Lawn tab.',
         [
           {
             text: 'Skip',
@@ -129,12 +110,12 @@ export default function MowTimerScreen({ navigation }: Props) {
     return () => clearInterval(id);
   }, [running]);
 
-  // Each transition updates state AND persists it, so a crash/kill restores the
-  // exact running-or-paused state. Handlers read the current `timer` closure.
+  // Each transition publishes to the shared store (this screen, the banner,
+  // and Home re-render from it) AND persists, so a crash/kill restores the exact
+  // running-or-paused state. Handlers read the current `timer` closure.
   const apply = (next: TimerState) => {
-    setTimer(next);
+    publishTimerState(next);
     void saveTimerState(next);
-    publishTimerState(next); // mirror into the shared store for the cross-tab banner
   };
   const handleStart = () => {
     apply(startTimer(Date.now()));
@@ -148,25 +129,25 @@ export default function MowTimerScreen({ navigation }: Props) {
   const handlePause = () => apply(pause(timer, Date.now()));
   const handleResume = () => apply(resume(timer, Date.now()));
 
-  const handleFinalize = () => {
-    // Collapse the segments into a draft and hand it to Save (exactly as Stop
-    // did): reset the UI and clear the persisted timer. Finalize is safe while
-    // paused (no open interval to close).
+  const handleFinish = () => {
+    // Collapse the segments into a draft and hand it to Save: reset the shared
+    // store (so this screen returns to Ready) and clear the persisted timer.
+    // Finishing is safe while paused (no open interval to close).
     const draft = finalize(timer, Date.now());
-    setTimer(IDLE_TIMER);
-    void clearTimerState();
     publishTimerCleared();
+    void clearTimerState();
     navigation.navigate('SaveMow', { draft });
   };
 
-  const elapsedSeconds = activeDurationSeconds(timer, Date.now());
+  const elapsed = formatDuration(activeDurationSeconds(timer, Date.now()));
   const label = running ? 'Mowing' : paused ? 'Paused' : 'Ready to mow';
 
   return (
-    <View style={styles.container}>
+    // Centered above the floating tab bar, which takes no layout space.
+    <View style={[styles.container, { paddingBottom: tabBarClearance }]}>
       <Text style={styles.label}>{label}</Text>
-      <Text style={styles.time} accessibilityLabel={`Elapsed ${formatElapsed(elapsedSeconds)}`}>
-        {formatElapsed(elapsedSeconds)}
+      <Text style={styles.time} accessibilityLabel={`Elapsed ${elapsed}`}>
+        {elapsed}
       </Text>
 
       {idle ? (
@@ -180,7 +161,7 @@ export default function MowTimerScreen({ navigation }: Props) {
         </Pressable>
       ) : (
         <View style={styles.controls}>
-          {/* The green button toggles momentum (Pause/Resume); Finalize (outline)
+          {/* The green button toggles momentum (Pause/Resume); Finish (outline)
               ends the mow into the save flow and is available in both states. */}
           <Pressable
             onPress={running ? handlePause : handleResume}
@@ -191,25 +172,12 @@ export default function MowTimerScreen({ navigation }: Props) {
             <Text style={styles.buttonText}>{running ? 'Pause' : 'Resume'}</Text>
           </Pressable>
           <Pressable
-            onPress={handleFinalize}
+            onPress={handleFinish}
             style={({ pressed }) => [styles.button, styles.secondary, pressed && styles.pressed]}
             accessibilityRole="button"
-            accessibilityLabel="Finalize"
+            accessibilityLabel="Finish"
           >
-            <Text style={[styles.buttonText, styles.secondaryText]}>Finalize</Text>
-          </Pressable>
-        </View>
-      )}
-
-      {idle && (
-        <View style={styles.links}>
-          <Pressable
-            onPress={() => navigation.navigate('Statistics')}
-            style={({ pressed }) => pressed && styles.pressed}
-            accessibilityRole="button"
-            accessibilityLabel="Statistics"
-          >
-            <Text style={styles.link}>Stats</Text>
+            <Text style={[styles.buttonText, styles.secondaryText]}>Finish</Text>
           </Pressable>
         </View>
       )}
@@ -263,15 +231,6 @@ const styles = StyleSheet.create({
   buttonText: {
     color: colors.textOnColor,
     fontSize: typography.heading,
-    fontWeight: '600',
-  },
-  links: {
-    flexDirection: 'row',
-    gap: spacing.xxl,
-  },
-  link: {
-    fontSize: typography.body,
-    color: colors.primary,
     fontWeight: '600',
   },
 });
