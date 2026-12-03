@@ -59,9 +59,10 @@ Shipped since the last digest (in build 15):
 - Send feedback row on Profile (D-092). Opens the user's mail app on a prefilled email to
   klippaapp@gmail.com with one diagnostics line (app version, iOS version). No server, no data
   collected in-app, JS only. Device check by Kent on build 15, 2026-12-02: the row opens his
-  mail app with the prefilled draft. Delivery is not confirmed: his send from a Yahoo account
-  failed on the Yahoo side and nothing has arrived in klippaapp@gmail.com yet. Next session:
-  search the Klippa inbox for `subject:"Klippa feedback"` and note here once one has arrived.
+  mail app with the prefilled draft. Kent closed this item the same day. No feedback email had
+  arrived in klippaapp@gmail.com when it was closed (his test send from Yahoo failed on the Yahoo
+  side), so delivery is unobserved, not disproven. No follow-up task: the digest session's routine
+  inbox search will show the first one that lands.
   Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
   are told apart by send date for now.
 
