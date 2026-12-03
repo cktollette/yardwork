@@ -56,11 +56,12 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
 
-Latest TestFlight build: 1.0.0 (16), queued 2026-12-02 with redesign phase 1. Whether it landed is
-unverified from here: https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/d88e5ead-f637-460b-855c-c1845352f35b
+Latest TestFlight build: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 and 2. Build 16
+(phase 1 only) was queued an hour earlier. Whether either landed is unverified from here:
+https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/601bc97a-41ff-4844-b56b-b8ddb747902a
 Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed.
 
-Shipped since the last digest (phase 1 is in build 16; phase 2 is in the next build after it):
+Shipped since the last digest (phases 1 and 2 are both in build 17):
 
 - Redesign phase 2, record and save (PR #101). RISKY UI CHANGE. The Mow tab is now a bare 88 pt
   clock with round controls (`Start`; `Pause` while mowing; `Resume` and `Finish` when paused, so
@@ -173,8 +174,8 @@ nothing below rests on them.
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0. EAS builds this month: 3 of 15 included iOS builds (build 14, 2026-12-01;
-  builds 15 and 16, 2026-12-02). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+- December 2026: $0. EAS builds this month: 4 of 15 included iOS builds (build 14, 2026-12-01;
+  builds 15 and 16, 2026-12-02; build 17, 2026-12-03). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here.
