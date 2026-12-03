@@ -35,6 +35,10 @@ const KNOWN_TYPES = new Set([
  * message sent, after scrubbing. A plain `Error` is thrown by app or library
  * code and can interpolate anything (a record id, a file name, a value), so
  * its message is withheld entirely: the type and the stack say where it broke.
+ *
+ * RULE FOR APP CODE: never throw one of these four types with interpolated
+ * text (`new TypeError(`bad note ${note}`)`). Throw a plain `Error`. The gate
+ * trusts the type name, and plain words in an engine message are sent.
  */
 const ENGINE_TYPES = new Set(['TypeError', 'ReferenceError', 'RangeError', 'SyntaxError']);
 
@@ -43,7 +47,7 @@ export const MESSAGE_WITHHELD = '[message withheld]';
 /** A quoted code identifier standing alone as a token, e.g. `'hocInches'`. */
 const QUOTED_IDENTIFIER = /^(['"`])[A-Za-z_$][A-Za-z0-9_$]{0,39}\1[.,;:)]?$/;
 /** Any quote character, straight or typographic. */
-const ANY_QUOTE = /['"`‘’‚‛“”„‟«»‹›]/;
+const ANY_QUOTE = /['"`\u2018\u2019\u201A\u201B\u201C\u201D\u201E\u201F\u00AB\u00BB\u2039\u203A]/;
 /** A plain word with optional trailing punctuation. Nothing else passes as-is. */
 const PLAIN_WORD = /^[(]?[A-Za-z]+[.,;:)]?$/;
 
@@ -91,7 +95,7 @@ export interface StackFrame {
 }
 
 /** A JS bundle file. A frame whose file is anything else is not one of ours. */
-const BUNDLE_FILE = /^[A-Za-z0-9_.-]{1,60}\.(?:jsbundle|bundle|hbc|js)$/;
+const BUNDLE_FILE = /^[A-Za-z0-9_.-]{1,60}\.(?:jsbundle|bundle)$/;
 /** A code name: no spaces (bar a leading `async ` or `new `), so never a sentence. */
 const FUNCTION_NAME = /^(?:async |new )?[A-Za-z_$][A-Za-z0-9_$.<>[\]]{0,79}$/;
 
@@ -110,7 +114,11 @@ function baseName(file: string): string | null {
  * frame.
  */
 function framesText(stack: string, message: unknown): string | null {
-  if (typeof message !== 'string' || message === '') return stack;
+  if (typeof message !== 'string' || message === '') {
+    // No message to locate: the header is then the first line alone.
+    const firstBreak = stack.indexOf('\n');
+    return firstBreak === -1 ? '' : stack.slice(firstBreak + 1);
+  }
   const at = stack.indexOf(message);
   return at === -1 ? null : stack.slice(at + message.length);
 }
@@ -120,7 +128,8 @@ function framesText(stack: string, message: unknown): string | null {
  * into frames, oldest call first (the order PostHog expects). Pass the error's
  * message so the header can be removed first. A frame is kept only when its
  * file is a JS bundle; its function is `?` unless it is a plain code name.
- * `(native)` frames carry no position and are dropped.
+ * `(native)` frames carry no position and are dropped. Frame lines must have
+ * the engine's four-space indent, and the first line is always header.
  */
 export function parseStack(stack: unknown, message?: unknown): StackFrame[] {
   if (typeof stack !== 'string') return [];
@@ -128,7 +137,7 @@ export function parseStack(stack: unknown, message?: unknown): StackFrame[] {
   if (text === null) return [];
   const frames: StackFrame[] = [];
   for (const line of text.split('\n')) {
-    const m = /^\s*at (?:(.*?) \()?(?:address at )?([^()]*?):(\d+):(\d+)\)?\s*$/.exec(line);
+    const m = /^ {4}at (?:(.*?) \()?(?:address at )?([^()]*?):(\d+):(\d+)\)?\s*$/.exec(line);
     if (!m) continue;
     const filename = baseName(m[2]);
     if (filename === null) continue;

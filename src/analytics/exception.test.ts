@@ -120,6 +120,7 @@ describe('parseStack', () => {
 
   it('drops a frame whose file is not a JS bundle', () => {
     const stack = [
+      'Error',
       '    at f (32.7767:96:7970)',
       '    at 32.7767:96:7970',
       '    at Kent (IMG_4032.HEIC:1:2)',
@@ -133,7 +134,7 @@ describe('parseStack', () => {
   });
 
   it('replaces a function name that is not a plain code name', () => {
-    const fn = (line: string) => parseStack(line)[0].function;
+    const fn = (line: string) => parseStack(`Error\n${line}`)[0].function;
     expect(fn('    at Kent Smith 123 Main St (main.jsbundle:1:2)')).toBe('?');
     expect(fn("    at it's \"weird\" (main.jsbundle:1:5)")).toBe('?');
     expect(fn('    at async loadMows (main.jsbundle:1:5)')).toBe('async loadMows');
@@ -142,7 +143,7 @@ describe('parseStack', () => {
 
   it('parses a dev-server frame and strips the query string', () => {
     const frames = parseStack(
-      '    at render (http://localhost:8081/index.bundle?platform=ios&dev=true:120:45)',
+      'Error\n    at render (http://localhost:8081/index.bundle?platform=ios&dev=true:120:45)',
     );
     expect(frames).toEqual([
       {
@@ -157,7 +158,7 @@ describe('parseStack', () => {
   });
 
   it('parses a frame with no function name', () => {
-    expect(parseStack('    at main.jsbundle:1:5')[0]).toMatchObject({
+    expect(parseStack('Error\n    at main.jsbundle:1:5')[0]).toMatchObject({
       function: '?',
       filename: 'main.jsbundle',
       lineno: 1,
@@ -166,10 +167,20 @@ describe('parseStack', () => {
   });
 
   it('caps the number of frames, keeping the newest', () => {
-    const stack = Array.from({ length: 80 }, (_, i) => `    at f${i} (main.jsbundle:1:${i})`).join('\n');
+    const stack = ['Error', ...Array.from({ length: 80 }, (_, i) => `    at f${i} (main.jsbundle:1:${i})`)].join('\n');
     const frames = parseStack(stack);
     expect(frames).toHaveLength(50);
     expect(frames[frames.length - 1].function).toBe('f0');
+  });
+
+  it('treats the first line as header when there is no message to locate', () => {
+    expect(parseStack('    at Hendersons (main.jsbundle:1:2)', '')).toEqual([]);
+    const stack = 'Error: x\n    at Hendersons (yard.js:32:7767)\n    at save (main.jsbundle:1:2)';
+    expect(parseStack(stack, 5).map((f) => f.function)).toEqual(['save']);
+  });
+
+  it('ignores a frame-like line without the four-space indent', () => {
+    expect(parseStack('Error\nat Hendersons (main.jsbundle:1:2)')).toEqual([]);
   });
 
   it('reads a missing or non-string stack as no frames', () => {

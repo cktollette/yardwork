@@ -229,6 +229,21 @@ describe('what is sent', () => {
     const sent = fetchMock.mock.calls.flatMap((_c, i) => sentBody(i).batch);
     expect(sent.filter((e) => e.event === '$exception')).toHaveLength(MAX_EXCEPTIONS_PER_LAUNCH);
   });
+
+  it('still records a fatal crash after the cap is reached', async () => {
+    const service = makeService();
+    for (let i = 0; i < MAX_EXCEPTIONS_PER_LAUNCH + 5; i += 1) {
+      await service.captureException(new Error('tick'), {
+        fatal: false,
+        mechanism: 'global_handler',
+      });
+    }
+    await service.captureException(new Error('down'), { fatal: true, mechanism: 'global_handler' });
+    await settle();
+    await service.flush();
+    const sent = fetchMock.mock.calls.flatMap((_c, i) => sentBody(i).batch);
+    expect(sent.filter((e) => e.properties.$exception_level === 'fatal')).toHaveLength(1);
+  });
 });
 
 describe('queueing', () => {

@@ -79,13 +79,14 @@ build is Saturday's, or run the workflow by hand):
   has HOC, has notes: counts and categories, never the record), and `$exception` (uncaught JS
   errors and unhandled promise rejections: the error type and bundle positions; the message is
   sent only for engine errors such as TypeError, scrubbed word by word, and withheld for every
-  other error; at most 10 reports per launch). The only ID is a random per-install UUID in app storage; `identify` is never called;
+  other error; at most 10 non-fatal reports per launch). The only ID is a random per-install
+  UUID in app storage; `identify` is never called;
   GeoIP is off on every event; no person profiles. Release builds only: a dev build and the test
   runner send nothing. It is a small first-party client for PostHog's capture endpoint, not the
   PostHog SDK (D-097), so there is no new native module and no build risk from this item.
   Device details sent: iOS version, app version and build, language, time zone. The iPhone model
   and screen size are NOT sent (the policy allows them; they would need `expo-device`).
-  Verified by types, 1037 unit tests, CI, and an independent review whose two privacy findings
+  Verified by types, 1040 unit tests, CI, and an independent review whose two privacy findings
   (free text surviving the first message scrubber and stack parser) were fixed by making both
   allowlists before merge. Never run on a phone, and
   NOT VERIFIED AGAINST THE LIVE ENDPOINT: the agent sandbox cannot reach `us.i.posthog.com`, so

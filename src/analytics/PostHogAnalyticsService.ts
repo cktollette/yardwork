@@ -53,7 +53,7 @@ export const FLUSH_DELAY_MS = 10_000;
 export const RETRY_BASE_MS = 30_000;
 export const RETRY_MAX_MS = 10 * 60_000;
 /**
- * Crash reports recorded per launch. A repeating error (a throwing timer
+ * Non-fatal crash reports recorded per launch. A repeating error (a throwing timer
  * tick) would otherwise flood the queue, the radio, and the PostHog quota.
  */
 export const MAX_EXCEPTIONS_PER_LAUNCH = 10;
@@ -131,8 +131,12 @@ export class PostHogAnalyticsService implements AnalyticsService {
 
   captureException(error: unknown, context: ExceptionContext): Promise<void> {
     if (!this.config.enabled) return Promise.resolve();
-    if (this.exceptionsThisLaunch >= MAX_EXCEPTIONS_PER_LAUNCH) return Promise.resolve();
-    this.exceptionsThisLaunch += 1;
+    // The cap is for repeating non-fatal errors. A fatal is the last report of
+    // the launch and is always recorded.
+    if (!context.fatal) {
+      if (this.exceptionsThisLaunch >= MAX_EXCEPTIONS_PER_LAUNCH) return Promise.resolve();
+      this.exceptionsThisLaunch += 1;
+    }
     let properties: { [key: string]: Json };
     try {
       properties = buildExceptionProperties(error, context) as unknown as { [key: string]: Json };
