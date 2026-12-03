@@ -1,9 +1,15 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { LinearGradient } from 'react-native-svg';
+import StreakRing from '../components/StreakRing';
+import { IDLE_TIMER, pause, start, type TimerState } from '../mow/mowSegments';
 import type { Mow, Property } from '../mow/models';
-import type { RootTabParamList } from '../mow/navigation';
+import type { RootStackParamList, RootTabParamList } from '../mow/navigation';
+import { colors } from '../theme';
 import HomeScreen from './HomeScreen';
 
 // Home reads mows + the default property through the repositories; mock them.
@@ -16,23 +22,51 @@ jest.mock('../mow/asyncStorageRepositories', () => ({
 jest.mock('../mow/unfinishedMowRecovery', () => ({
   useUnfinishedMowRecovery: jest.fn(),
 }));
+// Home reads the in-progress timer from the same shared store as the banner.
+jest.mock('../mow/useInProgressTimer', () => ({
+  useInProgressTimer: jest.fn(),
+}));
+// The share preview is covered by its own tests; a marker keeps this one free
+// of view-shot and the native share sheet.
+jest.mock('../share/ShareCardModal', () => {
+  const { Text: MockText } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ model }: { model: { durationLabel: string } }) => (
+      <MockText>{`SHARE_MODAL ${model.durationLabel}`}</MockText>
+    ),
+  };
+});
 import {
   mowRepository,
   propertyRepository,
 } from '../mow/asyncStorageRepositories';
+import { useInProgressTimer } from '../mow/useInProgressTimer';
 
 const listMows = mowRepository.listMows as jest.Mock;
 const getProperty = propertyRepository.getOrCreateDefault as jest.Mock;
+const useTimer = useInProgressTimer as jest.Mock;
 
 const METRICS = {
   frame: { x: 0, y: 0, width: 390, height: 844 },
   insets: { top: 47, left: 0, right: 0, bottom: 34 },
 };
 
-// HomeScreen is a tab screen (composite tab+stack props); mount it in a tab
-// navigator typed like the real one so it typechecks. The MowDetail/Timer push
-// targets aren't exercised here (no press), so they don't need registering.
+// Mirror the real shell: a root stack whose first screen is the tab navigator,
+// with marker screens for every route Home can navigate to.
 const Tab = createBottomTabNavigator<RootTabParamList>();
+const Stack = createNativeStackNavigator<RootStackParamList>();
+
+function Tabs() {
+  return (
+    // No tab bar: the real one is covered by RootTabs.test, and the default one
+    // would add its own text nodes to the tree.
+    <Tab.Navigator tabBar={() => null} screenOptions={{ headerShown: false }}>
+      <Tab.Screen name="Home" component={HomeScreen} />
+      <Tab.Screen name="Mow">{() => <Text>MOW_TAB_SCREEN</Text>}</Tab.Screen>
+    </Tab.Navigator>
+  );
+}
 
 async function renderHome(): Promise<ReactTestRenderer> {
   let tree!: ReactTestRenderer;
@@ -40,68 +74,309 @@ async function renderHome(): Promise<ReactTestRenderer> {
     tree = create(
       <SafeAreaProvider initialMetrics={METRICS}>
         <NavigationContainer>
-          <Tab.Navigator screenOptions={{ headerShown: false }}>
-            <Tab.Screen name="Home" component={HomeScreen} />
-          </Tab.Navigator>
+          <Stack.Navigator screenOptions={{ headerShown: false }}>
+            <Stack.Screen name="Tabs" component={Tabs} />
+            <Stack.Screen name="MowDetail">
+              {({ route }) => <Text>{`MOW_DETAIL ${route.params.mowId}`}</Text>}
+            </Stack.Screen>
+            <Stack.Screen name="LawnDraw">
+              {({ route }) => (
+                <Text>{`LAWN_DRAW ${route.params.propertyId} ${route.params.mode}`}</Text>
+              )}
+            </Stack.Screen>
+          </Stack.Navigator>
         </NavigationContainer>
       </SafeAreaProvider>,
     );
   });
+  await act(async () => {}); // flush the repository reads
   return tree;
 }
+
+const text = (t: ReactTestRenderer) => JSON.stringify(t.toJSON());
+function buttons(t: ReactTestRenderer): string[] {
+  return ['Start mow', 'Share last mow'].filter((label) => text(t).includes(`"${label}"`));
+}
+async function pressText(t: ReactTestRenderer, label: string): Promise<void> {
+  // The nearest ancestor with an onPress (the Pressable wrapping the label).
+  let node = t.root.findAll(
+    (n) => (n.type as unknown) === 'Text' && n.props.children === label,
+  )[0].parent;
+  while (node && typeof node.props.onPress !== 'function') node = node.parent;
+  await act(async () => {
+    node!.props.onPress();
+  });
+}
+const ring = (t: ReactTestRenderer) => t.root.findByType(StreakRing).props;
+/** Style of the Text node that renders `label`. */
+function textStyle(t: ReactTestRenderer, label: string) {
+  return StyleSheet.flatten(
+    t.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === label)[0].props
+      .style,
+  );
+}
+
+// Wednesday 2026-12-02 12:00 UTC. Its ISO week runs Mon Nov 30 - Sun Dec 6.
+const NOW = Date.UTC(2026, 11, 2, 12, 0, 0);
+const DAY = 86_400_000;
+const THIS_WEEK = NOW - 1 * DAY; // Tue Dec 1
+const LAST_WEEK = NOW - 6 * DAY; // Thu Nov 26
+const TWO_WEEKS_AGO = NOW - 13 * DAY; // Thu Nov 19
+const LONG_AGO = NOW - 40 * DAY;
 
 const PROPERTY: Property = {
   id: 'p1',
   name: 'My Lawn',
   createdAt: 0,
-  zones: [{ id: 'z1', name: 'Lawn', vertices: [], areaSqFt: 5000 }],
+  zones: [
+    { id: 'front', name: 'Front', vertices: [], areaSqFt: 6200 },
+    { id: 'back', name: 'Back', vertices: [], areaSqFt: 3800 },
+  ],
 };
+const NO_LAWN: Property = { ...PROPERTY, zones: [] };
 
 function makeMow(overrides: Partial<Mow>): Mow {
+  const startedAt = overrides.startedAt ?? THIS_WEEK;
   return {
     id: 'm1',
     propertyId: 'p1',
-    startedAt: Date.now() - 3600_000,
-    endedAt: Date.now(),
-    durationSeconds: 2400, // 00:40:00
+    startedAt,
+    endedAt: startedAt + 2538_000,
+    durationSeconds: 2538, // 42:18
     ...overrides,
   };
 }
+function setTimer(state: TimerState): void {
+  useTimer.mockReturnValue({ loaded: true, state });
+}
 
-afterEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  jest.spyOn(Date, 'now').mockImplementation(() => NOW);
+  setTimer(IDLE_TIMER);
+  getProperty.mockResolvedValue(PROPERTY);
+});
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
 
-describe('HomeScreen', () => {
-  it('shows the cold-start welcome when no mows exist', async () => {
-    listMows.mockResolvedValue([]);
-    getProperty.mockResolvedValue({ ...PROPERTY, zones: [] });
+describe('HomeScreen - hero', () => {
+  it('shows the last mow: eyebrow, MM:SS duration, and the date with the area THAT mow covered', async () => {
+    // The newest mow covered only the Front zone (6,200 of 10,000 sq ft).
+    listMows.mockResolvedValue([makeMow({ zoneIds: ['front'] })]);
+    const t = await renderHome();
 
-    const json = JSON.stringify((await renderHome()).toJSON());
-    expect(json).toContain('Welcome to Klippa');
-    expect(json).toContain('Log your first mow');
-    // No dashboard cards in the empty state.
-    expect(json).not.toContain('Season totals');
+    expect(text(t)).toContain('LAST MOW');
+    expect(text(t)).toContain('42:18');
+    expect(text(t)).not.toContain('00:42:18');
+    const expectedDay = `Dec ${new Date(THIS_WEEK).getDate()}`; // local-time day
+    expect(text(t)).toContain(`${expectedDay} - 6,200 sq ft`);
+    expect(text(t)).toContain('wk streak');
+    expect(textStyle(t, '42:18')).toMatchObject({ fontSize: 40, fontWeight: '700' });
   });
 
-  it('shows streak, last mow, and season totals when mows exist', async () => {
-    listMows.mockResolvedValue([makeMow({})]); // newest-first, one mow
-    getProperty.mockResolvedValue(PROPERTY);
+  it('a whole-lawn mow (no zone selection) shows the whole lawn area', async () => {
+    listMows.mockResolvedValue([makeMow({})]);
+    expect(text(await renderHome())).toContain(' - 10,000 sq ft');
+  });
 
-    const json = JSON.stringify((await renderHome()).toJSON());
-    expect(json).toContain('week streak'); // streak hero
-    expect(json).toContain('Last mow'); // last-mow card
-    expect(json).toContain('00:40:00'); // its duration
-    expect(json).toContain('Season totals'); // totals card
-    expect(json).toContain('mows');
-    expect(json).toContain('hours');
+  it('reads H:MM:SS for a mow of an hour or more', async () => {
+    listMows.mockResolvedValue([makeMow({ durationSeconds: 3738 })]);
+    expect(text(await renderHome())).toContain('1:02:18');
+  });
+
+  it('the whole card opens Mow detail for the NEWEST mow', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'newest' }),
+      makeMow({ id: 'older', startedAt: LAST_WEEK }),
+    ]);
+    const t = await renderHome();
+    await pressText(t, 'LAST MOW');
+    expect(text(t)).toContain('MOW_DETAIL newest');
+  });
+});
+
+describe('HomeScreen - state table', () => {
+  it('mowed this week: full ring, positive "Mowed this week" pill, Share last mow', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a' }),
+      makeMow({ id: 'b', startedAt: LAST_WEEK }),
+    ]);
+    const t = await renderHome();
+
+    expect(ring(t)).toMatchObject({ value: 2, full: true, size: 68 });
+    expect(t.root.findAllByType(LinearGradient)).toHaveLength(1); // gradient ring
+    expect(text(t)).toContain('Mowed this week');
+    expect(textStyle(t, 'Mowed this week').color).toBe(colors.primary);
+    expect(buttons(t)).toEqual(['Share last mow']);
+  });
+
+  it('Share last mow opens the share preview for the newest mow', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', durationSeconds: 1805 }),
+      makeMow({ id: 'b', startedAt: LAST_WEEK, durationSeconds: 999 }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).not.toContain('SHARE_MODAL');
+    await pressText(t, 'Share last mow');
+    expect(text(t)).toContain('SHARE_MODAL 30:05');
+  });
+
+  it('streak at risk: empty ring with the streak number, neutral pill, Start mow', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', startedAt: LAST_WEEK }),
+      makeMow({ id: 'b', startedAt: TWO_WEEKS_AGO }),
+    ]);
+    const t = await renderHome();
+
+    expect(ring(t)).toMatchObject({ value: 2, full: false });
+    expect(t.root.findAllByType(LinearGradient)).toHaveLength(0);
+    expect(text(t)).toContain('Mow to keep your streak');
+    expect(textStyle(t, 'Mow to keep your streak').color).toBe(colors.ink);
+    expect(buttons(t)).toEqual(['Start mow']);
+  });
+
+  it('streak lapsed: empty ring reading 0, neutral "Start a new streak" pill, Start mow', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const t = await renderHome();
+
+    expect(ring(t)).toMatchObject({ value: 0, full: false });
+    expect(text(t)).toContain('Start a new streak');
+    expect(textStyle(t, 'Start a new streak').color).toBe(colors.ink);
+    expect(buttons(t)).toEqual(['Start mow']);
+  });
+
+  it('Start mow switches to the Mow tab', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const t = await renderHome();
+    expect(text(t)).not.toContain('MOW_TAB_SCREEN');
+    await pressText(t, 'Start mow');
+    expect(text(t)).toContain('MOW_TAB_SCREEN');
+  });
+
+  it.each([
+    ['running', start(NOW - 60_000)],
+    ['paused', pause(start(NOW - 60_000), NOW - 30_000)],
+  ])('mow in progress (%s): positive "Mowing now" pill, empty ring, NO primary button', async (_n, state) => {
+    setTimer(state);
+    // Even with a mow already logged this week, the in-progress row wins.
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+
+    expect(text(t)).toContain('Mowing now');
+    expect(textStyle(t, 'Mowing now').color).toBe(colors.primary);
+    expect(text(t)).not.toContain('Mowed this week');
+    expect(ring(t)).toMatchObject({ value: 1, full: false });
+    expect(buttons(t)).toEqual([]);
+  });
+
+  it('a timer that has not finished loading is not treated as a mow in progress', async () => {
+    useTimer.mockReturnValue({ loaded: false, state: IDLE_TIMER });
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    expect(buttons(await renderHome())).toEqual(['Start mow']);
+  });
+
+  it('no lawn drawn: meta drops the area, sq ft reads -- in textMuted with an unlock link', async () => {
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+
+    expect(text(t)).not.toContain(' - '); // date only, no area segment
+    expect(text(t)).toContain('"--"');
+    expect(textStyle(t, '--').color).toBe(colors.textMuted);
+    expect(text(t)).not.toContain('"null"'); // never a bare null
+    expect(textStyle(t, 'Draw your lawn to unlock sq ft').color).toBe(colors.primary);
+    // The rest of the state is "as above": this log mowed this week.
+    expect(text(t)).toContain('Mowed this week');
+    expect(buttons(t)).toEqual(['Share last mow']);
+
+    await pressText(t, 'Draw your lawn to unlock sq ft');
+    expect(text(t)).toContain('LAWN_DRAW p1 create');
+  });
+
+  it('with a lawn drawn there is no placeholder and no unlock link', async () => {
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+    expect(text(t)).not.toContain('"--"');
+    expect(text(t)).not.toContain('Draw your lawn to unlock sq ft');
+  });
+
+  it('empty (no mows): first-mow hero, empty ring 0, Start mow, no pill, no ALL TIME', async () => {
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([]);
+    const t = await renderHome();
+
+    expect(text(t)).toContain('NO MOWS YET');
+    expect(text(t)).toContain('Log your first mow');
+    expect(text(t)).toContain(
+      'Start the timer when the mower starts. Your streak starts at one.',
+    );
+    expect(ring(t)).toMatchObject({ value: 0, full: false });
+    expect(buttons(t)).toEqual(['Start mow']);
+    expect(text(t)).not.toContain('ALL TIME');
+    expect(text(t)).not.toContain('LAST MOW');
+    for (const pill of ['Mowed this week', 'Mow to keep your streak', 'Start a new streak']) {
+      expect(text(t)).not.toContain(pill);
+    }
+
+    await pressText(t, 'Start mow');
+    expect(text(t)).toContain('MOW_TAB_SCREEN');
+  });
+
+  it('empty with the first mow in progress: no Start mow (the banner carries Finish)', async () => {
+    setTimer(start(NOW - 60_000));
+    listMows.mockResolvedValue([]);
+    const t = await renderHome();
+    expect(text(t)).toContain('NO MOWS YET');
+    expect(buttons(t)).toEqual([]);
   });
 
   it('renders the error state (not an eternal blank) when a read rejects', async () => {
     listMows.mockRejectedValue(new Error('read failed'));
-    getProperty.mockResolvedValue(PROPERTY);
+    const t = await renderHome();
+    expect(text(t)).toContain("Couldn't load");
+    expect(text(t)).toContain('Retry');
+    expect(text(t)).not.toContain('LAST MOW');
+    expect(text(t)).not.toContain('NO MOWS YET');
+  });
+});
 
-    const json = JSON.stringify((await renderHome()).toJSON());
-    expect(json).toContain("Couldn't load");
-    expect(json).toContain('Retry');
-    expect(json).not.toContain('week streak');
+describe('HomeScreen - ALL TIME', () => {
+  it('sits on the ground with mows, hours to 1 decimal, and compact sq ft', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', durationSeconds: 2700 }), // 45 min, whole lawn 10,000
+      makeMow({ id: 'b', startedAt: LAST_WEEK, durationSeconds: 2700, zoneIds: ['front'] }), // 6,200
+    ]);
+    const t = await renderHome();
+
+    expect(text(t)).toContain('ALL TIME');
+    expect(text(t)).toContain('"2"'); // mows
+    expect(text(t)).toContain('"1.5"'); // 90 min -> 1.5 hours
+    expect(text(t)).toContain('"16k"'); // 16,200 sq ft, compact
+    for (const label of ['mows', 'hours', 'sq ft']) expect(text(t)).toContain(`"${label}"`);
+    // On the ground: dividers take the ground hairline, not the card one.
+    const divider = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.testID === 'stat-row-divider',
+    )[0];
+    expect(StyleSheet.flatten(divider.props.style).backgroundColor).toBe(colors.hairlineOnGround);
+  });
+
+  it('all user-facing copy on Home is ASCII', async () => {
+    for (const property of [PROPERTY, NO_LAWN]) {
+      getProperty.mockResolvedValue(property);
+      for (const mows of [[], [makeMow({})], [makeMow({ startedAt: LONG_AGO })]]) {
+        listMows.mockResolvedValue(mows);
+        const strings: string[] = [];
+        (await renderHome()).root
+          .findAll((n) => (n.type as unknown) === 'Text')
+          .forEach((n) => {
+            const c = n.props.children;
+            if (typeof c === 'string' || typeof c === 'number') strings.push(String(c));
+          });
+        expect(strings.length).toBeGreaterThan(0);
+        // eslint-disable-next-line no-control-regex
+        for (const s of strings) expect(s).toMatch(/^[\x00-\x7F]*$/);
+      }
+    }
   });
 });

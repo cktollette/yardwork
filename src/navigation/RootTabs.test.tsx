@@ -1,14 +1,22 @@
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, type InitialState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
+import { Alert, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import RootTabs from './RootTabs';
+import MowTimerScreen from '../mow/MowTimerScreen';
+import { start } from '../mow/mowSegments';
+import { saveTimerState } from '../mow/timerStorage';
+import { __resetInProgressTimerStoreForTests } from '../mow/useInProgressTimer';
+import { colors } from '../theme';
+import { initialNavigationState } from './initialState';
+import RootTabs, { TAB_BAR_CLEARANCE } from './RootTabs';
 
-// The Lawn and Stats tabs reach the repository (AsyncStorage) on mount. Use the
-// in-memory mock shipped with the package, same as the repository tests.
+// The tabs reach the repositories (AsyncStorage) on mount. Use the in-memory
+// mock shipped with the package, same as the repository tests.
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+import AsyncStorage from '@react-native-async-storage/async-storage';
 
 // Fixed metrics so SafeAreaProvider resolves synchronously (no async measure).
 const METRICS = {
@@ -18,41 +26,208 @@ const METRICS = {
 
 const Stack = createNativeStackNavigator();
 
-// RootTabs reads the root (stack) navigation for its center button, so it must
-// be mounted as a stack screen — mirror the real App shell.
-function harness() {
+// RootTabs is the root stack's first screen in the real App shell; mirror it,
+// with a marker for the SaveMow route the banner's Finish pushes.
+function harness(initialState?: InitialState) {
   return (
     <SafeAreaProvider initialMetrics={METRICS}>
-      <NavigationContainer>
+      <NavigationContainer initialState={initialState}>
         <Stack.Navigator>
           <Stack.Screen
             name="Tabs"
             component={RootTabs}
             options={{ headerShown: false }}
           />
+          <Stack.Screen name="SaveMow">{() => <Text>SAVE_MOW_SCREEN</Text>}</Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
     </SafeAreaProvider>
   );
 }
 
-describe('RootTabs', () => {
-  it('renders the tab bar with the Home screen and center Mow action', async () => {
-    let tree!: ReactTestRenderer;
-    await act(async () => {
-      tree = create(harness());
+let tree: ReactTestRenderer;
+async function renderTabs(initialState?: InitialState): Promise<void> {
+  await act(async () => {
+    tree = create(harness(initialState));
+  });
+  await flush();
+}
+async function flush(): Promise<void> {
+  for (let i = 0; i < 4; i++) await act(async () => {});
+}
+
+const TAB_NAMES = ['Home', 'Profile', 'Mow', 'Log', 'Lawn'];
+/** Host nodes carrying `testID` (the prop also shows on composite wrappers). */
+const host = (testID: string) =>
+  tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === testID);
+const tab = (name: string) => tree.root.findByProps({ testID: `tab-${name}`, accessibilityRole: 'tab' });
+const selected = () => TAB_NAMES.filter((n) => tab(n).props.accessibilityState.selected);
+const tabStyle = (name: string) => StyleSheet.flatten(host(`tab-${name}`)[0].props.style);
+const labelStyle = (name: string) =>
+  StyleSheet.flatten(
+    tab(name).findAll((n) => (n.type as unknown) === 'Text' && n.props.children === name)[0].props
+      .style,
+  );
+const json = () => JSON.stringify(tree.toJSON());
+const bannerShown = () => host('mow-in-progress-banner').length > 0;
+async function pressTab(name: string): Promise<void> {
+  await act(async () => {
+    tab(name).props.onPress();
+  });
+  await flush();
+}
+async function pressLabel(label: string): Promise<void> {
+  await act(async () => {
+    tree.root.findByProps({ accessibilityLabel: label }).props.onPress();
+  });
+  await flush();
+}
+
+beforeEach(async () => {
+  await AsyncStorage.clear();
+  __resetInProgressTimerStoreForTests();
+  // Fake timers so a running timer's cosmetic 1s interval never fires
+  // uncontrolled. Date stays real.
+  jest.useFakeTimers({ doNotFake: ['Date'] });
+  // The Mow tab offers the lawn onboarding alert on first mount (no lawn here).
+  jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+});
+afterEach(() => {
+  act(() => tree?.unmount());
+  jest.restoreAllMocks();
+  jest.useRealTimers();
+});
+
+describe('RootTabs - floating tab bar', () => {
+  it('renders five tabs in order: Home, Profile, Mow, Log, Lawn', async () => {
+    await renderTabs();
+    const tabs = tree.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'tab',
+    );
+    expect(tabs.map((t) => t.props.testID)).toEqual(TAB_NAMES.map((n) => `tab-${n}`));
+    for (const name of TAB_NAMES) {
+      expect(tab(name).findAll((n) => (n.type as unknown) === 'Text' && n.props.children === name)).toHaveLength(1);
+    }
+    // The raised center MOW action button is retired; Stats is not a tab.
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Start a mow' })).toHaveLength(0);
+    expect(json()).not.toContain('"MOW"');
+    expect(json()).not.toContain('Stats');
+  });
+
+  it('opens on Home, whose header is the wordmark artwork', async () => {
+    await renderTabs();
+    expect(selected()).toEqual(['Home']);
+    expect(json()).toContain('NO MOWS YET'); // Home's empty state (empty storage)
+    const wordmark = host('home-wordmark')[0];
+    expect(wordmark.props.accessibilityLabel).toBe('Klippa');
+    expect(wordmark.props.height).toBe(22);
+    expect(wordmark.props.viewBox).toBe('0 0 1080 194');
+  });
+
+  it('is a floating pill: absolute, 64 tall, radius 32, inset 12, 16 above the safe area', async () => {
+    await renderTabs();
+    expect(StyleSheet.flatten(host('floating-tab-bar')[0].props.style)).toMatchObject({
+      position: 'absolute',
+      height: 64,
+      borderRadius: 32,
+      left: 12,
+      right: 12,
+      bottom: METRICS.insets.bottom + 16,
+      backgroundColor: 'rgba(255, 255, 255, 0.96)',
     });
-    const json = JSON.stringify(tree.toJSON());
-    // Home is the initial tab. With no mows (empty mock storage) it shows the
-    // cold-start welcome.
-    expect(json).toContain('Welcome to Klippa');
-    // The center action button.
-    expect(json).toContain('MOW');
-    // Profile occupies the former Stats slot; the Stats tab is gone (the full
-    // stats screen is now a pushed `Statistics` route reached from Profile).
-    expect(json).toContain('Profile');
-    expect(json).not.toContain('Stats');
-    expect(json).toContain('Log');
-    expect(json).toContain('Lawn');
+    expect(TAB_BAR_CLEARANCE).toBe(110);
+  });
+
+  it('active tab: primaryTint capsule (radius 26), semibold primary 11pt label; inactive: medium ink', async () => {
+    await renderTabs();
+    expect(tabStyle('Home')).toMatchObject({ backgroundColor: colors.primaryTint, borderRadius: 26 });
+    expect(labelStyle('Home')).toMatchObject({ fontSize: 11, fontWeight: '600', color: colors.primary });
+    expect(tabStyle('Log').backgroundColor).toBeUndefined();
+    expect(labelStyle('Log')).toMatchObject({ fontSize: 11, fontWeight: '500', color: colors.ink });
+
+    await pressTab('Log');
+    expect(selected()).toEqual(['Log']);
+    expect(tabStyle('Log').backgroundColor).toBe(colors.primaryTint);
+    expect(tabStyle('Home').backgroundColor).toBeUndefined();
+  });
+
+  it('every tab screen pads its scroll content to clear the bar (110 + bottom inset)', async () => {
+    await renderTabs();
+    const clearance = TAB_BAR_CLEARANCE + METRICS.insets.bottom;
+    const paddings = () =>
+      tree.root
+        .findAll((n) => typeof n.type === 'string' && n.props.contentContainerStyle !== undefined)
+        .map((n) => StyleSheet.flatten(n.props.contentContainerStyle).paddingBottom);
+    for (const name of ['Profile', 'Lawn']) await pressTab(name);
+    // Home, Profile, and Lawn are mounted scroll views; all clear the bar.
+    expect(paddings()).toEqual([clearance, clearance, clearance]);
+  });
+});
+
+describe('RootTabs - Mow is a real tab', () => {
+  it('the Mow tab routes to the timer screen with the tab bar still visible', async () => {
+    await renderTabs();
+    expect(tree.root.findAllByType(MowTimerScreen)).toHaveLength(0); // lazy until visited
+
+    await pressTab('Mow');
+
+    expect(selected()).toEqual(['Mow']);
+    expect(tree.root.findAllByType(MowTimerScreen)).toHaveLength(1);
+    expect(json()).toContain('Ready to mow');
+    expect(json()).toContain('00:00');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Start' }).length).toBeGreaterThan(0);
+    expect(host('floating-tab-bar')).toHaveLength(1);
+  });
+
+  it('cold start with a mow in progress opens on the Mow tab', async () => {
+    const running = start(Date.now() - 65_000);
+    await saveTimerState(running);
+
+    await renderTabs(initialNavigationState(running));
+
+    expect(selected()).toEqual(['Mow']);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Pause' }).length).toBeGreaterThan(0);
+    // All five tabs are still there to leave to.
+    await pressTab('Home');
+    expect(selected()).toEqual(['Home']);
+  });
+});
+
+describe('RootTabs - in-progress banner', () => {
+  it('hides on the Mow tab, shows on other tabs, and tapping it returns to the Mow tab', async () => {
+    await renderTabs();
+    await pressTab('Mow');
+    await pressLabel('Start');
+    expect(bannerShown()).toBe(false); // the Mow tab is the timer; no banner over it
+
+    await pressTab('Home');
+    expect(bannerShown()).toBe(true);
+    expect(json()).toContain('MOWING');
+    // Home reads the same store: its Start mow button yields to the banner.
+    expect(json()).toContain('NO MOWS YET');
+    expect(json()).not.toContain('"Start mow"');
+
+    await pressTab('Log');
+    expect(bannerShown()).toBe(true);
+
+    await pressLabel('Open the mow in progress');
+    expect(selected()).toEqual(['Mow']);
+    expect(bannerShown()).toBe(false);
+  });
+
+  it('Finish on the banner opens Save mow and returns the mounted Mow tab to Ready', async () => {
+    await renderTabs();
+    await pressTab('Mow');
+    await pressLabel('Start');
+    await pressTab('Home');
+
+    await pressLabel('Finish mow');
+
+    expect(json()).toContain('SAVE_MOW_SCREEN');
+    expect(bannerShown()).toBe(false);
+    // The Mow tab stayed mounted under Save mow; it must not still be running.
+    const timer = tree.root.findByType(MowTimerScreen);
+    expect(timer.findAllByProps({ accessibilityLabel: 'Pause' })).toHaveLength(0);
+    expect(timer.findAllByProps({ accessibilityLabel: 'Start' }).length).toBeGreaterThan(0);
   });
 });
