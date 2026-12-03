@@ -13,6 +13,11 @@ type Props = {
   /** Set a new count, or clear it back to unset with `undefined`. */
   onChange: (value: number | undefined) => void;
   disabled?: boolean;
+  /**
+   * What the bags hold: `clippings` on a mow (the default), `leaves` on a leaf
+   * cleanup. Copy only; the stored field is the same `clippingBags` count.
+   */
+  contents?: 'clippings' | 'leaves';
 };
 
 /**
@@ -22,18 +27,26 @@ type Props = {
  * range, with a Clear action to return to unset. Value logic lives in bags.ts;
  * this is presentation only.
  */
-export default function BagsField({ value, seed, onChange, disabled = false }: Props) {
+export default function BagsField({
+  value,
+  seed,
+  onChange,
+  disabled = false,
+  contents = 'clippings',
+}: Props) {
   const isSet = typeof value === 'number';
   const current = isSet ? (value as number) : BAGS_DEFAULT;
+  const noun = contents === 'leaves' ? 'leaf bags' : 'clippings bags';
+  const label = contents === 'leaves' ? 'Leaf bags' : 'Clippings bags';
 
   return (
     <StepperField
-      label="Clippings bags"
-      noun="clippings bags"
+      label={label}
+      noun={noun}
       valueText={isSet ? String(current) : undefined}
-      valueAccessibilityLabel={`Clippings bags ${formatBags(current)}`}
+      valueAccessibilityLabel={`${label} ${formatBags(current)}`}
       addLabel="Add"
-      addAccessibilityLabel="Add clippings bags"
+      addAccessibilityLabel={`Add ${noun}`}
       onAdd={() => onChange(seed ?? BAGS_DEFAULT)}
       onDecrease={() => onChange(stepBags(current, -1))}
       onIncrease={() => onChange(stepBags(current, 1))}

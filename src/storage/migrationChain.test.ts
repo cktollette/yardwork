@@ -7,6 +7,7 @@ import {
 } from '../mow/asyncStorageRepositories';
 import { EQUIPMENT_KEY, equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { SCHEMA_VERSION, SCHEMA_VERSION_KEY } from './schema';
+import { leafMethodsOf, sessionJob } from '../mow/job';
 import { deriveStats } from '../stats/deriveStats';
 import { totalAreaSqFt } from '../lawn/zones';
 import type { Position } from '../mow/models';
@@ -106,7 +107,7 @@ async function runStartupLoad(): Promise<void> {
   }
 }
 
-describe('schema migration chain — full startup load reaches current (v15)', () => {
+describe('schema migration chain — full startup load reaches current (v16)', () => {
   it('loads a v8 record (zones already populated per the #29 migration)', async () => {
     await seed(8, {
       id: 'prop-1',
@@ -360,11 +361,66 @@ describe('schema migration chain — full startup load reaches current (v15)', (
     expect(await AsyncStorage.getItem(SCHEMA_VERSION_KEY)).toBe(String(SCHEMA_VERSION));
   });
 
+  it('reads v15 mows (no job field) as mows: counted, and nothing is rewritten', async () => {
+    await seed(15, {
+      id: 'prop-1',
+      name: 'My Lawn',
+      createdAt: CREATED,
+      zones: [{ id: 'lawn', name: 'Lawn', vertices: SQUARE, areaSqFt: 5000 }],
+    });
+    const before = await AsyncStorage.getItem(MOWS_KEY);
+
+    await runStartupLoad();
+
+    const mows = await mowRepository.listMows();
+    expect(mows.every((m) => sessionJob(m) === 'mow')).toBe(true);
+    expect(mows.every((m) => !('job' in m) && !('leafMethods' in m))).toBe(true);
+    expect(deriveStats(mows, { now: CREATED }).lifetimeMows).toBe(mows.length);
+    // Additive v16: the load path writes nothing back to the mows key.
+    expect(await AsyncStorage.getItem(MOWS_KEY)).toBe(before);
+    expect(await AsyncStorage.getItem(SCHEMA_VERSION_KEY)).toBe(String(SCHEMA_VERSION));
+  });
+
+  it('loads v16 leaf cleanups intact, and tolerates malformed job and method values', async () => {
+    await AsyncStorage.setItem(SCHEMA_VERSION_KEY, '16');
+    await AsyncStorage.setItem(
+      PROPERTIES_KEY,
+      JSON.stringify([
+        { id: 'prop-1', name: 'My Lawn', createdAt: CREATED, zones: [{ id: 'lawn', name: 'Lawn', vertices: SQUARE, areaSqFt: 5000 }] },
+      ]),
+    );
+    const base = { propertyId: 'prop-1', endedAt: CREATED + 1800 * 1000, durationSeconds: 1800 };
+    await AsyncStorage.setItem(
+      MOWS_KEY,
+      JSON.stringify([
+        { ...base, id: 'leaf', startedAt: CREATED + 3, job: 'leaf_cleanup', leafMethods: ['sweeper', 'blower'], clippingBags: 6 },
+        { ...base, id: 'bad-job', startedAt: CREATED + 2, job: 42, leafMethods: ['blower'] },
+        { ...base, id: 'bad-methods', startedAt: CREATED + 1, job: 'leaf_cleanup', leafMethods: 'blower' },
+        { ...base, id: 'plain', startedAt: CREATED },
+      ]),
+    );
+
+    await runStartupLoad();
+
+    const [leaf, badJob, badMethods, plain] = await mowRepository.listMows();
+    expect(sessionJob(leaf)).toBe('leaf_cleanup');
+    expect(leafMethodsOf(leaf)).toEqual(['sweeper', 'blower']);
+    expect(leaf.clippingBags).toBe(6);
+    expect(sessionJob(badJob)).toBe('mow'); // malformed job reads as a mow
+    expect(leafMethodsOf(badJob)).toEqual([]);
+    expect(sessionJob(badMethods)).toBe('leaf_cleanup');
+    expect(leafMethodsOf(badMethods)).toEqual([]); // malformed methods read as none
+    expect(sessionJob(plain)).toBe('mow');
+    // Two mows, two leaf cleanups: only the mows are counted as mows.
+    expect(deriveStats(await mowRepository.listMows(), { now: CREATED }).lifetimeMows).toBe(2);
+    expect(await AsyncStorage.getItem(SCHEMA_VERSION_KEY)).toBe(String(SCHEMA_VERSION));
+  });
+
   // The core regression: the chain must advance the stored stamp to the current
   // version from ANY supported starting version (not just n-1). This is exactly
   // what the isolated per-PR tests never checked — each seeded its own fresh
   // version and read once, so the stamp-never-advances bug slipped through.
-  it.each([7, 8, 9, 10, 11, 12, 13, 14, 15])(
+  it.each([7, 8, 9, 10, 11, 12, 13, 14, 15, 16])(
     'advances the stored schema stamp to current after load (from v%i)',
     async (from) => {
       const property =

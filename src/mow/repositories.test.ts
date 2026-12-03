@@ -261,6 +261,44 @@ describe('MowRepository — toolTypes (schema v5, additive)', () => {
     expect(reloaded.toolTypes).toEqual(['mower', 'trimmer']);
   });
 
+  it('round-trips a leaf cleanup (job, methods, bags) and reads older records as mows', async () => {
+    const saved = await mowRepository.saveMow({
+      ...makeNewMow(),
+      job: 'leaf_cleanup',
+      leafMethods: ['sweeper', 'blower'],
+      clippingBags: 6,
+    });
+    await mowRepository.saveMow({ ...makeNewMow(), startedAt: makeNewMow().startedAt - 1000 });
+
+    const [leaf, plain] = await mowRepository.listMows();
+    expect(leaf).toEqual(saved);
+    expect(leaf.job).toBe('leaf_cleanup');
+    expect(leaf.leafMethods).toEqual(['sweeper', 'blower']);
+    expect('job' in plain).toBe(false);
+  });
+
+  it('relabels a stored mow as a leaf cleanup and back via update', async () => {
+    const saved = await mowRepository.saveMow({
+      ...makeNewMow(),
+      hocInches: 2.5,
+      toolTypes: ['mower'],
+    });
+
+    const leaf = await mowRepository.update(saved.id, {
+      job: 'leaf_cleanup',
+      leafMethods: ['mulching_mower'],
+    });
+    expect(leaf.job).toBe('leaf_cleanup');
+    expect('hocInches' in leaf).toBe(false);
+    expect('toolTypes' in leaf).toBe(false);
+    expect(await mowRepository.getMowById(saved.id)).toEqual(leaf);
+
+    const back = await mowRepository.update(saved.id, { job: 'mow' });
+    expect('job' in back).toBe(false);
+    expect('leafMethods' in back).toBe(false);
+    expect(await mowRepository.getMowById(saved.id)).toEqual(back);
+  });
+
   it('reads a pre-v5 record with no toolTypes as undefined (no transform)', async () => {
     // An old record written before v5: no toolTypes key at all.
     const legacy = {

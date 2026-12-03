@@ -200,3 +200,56 @@ describe('applyMowEdit', () => {
     expect(mow).toEqual(snapshot);
   });
 });
+
+describe('applyMowEdit - job and leaf methods', () => {
+  it('turning a mow into a leaf cleanup stores the job and drops height of cut and tools', () => {
+    const mow = makeMow({ hocInches: 2.5, toolTypes: ['mower', 'edger'], clippingBags: 2 });
+    const edited = applyMowEdit(mow, {
+      job: 'leaf_cleanup',
+      leafMethods: ['blower', 'sweeper', 'blower'],
+    });
+    expect(edited.job).toBe('leaf_cleanup');
+    expect(edited.leafMethods).toEqual(['sweeper', 'blower']);
+    expect('hocInches' in edited).toBe(false);
+    expect('toolTypes' in edited).toBe(false);
+    expect(edited.clippingBags).toBe(2); // bags are shared by both jobs
+    expect(mow.hocInches).toBe(2.5); // input never mutated
+  });
+
+  it('turning a leaf cleanup back into a mow removes the job (never stores "mow") and its methods', () => {
+    const leaf = makeMow({ job: 'leaf_cleanup', leafMethods: ['blower'] });
+    for (const patch of [{ job: 'mow' }, { job: undefined }] as MowEdit[]) {
+      const edited = applyMowEdit(leaf, patch);
+      expect('job' in edited).toBe(false);
+      expect('leafMethods' in edited).toBe(false);
+    }
+  });
+
+  it('a mow never keeps leaf methods, and a leaf cleanup never takes a height of cut or tools', () => {
+    expect('leafMethods' in applyMowEdit(makeMow(), { leafMethods: ['blower'] })).toBe(false);
+    const leaf = makeMow({ job: 'leaf_cleanup' });
+    const edited = applyMowEdit(leaf, { hocInches: 3, toolTypes: ['mower'] });
+    expect('hocInches' in edited).toBe(false);
+    expect('toolTypes' in edited).toBe(false);
+  });
+
+  it('clears leaf methods on an empty or unknown-only selection', () => {
+    const leaf = makeMow({ job: 'leaf_cleanup', leafMethods: ['blower'] });
+    expect('leafMethods' in applyMowEdit(leaf, { leafMethods: [] })).toBe(false);
+    expect(
+      'leafMethods' in applyMowEdit(leaf, { leafMethods: ['rake'] as never }),
+    ).toBe(false);
+  });
+
+  it('an unrelated edit leaves the job and methods exactly as stored', () => {
+    const leaf = makeMow({ job: 'leaf_cleanup', leafMethods: ['sweeper'] });
+    const edited = applyMowEdit(leaf, { notes: 'front beds too' });
+    expect(edited.job).toBe('leaf_cleanup');
+    expect(edited.leafMethods).toEqual(['sweeper']);
+    const mow = makeMow({ hocInches: 2, toolTypes: ['mower'] });
+    const editedMow = applyMowEdit(mow, { notes: 'x' });
+    expect(editedMow.hocInches).toBe(2);
+    expect(editedMow.toolTypes).toEqual(['mower']);
+    expect('job' in editedMow).toBe(false);
+  });
+});

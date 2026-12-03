@@ -1,25 +1,26 @@
 import { StyleSheet, Text, View } from 'react-native';
-import { equipmentTypeShortLabel } from '../equipment/catalog';
-import type { EquipmentType } from '../equipment/models';
 import { colors, radii, spacing, typography } from '../theme';
 
 type Props = {
-  /** Job types performed, already deduped/ordered (see normalizeToolTypes). */
-  types: EquipmentType[];
+  /**
+   * The pill labels, in display order: a mow's tools (Mow / Trim / Edge /
+   * Blow) or a leaf cleanup's job and methods. See sessionBadgeLabels.
+   */
+  labels: string[];
 };
 
 /**
- * At-a-glance "weed-eat, edge, blow" indicators on a mow card: one small pill
- * per tool type used (Mow / Trim / Edge / Blow). Renders nothing when empty, so
- * callers can drop it in unconditionally. Token-styled.
+ * At-a-glance "what was done" indicators on a log card: one small pill per
+ * label. Renders nothing when empty, so callers can drop it in unconditionally.
+ * Token-styled.
  */
-export default function ToolBadges({ types }: Props) {
-  if (types.length === 0) return null;
+export default function ToolBadges({ labels }: Props) {
+  if (labels.length === 0) return null;
   return (
     <View style={styles.row}>
-      {types.map((type) => (
-        <View key={type} style={styles.badge}>
-          <Text style={styles.label}>{equipmentTypeShortLabel(type)}</Text>
+      {labels.map((label) => (
+        <View key={label} style={styles.badge}>
+          <Text style={styles.label}>{label}</Text>
         </View>
       ))}
     </View>

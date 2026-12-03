@@ -3,6 +3,7 @@ import { coveredAreaSqFt } from '../lawn/zones';
 import { bestPaceYetSqFtPerMinute } from '../share/shareCardModel';
 import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
 import { formatDuration } from './format';
+import { isLeafCleanup } from './job';
 import type { Mow, Zone } from './models';
 
 /**
@@ -12,6 +13,10 @@ import type { Mow, Zone } from './models';
  * math is deterministic.
  */
 export interface MowSavedModel {
+  /** "Mow saved", or "Leaf cleanup saved" for a leaf cleanup. */
+  title: string;
+  /** The share button: "Share mow" or "Share leaf cleanup". */
+  shareLabel: string;
   /** The CURRENT week streak after this save. */
   streak: number;
   /** Binary ring, by the same rule Home uses: full when the current week has a mow. */
@@ -27,7 +32,10 @@ export interface MowSavedModel {
   cells: StatCell[];
 }
 
-/** The line under "Mow saved" for a given current streak. */
+/**
+ * The line under the title for a given current streak. Shared by both jobs: a
+ * leaf cleanup counts toward the streak like a mow.
+ */
 export function mowSavedLine(streak: number): string {
   // An old-dated mow (e.g. a recovered one) can leave the current streak at 0.
   if (streak <= 0) return 'Logged. Mow this week to start a streak.';
@@ -59,7 +67,11 @@ export function buildMowSavedModel(
 
   const bestPace = bestPaceYetSqFtPerMinute(mow, zones, allMows);
 
+  const leaf = isLeafCleanup(mow);
+
   return {
+    title: leaf ? 'Leaf cleanup saved' : 'Mow saved',
+    shareLabel: leaf ? 'Share leaf cleanup' : 'Share mow',
     streak,
     ringFull: hasMowInCurrentWeek(allMows, now),
     line: mowSavedLine(streak),

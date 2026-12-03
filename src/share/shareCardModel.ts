@@ -1,6 +1,7 @@
 import { coveredAreaSqFt } from '../lawn/zones';
 import { equipmentTypeLabel } from '../equipment/catalog';
 import { formatDuration, formatMowDate } from '../mow/format';
+import { isLeafCleanup, leafCleanupSummary } from '../mow/job';
 import type { Mow, Zone } from '../mow/models';
 import { needsShortMowConfirmation } from '../mow/mowValidation';
 
@@ -25,7 +26,10 @@ export interface ShareCardModel {
   durationLabel: string;
   /** null => omit (no weather captured). */
   tempLabel: string | null;
-  /** null => omit (no tools recorded). e.g. "Mower, Trimmer". */
+  /**
+   * null => omit (no tools recorded). e.g. "Mower, Trimmer". For a leaf cleanup
+   * it names the job and its methods instead: "Leaf cleanup - Blower".
+   */
   toolsLabel: string | null;
   /** null => omit (no lawn area). Full ring of the area this mow covered. */
   areaRing: ShareCardRing | null;
@@ -50,8 +54,13 @@ function compact(n: number): string {
   return String(Math.round(n));
 }
 
-/** Area covered per minute for one mow, or null when it can't be computed. */
+/**
+ * Area covered per minute for one mow, or null when it can't be computed. A
+ * leaf cleanup has no mowing pace (D-096): always null, so it never shows an
+ * efficiency ring, never earns a best pace, and never sets the bar for one.
+ */
 export function perMowSqFtPerMinute(mow: Mow, zones: ZoneArea[]): number | null {
+  if (isLeafCleanup(mow)) return null;
   const area = coveredAreaSqFt(mow.zoneIds, zones);
   const minutes = mow.durationSeconds / 60;
   return area > 0 && minutes > 0 ? area / minutes : null;
@@ -129,12 +138,14 @@ export function buildShareCardModel(
       : null;
 
   const tools = mow.toolTypes ?? [];
+  const leafSummary = leafCleanupSummary(mow);
 
   return {
     dateLabel: formatMowDate(mow.startedAt),
     durationLabel: formatDuration(mow.durationSeconds),
     tempLabel: mow.weather ? `${mow.weather.tempF}F` : null,
-    toolsLabel: tools.length > 0 ? tools.map(equipmentTypeLabel).join(', ') : null,
+    toolsLabel:
+      leafSummary ?? (tools.length > 0 ? tools.map(equipmentTypeLabel).join(', ') : null),
     areaRing,
     efficiencyRing,
     backgroundPhotoUri: mow.afterPhotoUri ?? null,

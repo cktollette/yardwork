@@ -173,3 +173,42 @@ describe('bestPaceYetSqFtPerMinute', () => {
     expect(bestPaceYetSqFtPerMinute(fast, ZONES, [...earlier, fast])).not.toBeNull();
   });
 });
+
+describe('leaf cleanups (D-096)', () => {
+  const leaf = (over: Partial<Mow> = {}) => mow({ job: 'leaf_cleanup', ...over });
+
+  it('has no mowing pace, whatever its area and time', () => {
+    expect(perMowSqFtPerMinute(leaf(), ZONES)).toBeNull();
+  });
+
+  it('never earns a best pace and never sets the bar for one', () => {
+    const rated = ['a', 'b', 'c'].map((id) => mow({ id, durationSeconds: 3000 })); // 100/min
+    // A very fast leaf cleanup is not a best.
+    const fastLeaf = leaf({ id: 'leaf', durationSeconds: 600 });
+    expect(bestPaceYetSqFtPerMinute(fastLeaf, ZONES, [...rated, fastLeaf])).toBeNull();
+    // And it does not block a mow that beats every other MOW.
+    const best = mow({ id: 'best', durationSeconds: 1500 }); // 200/min
+    expect(bestPaceYetSqFtPerMinute(best, ZONES, [...rated, fastLeaf, best])).toBeCloseTo(200, 6);
+    // Nor does it count toward the three rated mows a best needs.
+    expect(
+      bestPaceYetSqFtPerMinute(best, ZONES, [rated[0], rated[1], fastLeaf, best]),
+    ).toBeNull();
+  });
+
+  it('the share card names the job and methods, keeps the area, and drops the pace ring', () => {
+    const model = buildShareCardModel(
+      leaf({ leafMethods: ['sweeper', 'blower'], toolTypes: ['mower'] }),
+      ZONES,
+      [mow({ id: 'other' })],
+    );
+    expect(model.toolsLabel).toBe('Leaf cleanup - Sweeper, Blower');
+    expect(model.areaRing).not.toBeNull();
+    expect(model.efficiencyRing).toBeNull();
+  });
+
+  it('a mow next to a faster-looking leaf cleanup still gets a full efficiency ring', () => {
+    const m = mow();
+    const model = buildShareCardModel(m, ZONES, [m, leaf({ id: 'leaf', durationSeconds: 60 })]);
+    expect(model.efficiencyRing?.progress).toBe(1);
+  });
+});

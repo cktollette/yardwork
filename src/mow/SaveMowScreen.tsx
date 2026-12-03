@@ -19,7 +19,9 @@ import HocField from './HocField';
 import { mostRecentHoc } from './hoc';
 import BagsField from './BagsField';
 import { mostRecentBags } from './bags';
-import type { Zone } from './models';
+import type { Mow, Zone } from './models';
+import { JobPicker, LeafMethodPicker } from './JobPicker';
+import { normalizeLeafMethods, sessionJob, type LeafMethod, type SessionJob } from './job';
 import ToolTypePicker from './ToolTypePicker';
 import { mostRecentToolTypes, normalizeToolTypes } from './tools';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
@@ -34,7 +36,9 @@ type Props = RootStackScreenProps<'SaveMow'>;
 
 /**
  * Shown when the timer stops. Three cards: the summary (date, duration, and
- * coverage, all read-only), the before/after photos, and the optional details.
+ * coverage, read-only, then the job: Mow or Leaf cleanup), the before/after
+ * photos, and the optional details. A leaf cleanup drops the height of cut row
+ * and swaps the tools row for its methods; everything else is shared.
  * Save persists via the repository (auto-creating the default Property) and
  * moves on to Mow saved; Discard drops the mow.
  */
@@ -44,11 +48,17 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   const [notes, setNotes] = useState('');
   const [hocInches, setHocInches] = useState<number | undefined>(undefined);
   // Clippings bags starts UNSET and never auto-fills (bags are the exception per
-  // mow, not the norm). `bagsSeed` holds the last-entered count so the "Add bags"
-  // affordance can seed-on-tap; the field itself stays undefined until tapped.
+  // mow, not the norm). `bagsSeed` (derived below) is the last-entered count so
+  // the "Add bags" affordance can seed-on-tap; the field stays undefined until
+  // tapped.
   const [clippingBags, setClippingBags] = useState<number | undefined>(undefined);
-  const [bagsSeed, setBagsSeed] = useState<number | undefined>(undefined);
   const [toolTypes, setToolTypes] = useState<EquipmentType[]>([]);
+  // The job always opens on Mow and is never seeded from the last session: a
+  // mow mislabelled as a leaf cleanup silently leaves the mow stats.
+  const [job, setJob] = useState<SessionJob>('mow');
+  const [leafMethods, setLeafMethods] = useState<LeafMethod[]>([]);
+  // The log as read for the prefills, kept so the bags seed can follow the job.
+  const [history, setHistory] = useState<Mow[]>([]);
   const [beforePhotoUri, setBeforePhotoUri] = useState<string | undefined>(undefined);
   const [afterPhotoUri, setAfterPhotoUri] = useState<string | undefined>(undefined);
   // Lawn zones + the coverage selection (all selected by default = whole lawn).
@@ -78,7 +88,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       ([mows, property]) => {
         if (!active) return;
         setHocInches(mostRecentHoc(mows));
-        setBagsSeed(mostRecentBags(mows));
+        setHistory(mows);
         setToolTypes(mostRecentToolTypes(mows) ?? []);
         // Every zone selected by default = whole lawn (collapses to absent on save).
         setZones(property.zones);
@@ -101,6 +111,24 @@ export default function SaveMowScreen({ navigation, route }: Props) {
     );
   }, []);
 
+  const toggleLeafMethod = useCallback((method: LeafMethod) => {
+    setLeafMethods((prev) =>
+      prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method],
+    );
+  }, []);
+
+  // Switching the job clears a bag count that was entered for the other one:
+  // bags of leaves and bags of clippings are different numbers.
+  const changeJob = useCallback((next: SessionJob) => {
+    setJob(next);
+    setClippingBags(undefined);
+  }, []);
+
+  const isLeaf = job === 'leaf_cleanup';
+  // Seed-on-tap from the last session of the SAME job, so a leaf cleanup's bag
+  // count never seeds a mow's (or the reverse).
+  const bagsSeed = mostRecentBags(history.filter((m) => sessionJob(m) === job));
+
   const performSave = useCallback(async () => {
     if (savingRef.current) return;
     savingRef.current = true;
@@ -110,6 +138,19 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       const property = await propertyRepository.getOrCreateDefault();
       const trimmed = notes.trim();
       const normalizedTools = normalizeToolTypes(toolTypes);
+      const normalizedMethods = normalizeLeafMethods(leafMethods);
+      // Height of cut and tools describe a mow; methods describe a leaf
+      // cleanup. Only the chosen job's fields are written (the other side may
+      // still hold a prefill or an earlier selection).
+      const jobFields = isLeaf
+        ? {
+            job: 'leaf_cleanup' as const,
+            ...(normalizedMethods ? { leafMethods: normalizedMethods } : {}),
+          }
+        : {
+            ...(hocInches != null ? { hocInches } : {}),
+            ...(normalizedTools ? { toolTypes: normalizedTools } : {}),
+          };
       // "All zones selected" collapses to absent (whole lawn), never a
       // full-membership array (that would be snapshotting; see models.ts). A
       // strict subset is stored explicitly.
@@ -121,9 +162,8 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         endedAt: draft.endedAt,
         durationSeconds: draft.durationSeconds,
         ...(trimmed ? { notes: trimmed } : {}),
-        ...(hocInches != null ? { hocInches } : {}),
+        ...jobFields,
         ...(clippingBags != null ? { clippingBags } : {}),
-        ...(normalizedTools ? { toolTypes: normalizedTools } : {}),
         ...(zoneIds && zoneIds.length > 0 ? { zoneIds } : {}),
         // Picker temp URIs; the repository copies them into app-owned storage.
         ...(beforePhotoUri ? { beforePhotoUri } : {}),
@@ -146,7 +186,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       setSaving(false);
       Alert.alert('Could not save mow', 'Please try again.');
     }
-  }, [notes, hocInches, clippingBags, toolTypes, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
+  }, [notes, hocInches, clippingBags, toolTypes, isLeaf, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
 
   const handleDiscard = useCallback(() => {
     navigation.goBack();
@@ -165,7 +205,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         Math.floor((draft.endedAt - draft.startedAt) / 1000),
       );
       Alert.alert(
-        shortMowConfirmationTitle(draft.durationSeconds, wallclockSeconds),
+        shortMowConfirmationTitle(draft.durationSeconds, wallclockSeconds, job),
         undefined,
         [
           { text: 'Save anyway', onPress: () => void performSave() },
@@ -175,7 +215,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       return;
     }
     void performSave();
-  }, [draft, performSave, handleDiscard]);
+  }, [draft, job, performSave, handleDiscard]);
 
   // Summary meta follows the live zone selection; null with no lawn drawn.
   const coverage = coverageSummary(zones, selectedZoneIds);
@@ -199,6 +239,10 @@ export default function SaveMowScreen({ navigation, route }: Props) {
             {coverage}
           </Text>
         )}
+        {/* What the session was. Always one chosen, Mow by default. */}
+        <View style={styles.job}>
+          <JobPicker selected={job} onChange={changeJob} disabled={saving} />
+        </View>
       </Card>
 
       <Card>
@@ -213,28 +257,43 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       <Card style={styles.details}>
         <Eyebrow>OPTIONAL DETAILS</Eyebrow>
 
-        <View style={styles.row}>
-          <HocField value={hocInches} onChange={setHocInches} disabled={saving} />
-        </View>
+        {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
+        {!isLeaf && (
+          <View style={styles.row}>
+            <HocField value={hocInches} onChange={setHocInches} disabled={saving} />
+          </View>
+        )}
 
-        <View style={[styles.row, styles.rowRule]}>
+        <View style={[styles.row, !isLeaf && styles.rowRule]}>
           <BagsField
             value={clippingBags}
             seed={bagsSeed}
             onChange={setClippingBags}
             disabled={saving}
+            contents={isLeaf ? 'leaves' : 'clippings'}
           />
         </View>
 
-        <View style={[styles.row, styles.rowRule, styles.stacked]}>
-          <Text style={styles.rowLabel}>Tools</Text>
-          <ToolTypePicker
-            selected={toolTypes}
-            onToggle={toggleTool}
-            disabled={saving}
-            accessibilityLabel="Jobs done"
-          />
-        </View>
+        {isLeaf ? (
+          <View style={[styles.row, styles.rowRule, styles.stacked]}>
+            <Text style={styles.rowLabel}>Method</Text>
+            <LeafMethodPicker
+              selected={leafMethods}
+              onToggle={toggleLeafMethod}
+              disabled={saving}
+            />
+          </View>
+        ) : (
+          <View style={[styles.row, styles.rowRule, styles.stacked]}>
+            <Text style={styles.rowLabel}>Tools</Text>
+            <ToolTypePicker
+              selected={toolTypes}
+              onToggle={toggleTool}
+              disabled={saving}
+              accessibilityLabel="Jobs done"
+            />
+          </View>
+        )}
 
         {/* Zone coverage: only for multi-zone lawns; a one-choice chooser is
             noise (single-zone suppression). All selected = whole lawn. */}
@@ -261,14 +320,14 @@ export default function SaveMowScreen({ navigation, route }: Props) {
             multiline
             textAlignVertical="top"
             editable={!saving}
-            accessibilityLabel="Mow notes"
+            accessibilityLabel={isLeaf ? 'Leaf cleanup notes' : 'Mow notes'}
           />
         </View>
       </Card>
 
       <View style={styles.actions}>
         <Button
-          label={saving ? 'Saving...' : 'Save mow'}
+          label={saving ? 'Saving...' : isLeaf ? 'Save leaf cleanup' : 'Save mow'}
           variant="primary"
           fullWidth
           disabled={saving}
@@ -310,6 +369,7 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     marginTop: 2,
   },
+  job: { marginTop: spacing.md },
   // The last row's own padding supplies the rest of the card's bottom padding.
   details: { paddingBottom: CARD_PADDING - ROW_PADDING },
   row: { paddingVertical: ROW_PADDING },

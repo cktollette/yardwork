@@ -375,6 +375,20 @@ describe('MowTimerScreen - Ready sub line (last mow)', () => {
     expect(lastMowLine(await renderTimer())).toEqual(['Last mow yesterday']);
   });
 
+  it('skips a newer leaf cleanup: the line is about the last MOW', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'leaf', startedAt: T0 - DAY, job: 'leaf_cleanup' },
+      { id: 'mow', startedAt: T0 - 5 * DAY },
+    ]);
+    expect(lastMowLine(await renderTimer())).toEqual(['Last mow 5 days ago']);
+
+    __resetInProgressTimerStoreForTests();
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'leaf', startedAt: T0 - DAY, job: 'leaf_cleanup' },
+    ]);
+    expect(lastMowLine(await renderTimer())).toEqual([]);
+  });
+
   it('is omitted when there are no mows', async () => {
     const tree = await renderTimer(); // listMows resolves []
     expect(lastMowLine(tree)).toEqual([]);

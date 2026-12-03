@@ -12,6 +12,7 @@ import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import { formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
+import { isLeafCleanup } from '../mow/job';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
@@ -141,7 +142,14 @@ export default function HomeScreen({ navigation }: Props) {
       : streak > 0
         ? 'streakAtRisk'
         : 'streakLapsed';
-  const pill = STATUS_PILL[homeStatus];
+  // A week kept alive by leaf cleanup alone has a full ring but was not mowed:
+  // the pill says what was logged.
+  const onlyLeafThisWeek =
+    homeStatus === 'mowedThisWeek' &&
+    !hasMowInCurrentWeek(mows.filter((m) => !isLeafCleanup(m)), now);
+  const pill = onlyLeafThisWeek
+    ? { label: 'Leaves cleared this week', tone: 'positive' as const }
+    : STATUS_PILL[homeStatus];
 
   // The area THAT mow covered; the segment is dropped with no lawn drawn (or
   // when every zone it covered has since been deleted).
@@ -154,7 +162,9 @@ export default function HomeScreen({ navigation }: Props) {
   const duration = formatDuration(lastMow.durationSeconds);
   // The card is one button, so its label must carry the content (a bare
   // "open" label would hide the numbers from VoiceOver); the action is the hint.
-  const heroLabel = `Last mow ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
+  // The hero shows the newest session, which may be a leaf cleanup.
+  const lastIsLeaf = isLeafCleanup(lastMow);
+  const heroLabel = `${lastIsLeaf ? 'Last leaf cleanup' : 'Last mow'} ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
 
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const allTime: StatCell[] = [
@@ -177,7 +187,7 @@ export default function HomeScreen({ navigation }: Props) {
         >
           <Card style={styles.hero}>
             <View style={styles.heroMain}>
-              <Eyebrow>LAST MOW</Eyebrow>
+              <Eyebrow>{lastIsLeaf ? 'LAST LEAF CLEANUP' : 'LAST MOW'}</Eyebrow>
               <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
                 {duration}
               </Text>
@@ -192,7 +202,7 @@ export default function HomeScreen({ navigation }: Props) {
 
         {homeStatus === 'mowedThisWeek' && (
           <Button
-            label="Share last mow"
+            label={lastIsLeaf ? 'Share leaf cleanup' : 'Share last mow'}
             variant="primary"
             fullWidth
             onPress={() =>

@@ -55,6 +55,20 @@ describe('shortMowConfirmationTitle', () => {
   });
 });
 
+describe('shortMowConfirmationTitle - leaf cleanup', () => {
+  it('names the job being saved', () => {
+    expect(shortMowConfirmationTitle(120, 120, 'leaf_cleanup')).toBe(
+      'That was quick - save this 2m 0s leaf cleanup?',
+    );
+    expect(shortMowConfirmationTitle(150, 1200, 'leaf_cleanup')).toBe(
+      'You were paused for most of this one. Save 2 minutes of leaf cleanup?',
+    );
+    expect(shortMowConfirmationTitle(120, 120, 'mow')).toBe(
+      'That was quick - save this 2m 0s mow?',
+    );
+  });
+});
+
 describe('formatShortDuration', () => {
   it('renders minutes and seconds', () => {
     expect(formatShortDuration(100)).toBe('1m 40s');

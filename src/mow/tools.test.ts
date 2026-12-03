@@ -1,5 +1,10 @@
 import type { EquipmentType } from '../equipment/models';
-import { mostRecentToolTypes, normalizeToolTypes, rankToolUsage } from './tools';
+import {
+  mostRecentToolTypes,
+  normalizeToolTypes,
+  rankToolUsage,
+  sessionBadgeLabels,
+} from './tools';
 
 describe('normalizeToolTypes', () => {
   it('dedupes and forces canonical order', () => {
@@ -93,5 +98,18 @@ describe('rankToolUsage (most-used tool ranking)', () => {
   it('drops unknown values that survived into toolTypes (defensive)', () => {
     const mows = [m(['mower', 'jetpack' as EquipmentType]), m(['mower'])];
     expect(rankToolUsage(mows)).toEqual([{ type: 'mower', count: 2 }]);
+  });
+});
+
+describe('sessionBadgeLabels', () => {
+  it("a mow shows its tools' short labels in canonical order", () => {
+    expect(sessionBadgeLabels({ toolTypes: ['blower', 'mower'] })).toEqual(['Mow', 'Blow']);
+    expect(sessionBadgeLabels({})).toEqual([]);
+  });
+
+  it('a leaf cleanup shows its job and methods, never tools', () => {
+    expect(
+      sessionBadgeLabels({ job: 'leaf_cleanup', leafMethods: ['blower'], toolTypes: ['mower'] }),
+    ).toEqual(['Leaf cleanup', 'Blower']);
   });
 });

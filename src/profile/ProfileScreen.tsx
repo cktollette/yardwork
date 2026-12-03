@@ -7,6 +7,7 @@ import StatRing from '../components/StatRing';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
+import { isLeafCleanup } from '../mow/job';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { deriveStats } from '../stats/deriveStats';
@@ -128,7 +129,8 @@ export default function ProfileScreen({ navigation }: Props) {
     mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, property.zones) })),
     { areaSqFt, now: Date.now() },
   );
-  const lastMowStartedAt = mows.length > 0 ? mows[0].startedAt : null; // newest-first
+  // Newest-first. "Last mow" means a mow: a leaf cleanup is skipped.
+  const lastMowStartedAt = mows.find((m) => !isLeafCleanup(m))?.startedAt ?? null;
 
   return (
     <ScrollView

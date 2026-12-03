@@ -20,6 +20,8 @@ import { formatMowDate, formatTemp } from './format';
 import HocField from './HocField';
 import BagsField from './BagsField';
 import ToolTypePicker from './ToolTypePicker';
+import { JobPicker, LeafMethodPicker } from './JobPicker';
+import { leafMethodsOf, sessionJob, type LeafMethod, type SessionJob } from './job';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
 import ZonePicker, { type PickerZone } from './ZonePicker';
 import type { MowEdit } from './editMow';
@@ -32,6 +34,11 @@ import { buildShareCardModel, type ShareCardModel } from '../share/shareCardMode
 /** Order-insensitive equality for two type lists. */
 function sameTypes(a: EquipmentType[], b: EquipmentType[]): boolean {
   return a.length === b.length && a.every((t) => b.includes(t));
+}
+
+/** Order-insensitive equality for two leaf-method lists. */
+function sameMethods(a: LeafMethod[], b: LeafMethod[]): boolean {
+  return a.length === b.length && a.every((m) => b.includes(m));
 }
 
 /** Whole number with thousands separators, engine-independent (no Intl). */
@@ -61,6 +68,8 @@ export default function MowDetailScreen({ navigation, route }: Props) {
   const [hocInches, setHocInches] = useState<number | undefined>(undefined);
   const [clippingBags, setClippingBags] = useState<number | undefined>(undefined);
   const [toolTypes, setToolTypes] = useState<EquipmentType[]>([]);
+  const [job, setJob] = useState<SessionJob>('mow');
+  const [leafMethods, setLeafMethods] = useState<LeafMethod[]>([]);
   const [beforePhotoUri, setBeforePhotoUri] = useState<string | undefined>(undefined);
   const [afterPhotoUri, setAfterPhotoUri] = useState<string | undefined>(undefined);
   const [zones, setZones] = useState<PickerZone[]>([]);
@@ -107,6 +116,9 @@ export default function MowDetailScreen({ navigation, route }: Props) {
         const loadedTools = loaded.toolTypes ?? [];
         setToolTypes(loadedTools);
         initialToolsRef.current = loadedTools;
+        // Tolerant reads: a malformed job is a mow, unknown methods are dropped.
+        setJob(sessionJob(loaded));
+        setLeafMethods(leafMethodsOf(loaded));
         // Load the property's zones and seed the coverage selection. Tolerant:
         // absent zoneIds → all selected (whole lawn); present → those that still
         // exist; if every referenced zone is gone, fall back to all. This seed
@@ -133,6 +145,12 @@ export default function MowDetailScreen({ navigation, route }: Props) {
   const toggleTool = useCallback((type: EquipmentType) => {
     setToolTypes((prev) =>
       prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
+    );
+  }, []);
+
+  const toggleLeafMethod = useCallback((method: LeafMethod) => {
+    setLeafMethods((prev) =>
+      prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method],
     );
   }, []);
 
@@ -179,8 +197,21 @@ export default function MowDetailScreen({ navigation, route }: Props) {
       patch.notes = notes;
     }
 
+    // The job, only when it changed. applyMowEdit then drops the fields that
+    // belong to the other job (height of cut and tools, or the methods).
+    const isLeaf = job === 'leaf_cleanup';
+    if (job !== sessionJob(mow)) {
+      patch.job = job;
+    }
+
+    // Leaf methods: only on a leaf cleanup, and only when the selection changed.
+    if (isLeaf && !sameMethods(leafMethods, leafMethodsOf(mow))) {
+      patch.leafMethods = leafMethods;
+    }
+
     // Only include HOC when it actually changed; an explicit undefined clears it.
-    if (hocInches !== mow.hocInches) {
+    // Hidden (and so never sent) on a leaf cleanup.
+    if (!isLeaf && hocInches !== mow.hocInches) {
       patch.hocInches = hocInches;
     }
 
@@ -189,8 +220,8 @@ export default function MowDetailScreen({ navigation, route }: Props) {
       patch.clippingBags = clippingBags;
     }
 
-    // Only include tools when the selection actually changed.
-    if (!sameTypes(toolTypes, initialToolsRef.current)) {
+    // Only include tools when the selection actually changed (mows only).
+    if (!isLeaf && !sameTypes(toolTypes, initialToolsRef.current)) {
       patch.toolTypes = toolTypes;
     }
 
@@ -227,7 +258,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
       setBusy(false);
       Alert.alert("Couldn't save changes", 'Please check the values and try again.');
     }
-  }, [mow, busy, dateField, timeField, minutesField, notes, hocInches, clippingBags, toolTypes, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, navigation]);
+  }, [mow, busy, dateField, timeField, minutesField, notes, hocInches, clippingBags, toolTypes, job, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, navigation]);
 
   const handleDelete = useCallback(() => {
     if (!mow || busy) return;
@@ -359,9 +390,22 @@ export default function MowDetailScreen({ navigation, route }: Props) {
         </View>
       )}
 
-      <HocField value={hocInches} onChange={setHocInches} disabled={busy} />
+      <View style={styles.field}>
+        <Text style={styles.fieldLabel}>Job</Text>
+        <JobPicker selected={job} onChange={setJob} disabled={busy} />
+      </View>
 
-      <BagsField value={clippingBags} onChange={setClippingBags} disabled={busy} />
+      {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
+      {job === 'mow' && (
+        <HocField value={hocInches} onChange={setHocInches} disabled={busy} />
+      )}
+
+      <BagsField
+        value={clippingBags}
+        onChange={setClippingBags}
+        disabled={busy}
+        contents={job === 'leaf_cleanup' ? 'leaves' : 'clippings'}
+      />
 
       {/* Zone coverage — multi-zone lawns only (single-zone suppression). */}
       {zones.length >= 2 && (
@@ -376,15 +420,26 @@ export default function MowDetailScreen({ navigation, route }: Props) {
         </View>
       )}
 
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Tools (optional)</Text>
-        <ToolTypePicker
-          selected={toolTypes}
-          onToggle={toggleTool}
-          disabled={busy}
-          accessibilityLabel="Jobs done"
-        />
-      </View>
+      {job === 'leaf_cleanup' ? (
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Method</Text>
+          <LeafMethodPicker
+            selected={leafMethods}
+            onToggle={toggleLeafMethod}
+            disabled={busy}
+          />
+        </View>
+      ) : (
+        <View style={styles.field}>
+          <Text style={styles.fieldLabel}>Tools (optional)</Text>
+          <ToolTypePicker
+            selected={toolTypes}
+            onToggle={toggleTool}
+            disabled={busy}
+            accessibilityLabel="Jobs done"
+          />
+        </View>
+      )}
 
       <View style={styles.field}>
         <Text style={styles.fieldLabel}>Notes (optional)</Text>

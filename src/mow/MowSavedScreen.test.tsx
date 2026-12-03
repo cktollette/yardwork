@@ -418,3 +418,18 @@ describe('MowSavedScreen - failed read', () => {
     expect(tree.root.findByProps({ label: 'Done' })).toBeTruthy();
   });
 });
+
+describe('MowSavedScreen - leaf cleanup', () => {
+  it('celebrates a leaf cleanup by name, with the streak ring and its own share button', async () => {
+    mowRepository.listMows.mockResolvedValue([mow({ job: 'leaf_cleanup' })]);
+    const tree = await renderSaved();
+
+    expect(tree.root.findByType(StreakRing).props).toMatchObject({ value: 1, full: true });
+    const all = texts(tree);
+    expect(all).toContain('Leaf cleanup saved');
+    expect(all).not.toContain('Mow saved');
+    expect(all).toContain('Your streak starts now.');
+    expect(tree.root.findByProps({ label: 'Share leaf cleanup' }).props.variant).toBe('primary');
+    expect(tree.root.findAllByProps({ label: 'Share mow' })).toHaveLength(0);
+  });
+});
