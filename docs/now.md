@@ -9,6 +9,20 @@ answered. Tracks run in parallel in separate daily sessions; stay inside your tr
 App track sessions run three times a day (5:41, 13:41, 21:41 Central) as of 2026-12-02, at Kent's
 request, to move the redesign faster. One item per run.
 
+SATURDAY BUILD PUSH (Kent, 2026-12-03): "wait til Saturday but let's add as much as possible to
+the Saturday build." Until the scheduled build on Saturday 2026-12-05 13:17 UTC:
+- Do not trigger a build by hand. Saturday's run is the build.
+- A run may take a second item when the first is merged with green CI and a clean review. The
+  review and test rules do not loosen: nothing merges half-built to make the build.
+- Order for this push: the native batch first (item 5, then item 6: native changes can only
+  ship with a build, and this is the build), then phase 3, then phase 4.
+- Stop merging app files after the Friday 21:41 Central run, so Saturday's build is what was
+  reviewed, not what was mid-flight.
+- Every merged item gets its device checks listed below under "Shipped since the last digest",
+  most risky first: Kent has about 15 minutes for the whole build.
+- This block expires with Saturday's build. The first run after it deletes the block and goes
+  back to one item per run.
+
 TestFlight builds: `.github/workflows/testflight.yml`. Runs Saturdays 13:17 UTC when app files
 changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
