@@ -12,12 +12,23 @@ changed since the last EAS build, or on demand (Actions tab, or
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
 1. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
-   privacy label change on 2026-12-02 (D-093). BLOCKED on one thing: the privacy policy update
-   from the site track (site item 1; the live policy still says "No analytics. No crash
-   reporting."). The policy merges before the analytics build ships. Scope approved: anonymous
-   usage events and crash data, not linked to identity, not used for tracking, no name, email,
-   address, or precise location. The event that matters: mow saved. Target: mows per active user
-   per month becomes measurable. Native dependency, so batch it with the queued native work.
+   privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
+   covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
+   linked to identity, not used for tracking, no name, email, address, or precise location. The
+   event that matters: mow saved. Target: mows per active user per month becomes measurable.
+   Native dependency, so batch it with the queued native work.
+   The build must match what `site/privacy.html` now promises. If any of these cannot hold, change
+   the policy first (site track), then ship:
+   - Never call `identify`; the only ID is the SDK's random per-install anonymous ID. No IDFA, no
+     App Tracking Transparency prompt.
+   - Event properties are counts and categories only (job type, has photo, tool count). No free
+     text, no photo data, no lawn geometry, no coordinates, no address or city.
+   - GeoIP off in the SDK config, so no location is derived from IP. The project already discards
+     client IPs (`anonymize_ips` on, checked 2026-12-02) and is US-hosted (`us.i.posthog.com`).
+   - No session replay, no autocapture of touches or text. Explicit events and screen names only.
+   - Device details sent are limited to model, iOS version, app version and build, language, and
+     time zone.
+   - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
 2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
 3. Implement the Home screen spec: `docs/design/home.md` (Figma linked there). JS only, no native
@@ -51,6 +62,12 @@ Shipped since the last digest (in build 15):
   Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
   are told apart by send date for now.
 
+- Site: privacy policy rewritten for analytics and crash reports (D-093), effective 2026-12-02,
+  live on getklippa.com/privacy.html. It also now says two things the old policy left out and the
+  app already does: saving a mow sends the lawn-center coordinate to OpenWeather for the weather
+  stamp, and address search text goes to Mapbox. Contact now covers emails from Send feedback
+  (D-092). "No analytics" and "No crash reporting" are gone from the do-not list; never sold stays.
+
 Reading tester feedback: Kent connected klippaapp@gmail.com as a second Gmail connector on
 2026-12-02 (read confirmed that day in a live session; not yet confirmed in a scheduled run). Two
 Gmail connectors are attached, so pick the one whose tool description says "Account address:
@@ -59,19 +76,21 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
-1. Privacy policy update on the site covering first-party product analytics and crash reports,
-   ready before the app track ships analytics. Keep the never-sold commitment.
-   In the same edit, add one sentence to Contact: if you email us (including from the app's Send
-   feedback row) we receive your email address and use it only to reply (D-092).
-2. Privacy trust page on getklippa.com (backlog, v1, S).
-3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Follow the
+1. Privacy trust page on getklippa.com (backlog, v1, S). Plain-language summary that links to the
+   policy; reuse the wording in `site/privacy.html` so the two never disagree.
+2. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Follow the
    format and the system decisions in `docs/design/home.md`; add frames to the same Figma file.
-4. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
+3. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
 
 ## Recommended adds (for the digest)
 
 - Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1, S.
   Leaf cleanup covers about six weeks; this covers the rest of winter.
+
+- Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar: it
+  is a trust setting, not a mow feature, so it is listed here on purpose rather than slipped in.
+  v1, S. Why: the new policy has to say deleting the app is the only way to stop collection, which
+  is the weakest line in it for an audience that picks Klippa over store-owned apps.
 
 Market scan 2026-12-01 (monthly). Forum and Reddit threads could not be read this run, so
 nothing below rests on them.
