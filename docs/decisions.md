@@ -28,3 +28,11 @@ One line per decision: number, date, the call, reversibility. History before D-0
   tracking. Reverses the "No analytics. No crash reporting." stance; the privacy policy changes
   before the build ships. Data is still never sold. Reason: the one metric is unmeasurable
   without it. Reversible: easy (remove the SDK, restore the label).
+- **D-094** (2026-12-02): Kent ruled the September Home design is the base (Figma
+  ozY93vYzJDWc5RFf2V29aY, project doc `claude/phase2-home-design-handoff.md`): `#F4F4F5` ground
+  with borderless white cards, last mow as the hero with the streak as a corner ring, floating
+  translucent pill tab bar, raised MOW button retired. Supersedes D-091 where they conflict
+  (white ground, bordered cards, streak-only hero, ink tab bar with a ringed MOW button). D-091
+  was written without the September handoff, which was never logged in the repo. Kept from D-091:
+  one filled action that swaps with the week, a status in every state, the `track` token, the
+  gated sq ft stat. Reversible: costly once built (touches every screen).

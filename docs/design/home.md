@@ -1,6 +1,7 @@
 # Home screen spec
 
-Status: ready to build (design track, 2026-12-01). Pillar: Prove. Tier: everything on Home is free.
+Status: ON HOLD, do not build (2026-12-02, D-094). Kent ruled the September design is the base;
+this spec is being rewritten to match it. See `docs/now.md`. Was: ready to build (2026-12-01). Pillar: Prove. Tier: everything on Home is free.
 Implements audit PR 2.2 for Home (`docs/design-audit.md` section 2) and closes the six open
 questions from September.
 
