@@ -28,6 +28,9 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - No session replay, no autocapture of touches or text. Explicit events and screen names only.
    - Device details sent are limited to model, iOS version, app version and build, language, and
      time zone.
+   - Nothing from Apple Health (steps, distance, energy) in any event or crash report.
+   - Crash reports carry no logged content: no notes text, no file paths with photo names, no
+     coordinates in error messages. Scrub before send.
    - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
 2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
    toward the streak. Track, v1, S.
@@ -62,10 +65,12 @@ Shipped since the last digest (in build 15):
   Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
   are told apart by send date for now.
 
-- Site: privacy policy rewritten for analytics and crash reports (D-093), effective 2026-12-02,
-  live on getklippa.com/privacy.html. It also now says two things the old policy left out and the
-  app already does: saving a mow sends the lawn-center coordinate to OpenWeather for the weather
-  stamp, and address search text goes to Mapbox. Contact now covers emails from Send feedback
+- Site, not the app build: privacy policy rewritten for analytics and crash reports (D-093),
+  effective 2026-12-02, at getklippa.com/privacy.html once Cloudflare Pages deploys `main`. It
+  also now says what the old policy left out and the app or site already does: saving a mow sends
+  the lawn-center coordinate to OpenWeather for the weather stamp, address search text goes to
+  Mapbox, Apple Health is read on device only, and the signup form stores country and browser type
+  next to the email. Contact now covers emails from Send feedback
   (D-092). "No analytics" and "No crash reporting" are gone from the do-not list; never sold stays.
 
 Reading tester feedback: Kent connected klippaapp@gmail.com as a second Gmail connector on
