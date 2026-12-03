@@ -2,7 +2,7 @@ import { NavigationContainer, type InitialState } from '@react-navigation/native
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { Alert, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import MowTimerScreen from '../mow/MowTimerScreen';
 import { start } from '../mow/mowSegments';
 import { saveTimerState } from '../mow/timerStorage';
@@ -134,9 +134,40 @@ describe('RootTabs - floating tab bar', () => {
       left: 12,
       right: 12,
       bottom: 16, // NOT lifted by the 34pt bottom safe-area inset
-      backgroundColor: 'rgba(255, 255, 255, 0.96)',
     });
     expect(TAB_BAR_CLEARANCE).toBe(110);
+  });
+
+  it('has a translucent surface: a blur under a 72 percent white wash, clipped to the pill', async () => {
+    await renderTabs();
+    const bar = host('floating-tab-bar')[0];
+    // The bar itself is not clipped and has no fill, so its shadow survives.
+    const barStyle = StyleSheet.flatten(bar.props.style);
+    expect(barStyle.overflow).toBeUndefined();
+    expect(barStyle.backgroundColor).toBeUndefined();
+    expect(barStyle.shadowOpacity).toBeGreaterThan(0);
+
+    const blur = tree.root.findAll((n) => n.props.testID === 'floating-tab-bar-blur')[0];
+    expect(blur.props.intensity).toBe(60);
+    expect(blur.props.tint).toBe('light');
+
+    // The clipped layer: first child of the bar, radius 32, inert.
+    const surface = bar.children[0] as ReactTestInstance;
+    expect(StyleSheet.flatten(surface.props.style)).toMatchObject({
+      position: 'absolute',
+      borderRadius: 32,
+      overflow: 'hidden',
+    });
+    expect(surface.props.pointerEvents).toBe('none');
+    expect(surface.props.accessibilityElementsHidden).toBe(true);
+    const washes = surface.findAll(
+      (n) =>
+        typeof n.type === 'string' &&
+        StyleSheet.flatten(n.props.style)?.backgroundColor === 'rgba(255, 255, 255, 0.72)',
+    );
+    expect(washes.length).toBeGreaterThan(0);
+    // Still five tabs, all pressable.
+    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && typeof n.type === 'string')).toHaveLength(5);
   });
 
   it('active tab: primaryTint capsule (radius 26), semibold primary 11pt label; inactive: medium ink', async () => {

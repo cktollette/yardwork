@@ -4,6 +4,25 @@ import type { Mow, Property } from '../mow/models';
 import ProfileScreen from './ProfileScreen';
 
 // Run the focus effect once, like a mount effect, without a real navigator.
+// The binary's version and build number. Null (as on a platform that reports
+// none) unless a test sets them; reset before each test.
+const mockApplication: { nativeApplicationVersion: string | null; nativeBuildVersion: string | null } = {
+  nativeApplicationVersion: null,
+  nativeBuildVersion: null,
+};
+jest.mock('expo-application', () => ({
+  get nativeApplicationVersion() {
+    return mockApplication.nativeApplicationVersion;
+  },
+  get nativeBuildVersion() {
+    return mockApplication.nativeBuildVersion;
+  },
+}));
+beforeEach(() => {
+  mockApplication.nativeApplicationVersion = null;
+  mockApplication.nativeBuildVersion = null;
+});
+
 jest.mock('@react-navigation/native', () => ({
   useFocusEffect: (cb: () => void | (() => void)) => {
     const React = require('react');
@@ -178,6 +197,19 @@ describe('send feedback', () => {
     expect(decodeURIComponent(url)).toMatch(/Klippa [\d.]+ - (iOS|Android) \S+$/);
     expect(alert).not.toHaveBeenCalled();
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it('puts the version and build number of the installed binary in the diagnostics line', async () => {
+    mockApplication.nativeApplicationVersion = '1.0.0';
+    mockApplication.nativeBuildVersion = '18';
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    const tree = await render();
+    await act(async () => {
+      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+    });
+    expect(decodeURIComponent(openURL.mock.calls[0][0])).toMatch(
+      /Klippa 1\.0\.0 \(18\) - (iOS|Android) \S+$/,
+    );
   });
 
   it('tells the user the address when no mail app can open the link', async () => {

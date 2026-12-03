@@ -19,7 +19,7 @@ export const colors = {
   outline: '#D1D0D2',        // outline pills, unselected chips, secondary button edge
   stripeLight: '#94C9AB',    // light mowing stripe (LawnArt, Mow tab disc)
   lawnFill: '#B9C7C0',       // flat lawn outline fill (Profile avatar)
-  tabBarSurface: 'rgba(255, 255, 255, 0.96)', // floating tab bar fill until expo-blur lands
+  tabBarSurface: 'rgba(255, 255, 255, 0.72)', // floating tab bar: white wash over the blur
   textSecondary: '#57545C',  // ink-derived ~70%, replaces #6b7280 #4b5563 #374151
   textMuted: '#8B888F',      // ink-derived ~45%, replaces #9ca3af
   border: '#E2DDD5',         // legacy warm hairline. Loses consumers as screens migrate to the

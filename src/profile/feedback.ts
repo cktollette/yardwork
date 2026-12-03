@@ -13,17 +13,33 @@ export const FEEDBACK_EMAIL = 'klippaapp@gmail.com';
 export const FEEDBACK_SUBJECT = 'Klippa feedback';
 
 export interface FeedbackContext {
-  /** Marketing version from app.json, e.g. "1.0.0". */
+  /** Marketing version, e.g. "1.0.0". */
   appVersion: string;
+  /**
+   * Build number of the installed binary, e.g. "18". Absent when the platform
+   * does not report one; the line then carries the version alone.
+   */
+  buildNumber?: string | null;
   /** Platform name as shown to the user, e.g. "iOS". */
   osName: string;
   /** OS version, e.g. "18.2". */
   osVersion: string;
 }
 
-/** One diagnostics line: "Klippa 1.0.0 - iOS 18.2". Visible to the user before they send. */
-export function feedbackDiagnosticsLine({ appVersion, osName, osVersion }: FeedbackContext): string {
-  return `Klippa ${appVersion} - ${osName} ${osVersion}`;
+/**
+ * One diagnostics line: "Klippa 1.0.0 (18) - iOS 18.2". Visible to the user
+ * before they send. The build number tells TestFlight builds of the same
+ * version apart; without one the line reads "Klippa 1.0.0 - iOS 18.2".
+ */
+export function feedbackDiagnosticsLine({
+  appVersion,
+  buildNumber,
+  osName,
+  osVersion,
+}: FeedbackContext): string {
+  const build = typeof buildNumber === 'string' ? buildNumber.trim() : '';
+  const version = build ? `${appVersion} (${build})` : appVersion;
+  return `Klippa ${version} - ${osName} ${osVersion}`;
 }
 
 /**

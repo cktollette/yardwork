@@ -41,9 +41,9 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
 4. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-5. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
-   in the feedback line, and item 6 if it is ready. (The app icon and the splash left this batch
-   on 2026-12-03 at Kent's request, PR #104: they add no native dependency.)
+5. Native batch: DONE except analytics. `expo-blur` (tab bar) and `expo-application` (build
+   number in the feedback line) merged in PR #107; the app icon and splash in PR #104. What is
+   left of the batch is item 6, which should make Saturday's build if it can.
 6. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
    privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
    covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
@@ -79,6 +79,20 @@ Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed
 
 Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet; the next
 build is Saturday's, or run the workflow by hand):
+
+- Translucent tab bar and the build number in feedback (PR #107). RISKY UI CHANGE, look at the
+  tab bar first: its look cannot be judged without a phone. The floating tab bar is now a
+  blur of whatever scrolls beneath it under a 72 percent white wash (was 96 percent white),
+  per the redesign spec. Two NEW NATIVE MODULES (`expo-blur`, `expo-application`), so this is
+  also the first build that proves they compile: if Saturday's EAS build fails, start here.
+  The feedback email's diagnostics line now reads `Klippa 1.0.0 (18) - iOS 18.2`, with the
+  build number read from the installed binary. Verified by types, 915 unit tests, CI, and an
+  independent review. Never run on a phone. Check on device: scroll Log or Home under the tab
+  bar (content should show through softly, labels must stay readable over a photo or a dark
+  row); the bar's shadow (it may read heavier or show through the bar now that the bar is
+  translucent); the blur strength, which is a guessed starting value
+  (`TAB_BAR_BLUR_INTENSITY` 60 for the spec's 26 pt); Settings > Accessibility > Reduce
+  Transparency on (the bar should turn solid); and Send feedback shows the build number.
 
 - New app icon and launch screen (PR #104), pulled forward at Kent's request on 2026-12-03.
   The icon is the delivered green icon (`assets/brand/app-icon-green-1024.png`: white K with
