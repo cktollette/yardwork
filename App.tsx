@@ -8,11 +8,13 @@ import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
 import GarageScreen from './src/equipment/GarageScreen';
 import LawnDrawScreen from './src/lawn/LawnDrawScreen';
 import MowDetailScreen from './src/mow/MowDetailScreen';
+import MowSavedScreen from './src/mow/MowSavedScreen';
 import type { RootStackParamList } from './src/mow/navigation';
 import SaveMowScreen from './src/mow/SaveMowScreen';
 import { useInProgressTimer } from './src/mow/useInProgressTimer';
 import { initialNavigationState } from './src/navigation/initialState';
 import RootTabs from './src/navigation/RootTabs';
+import { pushedScreenHeaderOptions } from './src/navigation/screenHeader';
 import StatsScreen from './src/stats/StatsScreen';
 import { colors } from './src/theme';
 
@@ -49,12 +51,10 @@ export default function App() {
       <NavigationContainer initialState={initialState}>
         {/* Root stack: the tabs are the base screen (the Mow timer is one of
             them); Save mow, Mow detail, and the full-screen lawn editor push
-            ABOVE the tabs, covering the tab bar.
-            headerBackButtonDisplayMode "minimal" => chevron-only back buttons,
-            so pushed screens don't inherit a stale text label. */}
-        <Stack.Navigator
-          screenOptions={{ headerBackButtonDisplayMode: 'minimal' }}
-        >
+            ABOVE the tabs, covering the tab bar. Every pushed screen takes
+            the Header/Title look (chevron-only back, centered 17 semibold
+            title, flat on the ground) from one shared options object. */}
+        <Stack.Navigator screenOptions={pushedScreenHeaderOptions}>
           <Stack.Screen
             name="Tabs"
             component={RootTabs}
@@ -68,7 +68,15 @@ export default function App() {
           <Stack.Screen
             name="SaveMow"
             component={SaveMowScreen}
-            options={{ title: 'Save Mow' }}
+            options={{ title: 'Save mow' }}
+          />
+          {/* Shown once after a save. No header and no swipe back: the only
+              ways out are Share mow and Done, so the flow cannot land back on
+              a Save form whose mow is already saved. */}
+          <Stack.Screen
+            name="MowSaved"
+            component={MowSavedScreen}
+            options={{ headerShown: false, gestureEnabled: false }}
           />
           <Stack.Screen
             name="MowDetail"

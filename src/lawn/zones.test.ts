@@ -1,4 +1,9 @@
-import { coveredAreaSqFt, defaultZoneName, totalAreaSqFt } from './zones';
+import {
+  coverageSummary,
+  coveredAreaSqFt,
+  defaultZoneName,
+  totalAreaSqFt,
+} from './zones';
 import { computeAreaSqFt } from './area';
 import { deriveStats } from '../stats/deriveStats';
 import type { Position, Zone } from '../mow/models';
@@ -91,5 +96,37 @@ describe('stats gate via zone sum', () => {
     const s = deriveStats([mow], { areaSqFt: totalAreaSqFt([zone(6000)]), now: NOW });
     expect(s.lifetimeAreaSqFt).toBe(6000);
     expect(s.sqFtPerMinute).toBeCloseTo(200, 10);
+  });
+});
+
+describe('coverageSummary', () => {
+  const LAWN = [
+    { id: 'z1', name: 'Front', areaSqFt: 2100 },
+    { id: 'z2', name: 'Back', areaSqFt: 3000 },
+    { id: 'z3', name: 'Side', areaSqFt: 1100 },
+  ];
+
+  it('reads Whole lawn and the total area when every zone is selected', () => {
+    expect(coverageSummary(LAWN, ['z1', 'z2', 'z3'])).toBe('Whole lawn - 6,200 sq ft');
+    expect(coverageSummary([LAWN[0]], ['z1'])).toBe('Whole lawn - 2,100 sq ft');
+  });
+
+  it('joins a subset by name in lawn order with its combined area', () => {
+    expect(coverageSummary(LAWN, ['z3', 'z1'])).toBe('Front, Side - 3,200 sq ft');
+    expect(coverageSummary(LAWN, ['z2'])).toBe('Back - 3,000 sq ft');
+  });
+
+  it('is null with no lawn drawn, or when nothing is selected', () => {
+    expect(coverageSummary([], [])).toBeNull();
+    expect(coverageSummary(LAWN, [])).toBeNull();
+  });
+
+  it('drops only the area segment when the selection has no usable area', () => {
+    const noArea = [
+      { id: 'z1', name: 'Front', areaSqFt: 0 },
+      { id: 'z2', name: 'Back', areaSqFt: Number.NaN },
+    ];
+    expect(coverageSummary(noArea, ['z1', 'z2'])).toBe('Whole lawn');
+    expect(coverageSummary(noArea, ['z2'])).toBe('Back');
   });
 });

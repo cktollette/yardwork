@@ -8,13 +8,9 @@ jest.mock('./asyncStorageRepositories', () => ({
   propertyRepository: { getOrCreateDefault: jest.fn() },
 }));
 
-// The third-mow "trace your lawn" nudge is unrelated to this feature; stub it
-// so shouldPromptAfterMow never fires and save follows the plain navigate path.
-jest.mock('../lawn/prompts', () => ({
-  hasLawn: jest.fn(() => false),
-  isThirdMowPromptDismissed: jest.fn(),
-  dismissThirdMowPrompt: jest.fn(),
-  shouldPromptAfterMow: jest.fn(() => false),
+// Pushed screen with a native header; it only needs the bottom inset.
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
 
 // Weather + activity capture are fire-and-forget; mock them so we can assert
@@ -39,8 +35,6 @@ jest.mock('./ZonePicker', () => ({
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { mowRepository, propertyRepository } = require('./asyncStorageRepositories');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { isThirdMowPromptDismissed } = require('../lawn/prompts');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { captureWeatherForMow } = require('../weather/captureWeatherForMow');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -82,7 +76,7 @@ async function renderSaveWith(d: DraftMow): Promise<ReactTestRenderer> {
 
 async function pressSave(tree: ReactTestRenderer): Promise<void> {
   await act(async () => {
-    tree.root.findByProps({ label: 'Save' }).props.onPress();
+    tree.root.findByProps({ label: 'Save mow' }).props.onPress();
   });
 }
 
@@ -107,7 +101,6 @@ beforeEach(() => {
   // Echo the saved payload back with an id, so `saved` carries the timer window.
   mowRepository.saveMow.mockImplementation(async (input: object) => ({ ...input, id: 'mow-1' }));
   propertyRepository.getOrCreateDefault.mockResolvedValue({ id: 'prop-1', zones: [] });
-  isThirdMowPromptDismissed.mockResolvedValue(true);
   captureWeatherForMow.mockResolvedValue(undefined);
   captureActivityForMow.mockResolvedValue(undefined);
 });
@@ -314,7 +307,7 @@ describe('SaveMowScreen — best-effort weather capture', () => {
     await pressSave(tree);
 
     // Save still finished and navigated on, despite capture hanging forever.
-    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
   });
 });
 
@@ -346,33 +339,200 @@ describe('SaveMowScreen — best-effort activity capture', () => {
     const tree = await renderSave(600);
     await pressSave(tree);
 
-    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
   });
 });
 
-describe('SaveMowScreen - leaving the flow never stacks a second Tabs route', () => {
-  it('a save pops to the existing Tabs route on the Log tab (popTo, not navigate)', async () => {
+describe('SaveMowScreen - after a save', () => {
+  it('replaces itself with Mow saved for the new mow (not the Log, no second Tabs route)', async () => {
     const tree = await renderSave(600);
     await pressSave(tree);
 
-    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
-    // navigate('Tabs', ...) from a pushed screen would push a duplicate Tabs.
-    expect(navigation.navigate).not.toHaveBeenCalledWith('Tabs', expect.anything());
+    expect(navigation.replace).toHaveBeenCalledTimes(1);
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+    expect(navigation.popTo).not.toHaveBeenCalled();
+    expect(navigation.navigate).not.toHaveBeenCalled();
+    // The trace-your-lawn nudge now belongs to Mow saved's Done.
+    expect(Alert.alert).not.toHaveBeenCalled();
   });
 
-  it('"Not now" on the trace-your-lawn nudge also pops to the Log tab', async () => {
-    // eslint-disable-next-line @typescript-eslint/no-var-requires
-    const prompts = require('../lawn/prompts');
-    prompts.shouldPromptAfterMow.mockReturnValueOnce(true);
+  it('reads Saving... (ASCII) with every input disabled while the write is in flight', async () => {
+    let finish!: (mow: object) => void;
+    mowRepository.saveMow.mockReturnValue(new Promise((resolve) => (finish = resolve)));
     const tree = await renderSave(600);
     await pressSave(tree);
 
-    const calls = (Alert.alert as jest.Mock).mock.calls;
-    const buttons = calls[calls.length - 1][2] as { text: string; onPress: () => void }[];
-    expect(navigation.popTo).not.toHaveBeenCalled(); // waits for the choice
-    buttons.find((b) => b.text === 'Not now')!.onPress();
+    const saving = tree.root.findByProps({ label: 'Saving...' });
+    expect(saving.props.disabled).toBe(true);
+    expect(tree.root.findByProps({ label: 'Discard' }).props.disabled).toBe(true);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Mow notes' }).props.editable).toBe(false);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Add clippings bags' }).props.disabled).toBe(true);
+    expect(tree.root.findByType('PhotoSlots' as never).props.disabled).toBe(true);
+    expect(navigation.replace).not.toHaveBeenCalled();
 
-    expect(navigation.popTo).toHaveBeenCalledWith('Tabs', { screen: 'Log' });
-    expect(navigation.navigate).not.toHaveBeenCalledWith('Tabs', expect.anything());
+    await act(async () => finish({ id: 'mow-1' }));
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+  });
+
+  it('a failed write alerts and leaves the form open and usable', async () => {
+    mowRepository.saveMow.mockRejectedValue(new Error('disk full'));
+    const tree = await renderSave(600);
+    await pressSave(tree);
+
+    expect(Alert.alert).toHaveBeenCalledWith('Could not save mow', 'Please try again.');
+    expect(navigation.replace).not.toHaveBeenCalled();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(tree.root.findByProps({ label: 'Save mow' }).props.disabled).toBe(false);
+  });
+});
+
+describe('SaveMowScreen - layout and copy', () => {
+  const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
+  const texts = (tree: ReactTestRenderer): string[] =>
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'Text')
+      .map((n) => [n.props.children].flat().join(''));
+
+  it('one primary Save mow and a text Discard', async () => {
+    const tree = await renderSave(600);
+    expect(tree.root.findByProps({ label: 'Save mow' }).props.variant).toBe('primary');
+    expect(tree.root.findByProps({ label: 'Discard' }).props.variant).toBe('text');
+  });
+
+  it('labels the optional rows without "(optional)"; the card eyebrow carries it', async () => {
+    const tree = await renderSave(600);
+    const all = texts(tree);
+    for (const label of ['OPTIONAL DETAILS', 'Height of cut', 'Clippings bags', 'Tools', 'Notes']) {
+      expect(all).toContain(label);
+    }
+    expect(json(tree)).not.toContain('(optional)');
+    expect(tree.root.findByProps({ accessibilityLabel: 'Mow notes' }).props.placeholder).toBe(
+      'How did it go?',
+    );
+    // ASCII only (the photo card is mocked out here and pinned in its own test).
+    expect(/[^\x00-\x7F]/.test(json(tree))).toBe(false);
+  });
+
+  it('only shows the Zones covered row with 2 or more zones', async () => {
+    expect(texts(await renderSave(600))).not.toContain('Zones covered');
+    propertyRepository.getOrCreateDefault.mockResolvedValue({
+      id: 'prop-1',
+      zones: [
+        { id: 'z1', name: 'Front', areaSqFt: 100 },
+        { id: 'z2', name: 'Back', areaSqFt: 100 },
+      ],
+    });
+    expect(texts(await renderSave(600))).toContain('Zones covered');
+  });
+});
+
+describe('SaveMowScreen - summary card', () => {
+  const LAWN = {
+    id: 'prop-1',
+    zones: [
+      { id: 'z1', name: 'Front', areaSqFt: 2100 },
+      { id: 'z2', name: 'Back', areaSqFt: 3000 },
+      { id: 'z3', name: 'Side', areaSqFt: 1100 },
+    ],
+  };
+  const meta = (tree: ReactTestRenderer) =>
+    tree.root
+      .findAll((n) => typeof n.type === 'string' && n.props.testID === 'save-mow-meta')
+      .map((n) => n.props.children);
+  const texts = (tree: ReactTestRenderer): string[] =>
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'Text')
+      .map((n) => [n.props.children].flat().join(''));
+
+  it('heads the card with the mow day and shows the duration at the hero size', async () => {
+    // Local-time start so the heading holds in any test timezone.
+    const startedAt = new Date(2026, 10, 28, 9, 14).getTime();
+    const tree = await renderSaveWith({
+      startedAt,
+      endedAt: startedAt + 2538 * 1000,
+      durationSeconds: 2538,
+    });
+    expect(texts(tree)).toContain('NOV 28 - SATURDAY');
+    const duration = tree.root.findAll(
+      (n) => (n.type as unknown) === 'Text' && n.props.children === '42:18',
+    )[0];
+    expect(duration.props.style).toMatchObject({ fontSize: 40, fontWeight: '700' });
+  });
+
+  it('reads Whole lawn and the total area when every zone is selected', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(LAWN);
+    expect(meta(await renderSave(600))).toEqual(['Whole lawn - 6,200 sq ft']);
+  });
+
+  it('reads the selected zone names and their combined area for a subset', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(LAWN);
+    const tree = await renderSave(600);
+    act(() => tree.root.findByType('ZonePicker' as never).props.onToggle('z2')); // drop Back
+    expect(meta(tree)).toEqual(['Front, Side - 3,200 sq ft']);
+  });
+
+  it('omits the meta line entirely with no lawn drawn', async () => {
+    const tree = await renderSave(600); // zones: []
+    expect(meta(tree)).toEqual([]);
+    expect(JSON.stringify(tree.toJSON())).not.toContain('sq ft');
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Whole lawn');
+  });
+});
+
+describe('SaveMowScreen - height of cut and bags steppers', () => {
+  const press = (tree: ReactTestRenderer, label: string) =>
+    act(() => tree.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  const has = (tree: ReactTestRenderer, label: string) =>
+    tree.root.findAllByProps({ accessibilityLabel: label }).length > 0;
+  const savedPayload = (): Record<string, unknown> =>
+    (mowRepository.saveMow as jest.Mock).mock.calls[0][0];
+
+  it('HOC: Set seeds the default, the stepper moves by 0.25, and the value saves', async () => {
+    const tree = await renderSave(600);
+    expect(has(tree, 'Set height of cut')).toBe(true);
+
+    press(tree, 'Set height of cut'); // 3"
+    expect(has(tree, 'Set height of cut')).toBe(false);
+    expect(has(tree, 'Height of cut 3"')).toBe(true);
+    press(tree, 'Decrease height of cut'); // 2.75"
+    press(tree, 'Decrease height of cut'); // 2.5"
+    press(tree, 'Increase height of cut'); // 2.75"
+    expect(has(tree, 'Height of cut 2.75"')).toBe(true);
+
+    await pressSave(tree);
+    expect(savedPayload()).toEqual(expect.objectContaining({ hocInches: 2.75 }));
+  });
+
+  it('HOC: prefills from the last mow, and Clear returns it to unset (omitted on save)', async () => {
+    mowRepository.listMows.mockResolvedValue([{ id: 'm0', startedAt: 1, hocInches: 0.75 }]);
+    const tree = await renderSave(600);
+    expect(has(tree, 'Height of cut 0.75"')).toBe(true);
+
+    press(tree, 'Clear height of cut');
+    expect(has(tree, 'Set height of cut')).toBe(true);
+
+    await pressSave(tree);
+    expect('hocInches' in savedPayload()).toBe(false);
+  });
+
+  it('bags: Add becomes a stepper, steps by one, and Clear returns to Add', async () => {
+    const tree = await renderSave(600);
+    press(tree, 'Add clippings bags'); // 1
+    expect(has(tree, 'Add clippings bags')).toBe(false);
+    press(tree, 'Increase clippings bags'); // 2
+    expect(has(tree, 'Clippings bags 2 bags')).toBe(true);
+
+    press(tree, 'Clear clippings bags');
+    expect(has(tree, 'Add clippings bags')).toBe(true);
+
+    await pressSave(tree);
+    expect('clippingBags' in savedPayload()).toBe(false);
+  });
+
+  it('the HOC info alert stays reachable from the row', async () => {
+    const tree = await renderSave(600);
+    press(tree, 'About height of cut');
+    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Height of cut');
+    expect(mowRepository.saveMow).not.toHaveBeenCalled();
   });
 });

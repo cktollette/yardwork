@@ -1,0 +1,67 @@
+import type { StatCell } from '../components/StatRow';
+import { coveredAreaSqFt } from '../lawn/zones';
+import { bestPaceYetSqFtPerMinute } from '../share/shareCardModel';
+import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
+import { formatDuration } from './format';
+import type { Mow, Zone } from './models';
+
+/**
+ * Pure view-model for the Mow saved screen. No UI, no I/O: given the saved mow,
+ * the full mow history (which includes it), the lawn's zones, and the current
+ * time, it returns everything the screen shows. `now` is injected so the streak
+ * math is deterministic.
+ */
+export interface MowSavedModel {
+  /** The CURRENT week streak after this save. */
+  streak: number;
+  /** Binary ring, by the same rule Home uses: full when the current week has a mow. */
+  ringFull: boolean;
+  /** The one line of copy under the title. */
+  line: string;
+  /** e.g. "Best pace yet - 147 sq ft/min", or null when this is not a new best. */
+  bestPaceLabel: string | null;
+  /** 1 to 3 cells: time always; sq ft and miles only when their data exists. */
+  cells: StatCell[];
+}
+
+/** The line under "Mow saved" for a given current streak. */
+export function mowSavedLine(streak: number): string {
+  // An old-dated mow (e.g. a recovered one) can leave the current streak at 0.
+  if (streak <= 0) return 'Logged. Mow this week to start a streak.';
+  if (streak === 1) return 'Your streak starts now.';
+  return `${streak} weeks in a row. Your lawn is on a run.`;
+}
+
+export function buildMowSavedModel(
+  mow: Mow,
+  allMows: Mow[],
+  zones: Zone[],
+  now: number,
+): MowSavedModel {
+  const streak = deriveStats(allMows, { now }).currentStreakWeeks;
+
+  const cells: StatCell[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
+  // The area THIS mow covered; omitted with no lawn drawn (or when every zone
+  // it covered has since been deleted).
+  const area = coveredAreaSqFt(mow.zoneIds, zones);
+  if (area > 0) {
+    cells.push({ value: Math.round(area).toLocaleString('en-US'), label: 'sq ft' });
+  }
+  // Activity is captured in the background after the save, so it is normally
+  // absent the first time this screen renders.
+  const miles = mow.activity?.distanceMi;
+  if (typeof miles === 'number' && Number.isFinite(miles)) {
+    cells.push({ value: miles.toFixed(1), label: 'miles' });
+  }
+
+  const bestPace = bestPaceYetSqFtPerMinute(mow, zones, allMows);
+
+  return {
+    streak,
+    ringFull: hasMowInCurrentWeek(allMows, now),
+    line: mowSavedLine(streak),
+    bestPaceLabel:
+      bestPace !== null ? `Best pace yet - ${Math.round(bestPace)} sq ft/min` : null,
+    cells,
+  };
+}
