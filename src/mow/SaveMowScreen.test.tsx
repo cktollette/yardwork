@@ -588,3 +588,162 @@ describe('SaveMowScreen - height of cut and bags steppers', () => {
     expect(mowRepository.saveMow).not.toHaveBeenCalled();
   });
 });
+
+describe('SaveMowScreen - leaf cleanup job', () => {
+  const texts = (tree: ReactTestRenderer): string[] =>
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'Text')
+      .map((n) => [n.props.children].flat().join(''));
+  const chip = (tree: ReactTestRenderer, accessibilityLabel: string) =>
+    // The pressable itself (it carries the state), not the Chip wrapping it.
+    tree.root.find(
+      (n) =>
+        n.props.accessibilityLabel === accessibilityLabel &&
+        n.props.accessibilityState !== undefined,
+    );
+  async function press(tree: ReactTestRenderer, accessibilityLabel: string): Promise<void> {
+    await act(async () => {
+      chip(tree, accessibilityLabel).props.onPress();
+    });
+  }
+  /** The bags row's `Add` pill (a plain pressable, not a chip). */
+  async function pressAdd(tree: ReactTestRenderer, accessibilityLabel: string): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel }).props.onPress();
+    });
+  }
+  async function pressLabel(tree: ReactTestRenderer, label: string): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ label }).props.onPress();
+    });
+  }
+  function savedPayload(): Record<string, unknown> {
+    return (mowRepository.saveMow as jest.Mock).mock.calls[0][0];
+  }
+
+  it('opens on Mow even when the last session was a leaf cleanup, and a plain save stores no job', async () => {
+    mowRepository.listMows.mockResolvedValue([{ id: 'm0', job: 'leaf_cleanup' }]);
+    const tree = await renderSave(600);
+
+    expect(chip(tree, 'Job: Mow').props.accessibilityState.selected).toBe(true);
+    expect(chip(tree, 'Job: Leaf cleanup').props.accessibilityState.selected).toBe(false);
+    expect(texts(tree)).toContain('Height of cut');
+    expect(texts(tree)).not.toContain('Method');
+
+    await pressSave(tree);
+    expect('job' in savedPayload()).toBe(false);
+    expect('leafMethods' in savedPayload()).toBe(false);
+  });
+
+  it('choosing Leaf cleanup swaps height of cut and tools for the methods', async () => {
+    const tree = await renderSave(600);
+    await press(tree, 'Job: Leaf cleanup');
+
+    const all = texts(tree);
+    expect(all).toContain('Method');
+    expect(all).toContain('Leaf bags');
+    expect(all).not.toContain('Height of cut');
+    expect(all).not.toContain('Tools');
+    expect(all).not.toContain('Clippings bags');
+    for (const label of ['Sweeper', 'Blower', 'Mulching mower']) {
+      expect(chip(tree, label).props.accessibilityState.checked).toBe(false);
+    }
+    expect(tree.root.findByProps({ label: 'Save leaf cleanup' }).props.variant).toBe('primary');
+    expect(tree.root.findAllByProps({ label: 'Save mow' })).toHaveLength(0);
+    // ASCII only.
+    expect(/[^\x00-\x7F]/.test(JSON.stringify(tree.toJSON()))).toBe(false);
+  });
+
+  it('saves the job and its methods, and none of the prefilled mow details', async () => {
+    // The last mow prefills a height of cut and tools; neither belongs on a leaf cleanup.
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'm0', hocInches: 2.5, toolTypes: ['mower', 'edger'] },
+    ]);
+    const tree = await renderSave(600);
+    await press(tree, 'Job: Leaf cleanup');
+    await press(tree, 'Mulching mower');
+    await press(tree, 'Sweeper');
+    await pressLabel(tree, 'Save leaf cleanup');
+
+    expect(savedPayload()).toEqual({
+      propertyId: 'prop-1',
+      startedAt: STARTED_AT,
+      endedAt: STARTED_AT + 600 * 1000,
+      durationSeconds: 600,
+      job: 'leaf_cleanup',
+      leafMethods: ['sweeper', 'mulching_mower'], // canonical order
+    });
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+  });
+
+  it('a leaf cleanup with no method chosen stores the job alone', async () => {
+    const tree = await renderSave(600);
+    await press(tree, 'Job: Leaf cleanup');
+    await pressLabel(tree, 'Save leaf cleanup');
+
+    expect(savedPayload().job).toBe('leaf_cleanup');
+    expect('leafMethods' in savedPayload()).toBe(false);
+  });
+
+  it('switching back to Mow saves a mow: prefills intact, no job, no methods', async () => {
+    mowRepository.listMows.mockResolvedValue([{ id: 'm0', hocInches: 2.5, toolTypes: ['mower'] }]);
+    const tree = await renderSave(600);
+    await press(tree, 'Job: Leaf cleanup');
+    await press(tree, 'Blower');
+    await press(tree, 'Job: Mow');
+    await pressSave(tree);
+
+    expect(savedPayload()).toEqual(
+      expect.objectContaining({ hocInches: 2.5, toolTypes: ['mower'] }),
+    );
+    expect('job' in savedPayload()).toBe(false);
+    expect('leafMethods' in savedPayload()).toBe(false);
+  });
+
+  it('seeds leaf bags from the last leaf cleanup, never from a mow, and saves the count', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'm2', clippingBags: 2 }, // newest: a mow
+      { id: 'm1', job: 'leaf_cleanup', clippingBags: 9 },
+    ]);
+    const tree = await renderSave(600);
+    await press(tree, 'Job: Leaf cleanup');
+    await pressAdd(tree, 'Add leaf bags');
+    await pressLabel(tree, 'Save leaf cleanup');
+
+    expect(savedPayload()).toEqual(expect.objectContaining({ job: 'leaf_cleanup', clippingBags: 9 }));
+  });
+
+  it('a mow seeds its bags from the last mow, not from a newer leaf cleanup', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'm2', job: 'leaf_cleanup', clippingBags: 9 },
+      { id: 'm1', clippingBags: 2 },
+    ]);
+    const tree = await renderSave(600);
+    await pressAdd(tree, 'Add clippings bags');
+    await pressSave(tree);
+
+    expect(savedPayload()).toEqual(expect.objectContaining({ clippingBags: 2 }));
+  });
+
+  it('switching the job clears a bag count entered for the other job', async () => {
+    const tree = await renderSave(600);
+    await pressAdd(tree, 'Add clippings bags');
+    await press(tree, 'Job: Leaf cleanup');
+
+    expect(tree.root.findByProps({ accessibilityLabel: 'Add leaf bags' })).toBeTruthy();
+    await pressLabel(tree, 'Save leaf cleanup');
+    expect('clippingBags' in savedPayload()).toBe(false);
+  });
+
+  it('the short-session confirm names the leaf cleanup', async () => {
+    const tree = await renderSave(120);
+    await press(tree, 'Job: Leaf cleanup');
+    await pressLabel(tree, 'Save leaf cleanup');
+
+    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe(
+      'That was quick - save this 2m 0s leaf cleanup?',
+    );
+    await pressAlertButton('Save anyway');
+    expect(savedPayload().job).toBe('leaf_cleanup');
+  });
+});

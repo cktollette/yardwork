@@ -434,3 +434,122 @@ describe('hasMowInCurrentWeek (same Monday-based UTC weeks as the streak)', () =
     expect(hasMowInCurrentWeek([lastWeek, thisWeek], MON)).toBe(true);
   });
 });
+
+describe('deriveStats - leaf cleanups (D-096)', () => {
+  const leaf = (startISO: string, durationSeconds = 1800): StatsMow => ({
+    ...mow(startISO, durationSeconds),
+    job: 'leaf_cleanup',
+  });
+
+  it('a leaf cleanup keeps the week streak alive', () => {
+    // Mows two and three weeks back, leaf cleanups last week and this week.
+    const s = deriveStats(
+      [
+        mow('2026-06-30T10:00:00Z'),
+        mow('2026-07-07T10:00:00Z'),
+        leaf('2026-07-14T10:00:00Z'),
+        leaf('2026-07-21T10:00:00Z'),
+      ],
+      { now: NOW },
+    );
+    expect(s.currentStreakWeeks).toBe(4);
+    expect(s.longestStreakWeeks).toBe(4);
+  });
+
+  it('without the leaf cleanups the same log has a lapsed streak', () => {
+    const s = deriveStats([mow('2026-06-30T10:00:00Z'), mow('2026-07-07T10:00:00Z')], {
+      now: NOW,
+    });
+    expect(s.currentStreakWeeks).toBe(0);
+  });
+
+  it('fills the current-week ring on its own', () => {
+    expect(hasMowInCurrentWeek([leaf('2026-07-21T10:00:00Z')], NOW)).toBe(true);
+  });
+
+  it('counts toward hours, not toward the mow count', () => {
+    const s = deriveStats(
+      [mow('2026-07-20T10:00:00Z', 3600), leaf('2026-07-21T10:00:00Z', 1800)],
+      { now: NOW },
+    );
+    expect(s.lifetimeMows).toBe(1);
+    expect(s.lifetimeHours).toBeCloseTo(1.5, 10);
+  });
+
+  it('stays out of area mowed and pace (its minutes do not dilute sq ft/min)', () => {
+    const s = deriveStats(
+      [mow('2026-07-20T10:00:00Z', 3000), leaf('2026-07-21T10:00:00Z', 6000)],
+      { now: NOW, areaSqFt: 5000 },
+    );
+    expect(s.lifetimeAreaSqFt).toBe(5000); // one mow, not two sessions
+    expect(s.sqFtPerMinute).toBeCloseTo(100, 10); // 5000 / 50 min of mowing
+  });
+
+  it('does not unlock or skew the cadence averages', () => {
+    // Two mows plus two leaf cleanups: still below the 3-mow gate.
+    const gated = deriveStats(
+      [
+        mow('2026-07-06T10:00:00Z'),
+        mow('2026-07-13T10:00:00Z'),
+        leaf('2026-07-20T10:00:00Z'),
+        leaf('2026-07-21T10:00:00Z'),
+      ],
+      { now: NOW },
+    );
+    expect(gated.avgDaysBetweenMows).toBeNull();
+    expect(gated.avgMowsPerWeek30d).toBeNull();
+
+    // Three weekly mows: 7 days apart, whatever leaf cleanups sit between them.
+    const s = deriveStats(
+      [
+        mow('2026-07-06T10:00:00Z'),
+        leaf('2026-07-08T10:00:00Z'),
+        mow('2026-07-13T10:00:00Z'),
+        leaf('2026-07-15T10:00:00Z'),
+        mow('2026-07-20T10:00:00Z'),
+      ],
+      { now: NOW },
+    );
+    expect(s.avgDaysBetweenMows).toBeCloseTo(7, 10);
+    expect(s.avgMowsPerWeek30d).toBeCloseTo((3 * 7) / 30, 10);
+  });
+
+  it('ignores a height of cut or tools on a malformed leaf record', () => {
+    const bad = (iso: string): StatsMow => ({
+      ...leaf(iso),
+      hocInches: 4,
+      toolTypes: ['blower'],
+    });
+    const s = deriveStats(
+      [bad('2026-07-06T10:00:00Z'), bad('2026-07-13T10:00:00Z'), bad('2026-07-20T10:00:00Z')],
+      { now: NOW },
+    );
+    expect(s.averageHocInches).toBeNull();
+    expect(s.mostUsedTool).toBeNull();
+  });
+
+  it('counts its captured distance', () => {
+    const s = deriveStats(
+      [
+        { ...mow('2026-07-20T10:00:00Z'), activity: { distanceMi: 1.2 } },
+        { ...leaf('2026-07-21T10:00:00Z'), activity: { distanceMi: 0.8 } },
+      ],
+      { now: NOW },
+    );
+    expect(s.lifetimeDistanceMi).toBe(2);
+  });
+
+  it('a log of only leaf cleanups: a streak and hours, zero mows, gated mow stats', () => {
+    const s = deriveStats([leaf('2026-07-21T10:00:00Z', 3600)], { now: NOW, areaSqFt: 5000 });
+    expect(s.lifetimeMows).toBe(0);
+    expect(s.lifetimeHours).toBeCloseTo(1, 10);
+    expect(s.currentStreakWeeks).toBe(1);
+    expect(s.lifetimeAreaSqFt).toBe(0);
+    expect(s.sqFtPerMinute).toBeNull();
+  });
+
+  it('reads a malformed job value as a mow', () => {
+    const s = deriveStats([{ ...mow('2026-07-20T10:00:00Z'), job: 'leaves' }], { now: NOW });
+    expect(s.lifetimeMows).toBe(1);
+  });
+});

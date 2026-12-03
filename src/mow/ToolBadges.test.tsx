@@ -10,8 +10,8 @@ function renderJson(node: React.ReactElement): string {
 }
 
 describe('ToolBadges', () => {
-  it('renders a short-label pill per type', () => {
-    const json = renderJson(<ToolBadges types={['mower', 'trimmer', 'blower']} />);
+  it('renders a pill per label', () => {
+    const json = renderJson(<ToolBadges labels={['Mow', 'Trim', 'Blow']} />);
     expect(json).toContain('Mow');
     expect(json).toContain('Trim');
     expect(json).toContain('Blow');
@@ -20,7 +20,7 @@ describe('ToolBadges', () => {
   it('renders nothing when there are no types', () => {
     let tree!: ReactTestRenderer;
     act(() => {
-      tree = create(<ToolBadges types={[]} />);
+      tree = create(<ToolBadges labels={[]} />);
     });
     expect(tree.toJSON()).toBeNull();
   });

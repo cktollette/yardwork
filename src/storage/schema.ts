@@ -70,7 +70,12 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 //     Profile header. Never geocoded or derived from the polygon (D-069). Purely
 //     additive — absent reads as "not disclosed", so no data transform runs on
 //     upgrade; older properties without the fields load cleanly.
-export const SCHEMA_VERSION = 15;
+// v16: Mow gained optional `job` (only ever `'leaf_cleanup'`; absent = a mow)
+//     and optional `leafMethods` (sweeper / blower / mulching_mower). Purely
+//     additive: absent reads as "a mow", so no data transform runs on upgrade
+//     and older records load cleanly. Readers go through sessionJob, which
+//     also reads a malformed value as a mow.
+export const SCHEMA_VERSION = 16;
 export const SCHEMA_VERSION_KEY = '@yardwork/schema-version';
 
 /**

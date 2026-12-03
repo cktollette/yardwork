@@ -189,6 +189,43 @@ describe('HomeScreen - hero', () => {
     expect(text(t)).not.toContain('Open your last mow');
   });
 
+  it('a leaf cleanup as the newest session: named in the hero, ring full, pill says what was logged', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'leaf', job: 'leaf_cleanup', zoneIds: ['front'] }),
+      makeMow({ id: 'b', startedAt: LAST_WEEK }),
+    ]);
+    const t = await renderHome();
+    const day = `Dec ${new Date(THIS_WEEK).getDate()}`;
+
+    expect(text(t)).toContain('LAST LEAF CLEANUP');
+    expect(text(t)).not.toContain('LAST MOW');
+    expect(text(t)).toContain('Leaves cleared this week');
+    expect(text(t)).not.toContain('Mowed this week');
+    expect(ring(t)).toMatchObject({ value: 2, full: true }); // it kept the streak
+    expect(text(t)).toContain('"Share leaf cleanup"');
+    expect(
+      t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' }).props
+        .accessibilityLabel,
+    ).toBe(`Last leaf cleanup 42:18, ${day} - 6,200 sq ft. Leaves cleared this week. 2 week streak`);
+    // One mow, one leaf cleanup: the all-time mow count is 1.
+    const mowsCell = t.root.findAll(
+      (n) => (n.type as unknown) === 'Text' && n.props.children === 'mows',
+    );
+    expect(mowsCell.length).toBeGreaterThan(0);
+    expect(text(t)).toContain('1.4'); // hours: both sessions, 2 x 42:18
+  });
+
+  it('a week with a mow and a leaf cleanup still reads Mowed this week', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'leaf', job: 'leaf_cleanup' }),
+      makeMow({ id: 'm', startedAt: THIS_WEEK - 3_600_000 }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('LAST LEAF CLEANUP');
+    expect(text(t)).toContain('Mowed this week');
+    expect(text(t)).not.toContain('Leaves cleared this week');
+  });
+
   it('the label follows the state and drops the area with no lawn', async () => {
     getProperty.mockResolvedValue(NO_LAWN);
     listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);

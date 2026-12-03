@@ -43,3 +43,12 @@ One line per decision: number, date, the call, reversibility. History before D-0
   Mow detail is read-first; Log is a monthly feed; Statistics leads with a 12 week chart; LawnArt
   (striped zones) is the signature visual; new `Mow saved` step after save with a `Best pace
   yet` callout; tab icons redrawn. Replaces D-091. Reversible: costly once built.
+- **D-096** (2026-12-03): A leaf cleanup is a job on the Mow record, not a new record type, and
+  it is not a mow. It counts toward the week streak, hours, and distance; it stays out of the
+  mow count, cadence averages, area mowed, sq ft/min, `Best pace yet`, average HOC, and
+  most-used tool. Alternative rejected: count it as a mow everywhere, which is less code but
+  lets a blower pass set a pace record and inflates mows logged, the one metric. Stored as an
+  optional `job` (absent means mow) plus optional `leafMethods`, schema v16, additive. The job
+  is chosen on Save mow and defaults to Mow every time (never seeded from the last session, so
+  a mow cannot be mislabelled by default). Reversible: cheap (a read-time rule; stored data
+  does not change).

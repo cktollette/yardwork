@@ -13,9 +13,16 @@
  *  - averageHocInches requires >= 3 mows that HAVE a height of cut (a subset
  *    gate, distinct from total mow count). Fewer => null.
  * Lifetime counts and streaks always compute (empty log => 0).
+ *
+ * Leaf cleanups (D-096): the log holds sessions, and a session is a mow unless
+ * its job says leaf cleanup. A leaf cleanup counts toward the week streak,
+ * hours, and distance. It is not a mow, so it is left out of the mow count,
+ * the cadence averages, area mowed, pace, average height of cut, and the
+ * most-used tool. Every gate above counts mows only.
  */
 
 import type { EquipmentType } from '../equipment/models';
+import { isLeafCleanup } from '../mow/job';
 import { rankToolUsage, type ToolUsage } from '../mow/tools';
 
 const MS_PER_DAY = 86_400_000;
@@ -58,6 +65,12 @@ export interface StatsMow {
    * distance is read here (Mow.activity satisfies this structurally).
    */
   activity?: { distanceMi?: number };
+  /**
+   * What the session was; only `'leaf_cleanup'` is not a mow (absent or
+   * anything else reads as a mow, see sessionJob). Typed loosely because it is
+   * read tolerantly straight off storage.
+   */
+  job?: unknown;
 }
 
 export interface DeriveStatsOptions {
@@ -68,17 +81,22 @@ export interface DeriveStatsOptions {
 }
 
 export interface Stats {
+  /** Mows only: a leaf cleanup is a session, not a mow. */
   lifetimeMows: number;
+  /** Hours across every session, leaf cleanups included. */
   lifetimeHours: number;
-  /** area x lifetimeMows; null without a polygon */
+  /** area covered across mows (not leaf cleanups); null without a polygon */
   lifetimeAreaSqFt: number | null;
   /** mean days between consecutive mows; null below MIN_MOWS_FOR_AVERAGES */
   avgDaysBetweenMows: number | null;
   /** mows in the last 30 days, expressed per week; null below MIN_MOWS_FOR_AVERAGES */
   avgMowsPerWeek30d: number | null;
-  /** consecutive ISO weeks with a mow, ending at/adjacent to now (grace week) */
+  /**
+   * consecutive ISO weeks with a session (a mow or a leaf cleanup), ending
+   * at/adjacent to now (grace week)
+   */
   currentStreakWeeks: number;
-  /** longest run of consecutive ISO weeks with a mow, anywhere in history */
+  /** longest run of consecutive ISO weeks with a session, anywhere in history */
   longestStreakWeeks: number;
   /** area covered per minute across all mows; null without a polygon or time */
   sqFtPerMinute: number | null;
@@ -120,9 +138,10 @@ export function isoWeekIndex(epochMs: number): number {
 }
 
 /**
- * Whether any mow started in the ISO week that contains `now`. This is the
- * SAME week rule the streak uses (isoWeekIndex: Monday-based, UTC), exported so
- * screens never re-derive weeks themselves. Drives the binary streak ring.
+ * Whether any session (a mow or a leaf cleanup) started in the ISO week that
+ * contains `now`. This is the SAME week rule the streak uses (isoWeekIndex:
+ * Monday-based, UTC), exported so screens never re-derive weeks themselves.
+ * Drives the binary streak ring.
  */
 export function hasMowInCurrentWeek(
   mows: Pick<StatsMow, 'startedAt'>[],
@@ -168,14 +187,21 @@ function computeStreaks(
   return { current, longest };
 }
 
-export function deriveStats(mows: StatsMow[], opts: DeriveStatsOptions): Stats {
+export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Stats {
   const { now } = opts;
   const area = opts.areaSqFt != null && opts.areaSqFt > 0 ? opts.areaSqFt : null;
 
+  // `sessions` is the whole log; `mows` is the log without leaf cleanups.
+  // Hours, distance, and streaks read `sessions`. Everything else is a
+  // statement about mowing and reads `mows` (D-096).
+  const mows = sessions.filter((s) => !isLeafCleanup(s));
+
   const lifetimeMows = mows.length;
-  const totalSeconds = mows.reduce((sum, m) => sum + Math.max(0, m.durationSeconds), 0);
-  const lifetimeHours = totalSeconds / 3600;
-  const totalMinutes = totalSeconds / 60;
+  const secondsOf = (list: StatsMow[]) =>
+    list.reduce((sum, m) => sum + Math.max(0, m.durationSeconds), 0);
+  const lifetimeHours = secondsOf(sessions) / 3600;
+  // Pace divides area MOWED by time spent MOWING.
+  const totalMinutes = secondsOf(mows) / 60;
 
   // Area-based stats are gated on a polygon (positive lawn area). Each mow
   // contributes the area IT covered (per its zone selection); a mow with no
@@ -224,9 +250,9 @@ export function deriveStats(mows: StatsMow[], opts: DeriveStatsOptions): Stats {
   const mostUsedTool = toolRanking[0] ?? null;
   const runnerUpTool = toolRanking[1] ?? null;
 
-  // Lifetime distance, gated on activity existing: sum distanceMi across mows
-  // that captured activity; null when NONE did (so the UI shows an unlock hint).
-  const distances = mows
+  // Lifetime distance, gated on activity existing: sum distanceMi across
+  // sessions (leaf cleanups included) that captured activity; null when NONE did (so the UI shows an unlock hint).
+  const distances = sessions
     .map((m) => m.activity?.distanceMi)
     .filter((d): d is number => typeof d === 'number' && Number.isFinite(d));
   const lifetimeDistanceMi =
@@ -234,8 +260,9 @@ export function deriveStats(mows: StatsMow[], opts: DeriveStatsOptions): Stats {
       ? Math.round(distances.reduce((sum, d) => sum + d, 0) * 100) / 100
       : null;
 
+  // Streaks count every session: a leaf cleanup keeps the week alive.
   const { current, longest } = computeStreaks(
-    mows.map((m) => isoWeekIndex(m.startedAt)),
+    sessions.map((m) => isoWeekIndex(m.startedAt)),
     isoWeekIndex(now),
   );
 

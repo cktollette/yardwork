@@ -85,6 +85,28 @@ describe('MowListScreen — job-type badges', () => {
   });
 });
 
+describe('MowListScreen - leaf cleanup', () => {
+  it('labels a leaf cleanup with its job and methods instead of tools', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      mow({ job: 'leaf_cleanup', leafMethods: ['sweeper', 'mulching_mower'] }),
+    ]);
+
+    const tree = await renderList();
+    const json = JSON.stringify(tree.toJSON());
+    expect(json).toContain('Leaf cleanup');
+    expect(json).toContain('Sweeper');
+    expect(json).toContain('Mulching mower');
+    expect(json).not.toContain('"Blower"'); // not recorded
+  });
+
+  it('a mow is not labelled as a leaf cleanup', async () => {
+    mowRepository.listMows.mockResolvedValue([mow({ toolTypes: ['blower'] })]);
+
+    const tree = await renderList();
+    expect(JSON.stringify(tree.toJSON())).not.toContain('Leaf cleanup');
+  });
+});
+
 describe('MowListScreen — load error', () => {
   it('renders the error state (not an eternal blank) when the read rejects', async () => {
     mowRepository.listMows.mockRejectedValue(new Error('read failed'));

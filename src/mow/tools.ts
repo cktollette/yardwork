@@ -5,8 +5,9 @@
  * equipment deletion. We reuse EquipmentType only as the shared job vocabulary.
  */
 
-import { EQUIPMENT_TYPES } from '../equipment/catalog';
+import { EQUIPMENT_TYPES, equipmentTypeShortLabel } from '../equipment/catalog';
 import type { EquipmentType } from '../equipment/models';
+import { isLeafCleanup, leafCleanupBadgeLabels, type JobRecord } from './job';
 
 /** Canonical job-type order (mower, trimmer, edger, blower). */
 const TYPE_ORDER: EquipmentType[] = EQUIPMENT_TYPES.map((t) => t.value);
@@ -71,4 +72,14 @@ export function rankToolUsage(mows: ToolsMow[]): ToolUsage[] {
   return TYPE_ORDER.map((type) => ({ type, count: counts.get(type) ?? 0 }))
     .filter((usage) => usage.count > 0)
     .sort((a, b) => b.count - a.count);
+}
+
+/**
+ * The log card's pills for one session: a leaf cleanup shows its job and
+ * methods ("Leaf cleanup", "Blower"); a mow shows its tools ("Mow", "Trim").
+ * A leaf cleanup never shows tools, even if a malformed record carries some.
+ */
+export function sessionBadgeLabels(record: ToolsMow & JobRecord): string[] {
+  if (isLeafCleanup(record)) return leafCleanupBadgeLabels(record);
+  return (normalizeToolTypes(record.toolTypes) ?? []).map(equipmentTypeShortLabel);
 }

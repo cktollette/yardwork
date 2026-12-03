@@ -508,3 +508,137 @@ describe('MowDetailScreen — short-mow guard does not apply to edits', () => {
     alert.mockRestore();
   });
 });
+
+describe('MowDetailScreen - job and leaf methods', () => {
+  const chip = (tree: ReactTestRenderer, accessibilityLabel: string) =>
+    // The pressable itself (it carries the state), not the Chip wrapping it.
+    tree.root.find(
+      (n) =>
+        n.props.accessibilityLabel === accessibilityLabel &&
+        n.props.accessibilityState !== undefined,
+    );
+  async function press(tree: ReactTestRenderer, accessibilityLabel: string): Promise<void> {
+    await act(async () => {
+      chip(tree, accessibilityLabel).props.onPress();
+    });
+  }
+  async function saveChanges(tree: ReactTestRenderer): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ label: 'Save changes' }).props.onPress();
+    });
+  }
+  const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
+
+  it('a mow opens on Mow with its height of cut and tools rows', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ toolTypes: ['mower'] }));
+    const tree = await renderDetail();
+
+    expect(chip(tree, 'Job: Mow').props.accessibilityState.selected).toBe(true);
+    expect(checked(tree, 'Mow')).toBe(true); // the tool chip, distinct from the job chip
+    expect(json(tree)).not.toContain('Mulching mower');
+  });
+
+  it('a leaf cleanup opens on Leaf cleanup with its methods, and no height of cut or tools', async () => {
+    mowRepository.getMowById.mockResolvedValue(
+      mow({ job: 'leaf_cleanup', leafMethods: ['blower'] }),
+    );
+    const tree = await renderDetail();
+
+    expect(chip(tree, 'Job: Leaf cleanup').props.accessibilityState.selected).toBe(true);
+    expect(checked(tree, 'Blower')).toBe(true);
+    expect(checked(tree, 'Sweeper')).toBe(false);
+    expect(json(tree)).toContain('Leaf bags');
+    expect(json(tree)).not.toContain('Height of cut');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Trim' })).toHaveLength(0);
+  });
+
+  it('names the session by its job in the delete action, the confirm, and the labels', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mowRepository.getMowById.mockResolvedValue(mow({ job: 'leaf_cleanup' }));
+    const tree = await renderDetail();
+
+    expect(json(tree)).toContain('Delete leaf cleanup');
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Leaf cleanup notes' }).length).toBeGreaterThan(0);
+    expect(tree.root.findAllByProps({ accessibilityLabel: 'Mow notes' })).toHaveLength(0);
+    // The nearest pressable ancestor of the delete label.
+    const del = tree.root.findAll(
+      (n) =>
+        typeof n.props.onPress === 'function' &&
+        n.findAll(
+          (c) => (c.type as unknown) === 'Text' && c.props.children === 'Delete leaf cleanup',
+        ).length > 0,
+    );
+    await act(async () => {
+      del[del.length - 1].props.onPress();
+    });
+    expect((Alert.alert as jest.Mock).mock.calls[0][0]).toBe('Delete this leaf cleanup?');
+    (Alert.alert as jest.Mock).mockRestore();
+  });
+
+  it('an untouched leaf cleanup produces no patch', async () => {
+    mowRepository.getMowById.mockResolvedValue(
+      mow({ job: 'leaf_cleanup', leafMethods: ['blower', 'sweeper'] }), // stored out of order
+    );
+    const tree = await renderDetail();
+    await saveChanges(tree);
+
+    expect(mowRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('relabels a mow as a leaf cleanup: sends the job and methods, not height of cut or tools', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ hocInches: 2.5, toolTypes: ['mower'] }));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Leaf cleanup');
+    await press(tree, 'Sweeper');
+    await saveChanges(tree);
+
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', {
+      job: 'leaf_cleanup',
+      leafMethods: ['sweeper'],
+    });
+  });
+
+  it('relabels a leaf cleanup as a mow: sends only the job', async () => {
+    mowRepository.getMowById.mockResolvedValue(
+      mow({ job: 'leaf_cleanup', leafMethods: ['blower'] }),
+    );
+    const tree = await renderDetail();
+    await press(tree, 'Job: Mow');
+    await saveChanges(tree);
+
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', { job: 'mow' });
+  });
+
+  it('changes only the methods of a leaf cleanup', async () => {
+    mowRepository.getMowById.mockResolvedValue(
+      mow({ job: 'leaf_cleanup', leafMethods: ['blower'] }),
+    );
+    const tree = await renderDetail();
+    await press(tree, 'Mulching mower');
+    await saveChanges(tree);
+
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', {
+      leafMethods: ['blower', 'mulching_mower'],
+    });
+  });
+
+  it('there and back again is no edit', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ hocInches: 2.5, toolTypes: ['mower'] }));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Leaf cleanup');
+    await press(tree, 'Blower');
+    await press(tree, 'Job: Mow');
+    await saveChanges(tree);
+
+    expect(mowRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('reads a malformed stored job as a mow', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ job: 'leaves' as never }));
+    const tree = await renderDetail();
+
+    expect(chip(tree, 'Job: Mow').props.accessibilityState.selected).toBe(true);
+    await saveChanges(tree);
+    expect(mowRepository.update).not.toHaveBeenCalled();
+  });
+});

@@ -20,18 +20,33 @@ export function formatRelativeDate(epochMs: number, now: number): string {
   return months <= 1 ? '1 month ago' : `${months} months ago`;
 }
 
-/** Statistics row: "N mows - X.Xh", or an empty state. */
+/**
+ * Statistics row: "N mows - X.Xh", or an empty state. A log that holds only
+ * leaf cleanups has hours and no mows: it reads "0 mows - X.Xh", not empty.
+ */
 export function statisticsSubtitle(stats: Pick<Stats, 'lifetimeMows' | 'lifetimeHours'>): string {
-  if (stats.lifetimeMows === 0) return 'No mows yet';
+  if (stats.lifetimeMows === 0 && stats.lifetimeHours <= 0) return 'No mows yet';
   return [`${stats.lifetimeMows} mows`, `${stats.lifetimeHours.toFixed(1)}h`].join(
     SEGMENT_SEPARATOR,
   );
 }
 
-/** Mows row: "Last mow: <relative>", or an empty state. */
-export function mowsSubtitle(lastMowStartedAt: number | null, now: number): string {
-  if (lastMowStartedAt == null) return 'No mows yet';
-  return `Last mow: ${formatRelativeDate(lastMowStartedAt, now)}`;
+/**
+ * Mows row (it opens the Log): "Last mow: <relative>", or an empty state. With
+ * no mow but a leaf cleanup in the log, it names that instead of reading empty.
+ */
+export function mowsSubtitle(
+  lastMowStartedAt: number | null,
+  now: number,
+  lastLeafCleanupStartedAt: number | null = null,
+): string {
+  if (lastMowStartedAt != null) {
+    return `Last mow: ${formatRelativeDate(lastMowStartedAt, now)}`;
+  }
+  if (lastLeafCleanupStartedAt != null) {
+    return `Last leaf cleanup: ${formatRelativeDate(lastLeafCleanupStartedAt, now)}`;
+  }
+  return 'No mows yet';
 }
 
 /** My Lawn row: "N zones - X sq ft", or an empty state. */

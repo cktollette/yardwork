@@ -4,6 +4,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { formatRelativeDate } from '../profile/sections';
+import { isLeafCleanup } from './job';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
 import { formatClockTime, formatDuration } from './format';
 import type { RootTabScreenProps } from './navigation';
@@ -165,8 +166,9 @@ export default function MowTimerScreen({ navigation }: Props) {
   const spokenStatus = running ? 'Mowing' : paused ? 'Paused' : 'Ready to mow';
 
   // One sub line per state. Ready reads off the newest mow (listMows is
-  // newest-first) and is simply omitted with no mows or while the read is out.
-  const lastMow = lastMows.data?.[0];
+  // newest-first; a leaf cleanup is not a mow, so it is skipped) and is simply
+  // omitted with no mows or while the read is out.
+  const lastMow = lastMows.data?.find((m) => !isLeafCleanup(m));
   const subLine = running
     ? `Started ${formatClockTime(timer.segments[0]?.startedAt ?? timer.runningSince ?? now)}`
     : paused

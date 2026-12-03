@@ -14,22 +14,22 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
-   toward the streak. Track, v1, S. Build it on the redesigned Save mow.
-2. Redesign phase 3: Log feed and Mow detail read view, edit form restyle. Build Header/Large
+1. Redesign phase 3: Log feed and Mow detail read view, edit form restyle. Build Header/Large
    here (Log is its first consumer). The Mow detail edit form already uses the new field rows,
    chips, and photo tiles from phase 2 inside its old layout and still says `(optional)` on two
-   labels and has two non-ASCII strings; finish it here.
-3. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
-4. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+   labels and has two non-ASCII strings; finish it here. The edit form also carries the `Job`
+   chips and the leaf cleanup `Method` row (PR #103): keep them, and give a leaf cleanup its
+   label in the Log feed and the read view (the Log card shows it as pills today).
+2. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
+3. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
-5. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-6. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
-   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 7 if it is ready.
-7. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
+4. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
+5. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
+   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 6 if it is ready.
+6. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
    privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
    covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
    linked to identity, not used for tracking, no name, email, address, or precise location. The
@@ -39,7 +39,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    the policy first (site track), then ship:
    - Never call `identify`; the only ID is the SDK's random per-install anonymous ID. No IDFA, no
      App Tracking Transparency prompt.
-   - Event properties are counts and categories only (job type, has photo, tool count). No free
+   - Event properties are counts and categories only (job: mow or leaf cleanup, has photo, tool
+     count). No free
      text, no photo data, no lawn geometry, no coordinates, no address or city.
    - GeoIP off in the SDK config, so no location is derived from IP. The project already discards
      client IPs (`anonymize_ips` on, checked 2026-12-02) and is US-hosted (`us.i.posthog.com`).
@@ -50,8 +51,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - Crash reports carry no logged content: no notes text, no file paths with photo names, no
      coordinates in error messages. Scrub before send.
    - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
-8. Automated UI smoke flows so screenshots can go in the digest.
-9. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+7. Automated UI smoke flows so screenshots can go in the digest.
+8. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
@@ -60,6 +61,31 @@ Latest TestFlight build: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 an
 (phase 1 only) was queued an hour earlier. Whether either landed is unverified from here:
 https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/601bc97a-41ff-4844-b56b-b8ddb747902a
 Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed.
+
+Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet; the next
+build is Saturday's, or run the workflow by hand):
+
+- Leaf cleanup as a job (PR #103, D-096). UI CHANGE, look at it on a phone. Save mow has two
+  chips in the summary card (under the coverage line, or under the duration with no lawn
+  drawn), `Mow` (default) and `Leaf cleanup`. Leaf cleanup drops the height of
+  cut row, turns `Clippings bags` into `Leaf bags`, swaps `Tools` for `Method` (`Sweeper`,
+  `Blower`, `Mulching mower`, any number), and the button reads `Save leaf cleanup`. It keeps
+  the week streak and fills the ring, and counts toward hours and miles. It is not a mow, so it
+  stays out of the mow count, days between mows, area mowed, sq ft/min, `Best pace yet`, and
+  average HOC. Home reads `LAST LEAF CLEANUP` and `Leaves cleared this week`; the Log card
+  shows `Leaf cleanup` and the methods as pills; the edit form can relabel a session either
+  way. Storage is additive (schema v16, two optional fields, nothing rewritten). Verified by
+  types, 911 unit tests, CI, and an independent review. Never run on a phone. Check on device:
+  the two job chips in the Save mow summary card; `LAST LEAF CLEANUP` and the `Leaves cleared this
+  week` pill beside the streak ring on a small phone (both are longer than the mow wording);
+  the three method chips wrapping on a narrow phone.
+  Relabelling a mow as a leaf cleanup in the edit form drops its stored height of cut and
+  tools for good (no confirm); the bag count is kept. Profile reads `Last leaf cleanup: ...`
+  when the log has no mow yet.
+  Known limits: the timer still says `Start mow` and `MOWING` while you clear leaves, because
+  the job is picked at save time; the share card names the job in its tools line but is
+  otherwise the mow card until phase 5; Mow saved and the share card still show the `sq ft`
+  covered for a leaf cleanup.
 
 Shipped since the last digest (phases 1 and 2 are both in build 17):
 
@@ -124,6 +150,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    additions (the `Mow saved` step and the `Best pace yet` callout). Remaining design work, as
    the app track reaches each phase: draw the Mow detail edit form and the lawn drawing
    in-progress state if the build needs them, and answer spec questions in the spec, not in PRs.
+   From the app track (PR #103): Save mow now has a `Mow` / `Leaf cleanup` chip pair in the
+   summary card under the coverage line, and a leaf cleanup swaps `Height of cut` and `Tools`
+   for a `Method` chip row. Neither is in the spec or the Figma file. Add them to
+   `docs/design/redesign.md` (Save mow, Mow detail, Log card), or move them if the summary card
+   is the wrong home.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma note: a paint bound to a
    color variable ignores paint opacity, so every tint is its own variable.
 3. Site raster refresh (screenshots, og.png). Blocked until redesign phase 1 ships in the app.

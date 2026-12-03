@@ -6,6 +6,7 @@ import TempChip from './TempChip';
 import type { Mow } from './models';
 import type { RootTabScreenProps } from './navigation';
 import ToolBadges from './ToolBadges';
+import { sessionBadgeLabels } from './tools';
 import ErrorState from '../components/ErrorState';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
@@ -71,7 +72,7 @@ export default function MowListScreen({ navigation }: Props) {
           ) : (
             <Text style={[styles.notes, styles.noNotes]}>No notes</Text>
           )}
-          <ToolBadges types={item.toolTypes ?? []} />
+          <ToolBadges labels={sessionBadgeLabels(item)} />
         </Pressable>
       )}
     />

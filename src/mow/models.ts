@@ -9,6 +9,7 @@
 import type { EquipmentType } from '../equipment/models';
 import type { Weather } from '../weather/WeatherService';
 import type { Activity } from '../activity/ActivityService';
+import type { LeafMethod } from './job';
 
 /** A `[longitude, latitude]` coordinate pair, GeoJSON axis order. */
 export type Position = [number, number];
@@ -111,6 +112,21 @@ export interface Mow {
    * src/mow/tools.ts.
    */
   toolTypes?: EquipmentType[];
+  /**
+   * What this session was (v16). ABSENT means a mow, which is every record
+   * before v16 and every mow since: only a leaf cleanup stores the field, so
+   * `'mow'` is never written. Read it through sessionJob (src/mow/job.ts), which
+   * treats anything malformed as a mow. A leaf cleanup counts toward the week
+   * streak, hours, and distance, and stays out of mow-only stats (D-096).
+   * Save-time editable. A leaf cleanup stores no `hocInches` and no `toolTypes`.
+   */
+  job?: 'leaf_cleanup';
+  /**
+   * How the leaves were handled (sweeper / blower / mulching mower), deduped
+   * and canonically ordered. Leaf cleanups only; absent means none recorded.
+   * Never an empty array. See normalizeLeafMethods.
+   */
+  leafMethods?: LeafMethod[];
   /**
    * Optional before/after photos of the lawn (D-057). Two independent, optional
    * slots — NOT a photo list. Each holds an APP-OWNED file URI (the picker's

@@ -102,3 +102,16 @@ describe('BagsField', () => {
     ).toBe(true);
   });
 });
+
+describe('BagsField - leaf cleanup copy', () => {
+  it('reads as leaf bags on a leaf cleanup, in the label and every control', () => {
+    const unset = render(<BagsField value={undefined} onChange={() => {}} contents="leaves" />);
+    expect(JSON.stringify(unset.toJSON())).toContain('Leaf bags');
+    expect(JSON.stringify(unset.toJSON())).not.toContain('Clippings');
+    expect(unset.root.findByProps({ accessibilityLabel: 'Add leaf bags' })).toBeTruthy();
+
+    const set = render(<BagsField value={4} onChange={() => {}} contents="leaves" />);
+    expect(set.root.findByProps({ accessibilityLabel: 'Increase leaf bags' })).toBeTruthy();
+    expect(set.root.findByProps({ accessibilityLabel: 'Leaf bags 4 bags' })).toBeTruthy();
+  });
+});

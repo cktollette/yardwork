@@ -152,3 +152,43 @@ describe('buildMowSavedModel - best pace pill', () => {
     expect(buildMowSavedModel(m, [m, ...earlier], [], NOW).bestPaceLabel).toBeNull();
   });
 });
+
+describe('buildMowSavedModel - leaf cleanup', () => {
+  it('titles the screen and the share button for the job', () => {
+    const m = mow();
+    expect(buildMowSavedModel(m, [m], ZONES, NOW)).toMatchObject({
+      title: 'Mow saved',
+      shareLabel: 'Share mow',
+    });
+    const leaf = mow({ job: 'leaf_cleanup' });
+    expect(buildMowSavedModel(leaf, [leaf], ZONES, NOW)).toMatchObject({
+      title: 'Leaf cleanup saved',
+      shareLabel: 'Share leaf cleanup',
+    });
+  });
+
+  it('extends the streak like a mow, with a full ring', () => {
+    const leaf = mow({ job: 'leaf_cleanup' });
+    const history = [leaf, mow({ id: 'a', startedAt: NOW - WEEK })];
+    const model = buildMowSavedModel(leaf, history, ZONES, NOW);
+    expect(model.streak).toBe(2);
+    expect(model.ringFull).toBe(true);
+    expect(model.line).toBe('2 weeks in a row. Your lawn is on a run.');
+  });
+
+  it('an old-dated leaf cleanup (streak 0) does not tell you to mow', () => {
+    const old = mow({ job: 'leaf_cleanup', startedAt: NOW - 5 * WEEK, endedAt: NOW - 5 * WEEK + 1 });
+    expect(buildMowSavedModel(old, [old], ZONES, NOW).line).toBe(
+      'Logged. Log a session this week to start a streak.',
+    );
+  });
+
+  it('never shows a best pace', () => {
+    const leaf = mow({ job: 'leaf_cleanup', durationSeconds: 600 });
+    const history = [
+      leaf,
+      ...['a', 'b', 'c'].map((id, i) => mow({ id, startedAt: NOW - (i + 1) * WEEK })),
+    ];
+    expect(buildMowSavedModel(leaf, history, ZONES, NOW).bestPaceLabel).toBeNull();
+  });
+});

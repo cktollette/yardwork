@@ -160,7 +160,7 @@ export default function MowSavedScreen({ navigation, route }: Props) {
             full={model.ringFull}
           />
           <Eyebrow style={styles.ringLabel}>WEEK STREAK</Eyebrow>
-          <Text style={styles.title}>Mow saved</Text>
+          <Text style={styles.title}>{model.title}</Text>
           <Text style={styles.line}>{model.line}</Text>
           {model.bestPaceLabel !== null && (
             <Pill label={model.bestPaceLabel} tone="positive" style={styles.pill} />
@@ -173,7 +173,7 @@ export default function MowSavedScreen({ navigation, route }: Props) {
 
         <View style={styles.actions}>
           <Button
-            label="Share mow"
+            label={model.shareLabel}
             variant="primary"
             fullWidth
             onPress={() => void handleShare()}

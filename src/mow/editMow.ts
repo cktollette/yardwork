@@ -1,6 +1,7 @@
 import type { EquipmentType } from '../equipment/models';
 import { clampBags } from './bags';
 import { clampHoc } from './hoc';
+import { isLeafCleanup, normalizeLeafMethods, type LeafMethod, type SessionJob } from './job';
 import type { Mow } from './models';
 import { normalizeToolTypes } from './tools';
 
@@ -16,6 +17,13 @@ import { normalizeToolTypes } from './tools';
  *    patch value is `undefined`. A patch value of `0` sets zero, not clears.
  *  - `toolTypes` sets the job types performed (deduped/ordered), or clears them
  *    when the patch value is empty/undefined.
+ *  - `job` sets what the session was. `'leaf_cleanup'` stores the field; `'mow'`
+ *    or `undefined` removes it (absent = a mow, never a stored `'mow'`).
+ *  - `leafMethods` sets how the leaves were handled (deduped/ordered), or clears
+ *    them when empty/undefined.
+ *  - The result is then made consistent with its job: a leaf cleanup keeps no
+ *    `hocInches` and no `toolTypes`, and a mow keeps no `leafMethods`, whatever
+ *    the patch or the stored record carried.
  *  - `zoneIds` sets which zones the mow covered (deduped), or clears to "whole
  *    lawn" (absent) when the value is empty/undefined. The save/edit flow
  *    collapses an all-zones selection to `undefined` before calling this, so a
@@ -49,6 +57,17 @@ export interface MowEdit {
    * `undefined` clears them. Omit the key to leave the tools as-is.
    */
   toolTypes?: EquipmentType[];
+  /**
+   * What the session was. `'mow'` or an explicit `undefined` makes it a mow
+   * (the field is removed). Omit the key to leave the job as-is.
+   */
+  job?: SessionJob;
+  /**
+   * New leaf methods; deduped and canonically ordered. An empty array or
+   * `undefined` clears them. Dropped when the session ends up a mow. Omit the
+   * key to leave them as-is.
+   */
+  leafMethods?: LeafMethod[];
   /**
    * New zone coverage (deduped). An empty array or `undefined` clears it to
    * "whole lawn" (absent). Omit the key to leave coverage as-is — the edit flow
@@ -114,6 +133,27 @@ export function applyMowEdit(mow: Mow, patch: MowEdit): Mow {
     const normalized = normalizeToolTypes(patch.toolTypes);
     if (normalized) next.toolTypes = normalized;
     else delete next.toolTypes;
+  }
+
+  if ('job' in patch) {
+    if (patch.job === 'leaf_cleanup') next.job = 'leaf_cleanup';
+    else delete next.job;
+  }
+
+  if ('leafMethods' in patch) {
+    const methods = normalizeLeafMethods(patch.leafMethods);
+    if (methods) next.leafMethods = methods;
+    else delete next.leafMethods;
+  }
+
+  // Keep the record consistent with its job. Height of cut and tools describe
+  // a mow; methods describe a leaf cleanup. Switching the job drops the other
+  // side's fields rather than leaving values no screen shows.
+  if (isLeafCleanup(next)) {
+    delete next.hocInches;
+    delete next.toolTypes;
+  } else {
+    delete next.leafMethods;
   }
 
   // Zone coverage: a non-empty (deduped) array sets it; empty/undefined clears
