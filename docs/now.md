@@ -71,6 +71,22 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
+9. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+   by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
+   anything above that would make it miss.
+   - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
+     watered in), counting toward the streak like leaf cleanup. Product-neutral: no store, no
+     product list to maintain.
+   - Season Opener (Prove, v1, M), Kent's ask: use it to pull people back for the year. Two parts
+     only. (a) One local notification when the user's pre-emergent window opens, from a
+     grass-type and region date window; the current weather endpoint has no soil temperature, so
+     do not promise a soil-temp trigger. (b) Logging the first pre-emergent of the year marks the
+     season open: a celebration moment, the streak restarts from there, and a "2027 season open"
+     share card. No points, no leaderboard, no new badge system (Badges is v1.5).
+   - `expo-notifications` is a native dependency: add it to the native batch (item 5) so it does
+     not cost its own build. Flag the permission prompt in the digest as a device-only check.
+   Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
+   https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
 
 Latest TestFlight build: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 and 2. Build 16
 (phase 1 only) was queued an hour earlier. Whether either landed is unverified from here:
@@ -191,20 +207,6 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   is a trust setting, not a mow feature, so it is listed here on purpose rather than slipped in.
   v1, S. Why: the new policy has to say deleting the app is the only way to stop collection, which
   is the weakest line in it for an audience that picks Klippa over store-owned apps.
-
-Market scan 2026-12-01 (monthly). Forum and Reddit threads could not be read this run, so
-nothing below rests on them.
-
-- Pre-emergent application as a job type on the session record (product name, rate, watered in),
-  counting toward the streak like leaf cleanup. Track, v1, S. Must be in TestFlight by mid-February.
-  Why: DFW Bermuda and Zoysia are dormant through January (no mowing, irrigation, or fertilizer), and
-  the first job of 2027 is the spring pre-emergent around March 8 to 15, when soil nears 55 F. It is
-  the smallest slice of Treatment calendar (v1, L) and stays product-neutral where Sunday (free app
-  since July, plans from $110 a year) and Yard Mastery route users to their own stores. No store, no
-  product list to maintain.
-  Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
-  https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar -
-  https://www.getsunday.com/shed/sunday-way/introducing-the-new-sunday-app
 
 ## Proposed cuts (for the digest)
 
