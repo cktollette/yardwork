@@ -36,3 +36,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   was written without the September handoff, which was never logged in the repo. Kept from D-091:
   one filled action that swaps with the week, a status in every state, the `track` token, the
   gated sq ft stat. Reversible: costly once built (touches every screen).
+- **D-095** (2026-12-02): Kent approved the full app redesign drawn on the September base
+  (`docs/design/redesign.md`, Figma ozY93vYzJDWc5RFf2V29aY). Calls inside it: streak ring is
+  binary; header wordmark flat `primary`; gradient is for celebration and the mark only; `SEASON`
+  becomes `ALL TIME`; Mow is a tab screen; `Finalize` becomes `Finish`; durations read `42:18`;
+  Mow detail is read-first; Log is a monthly feed; Statistics leads with a 12 week chart; LawnArt
+  (striped zones) is the signature visual; new `Mow saved` step after save with a `Best pace
+  yet` callout; tab icons redrawn. Replaces D-091. Reversible: costly once built.

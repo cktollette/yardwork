@@ -1,7 +1,7 @@
 # Home screen spec
 
-Status: ON HOLD, do not build (2026-12-02, D-094). Kent ruled the September design is the base;
-this spec is being rewritten to match it. See `docs/now.md`. Was: ready to build (2026-12-01). Pillar: Prove. Tier: everything on Home is free.
+Status: SUPERSEDED (2026-12-02, D-094, D-095). Do not build from this file. The approved design
+is `docs/design/redesign.md`. Kept as history only. Pillar: Prove.
 Implements audit PR 2.2 for Home (`docs/design-audit.md` section 2) and closes the six open
 questions from September.
 

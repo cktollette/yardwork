@@ -11,7 +11,25 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
+1. Redesign phase 1, foundation and Home. Build from `docs/design/redesign.md` (approved by Kent
+   2026-12-02, D-094 and D-095). JS only: tokens, type scale, duration helper, shared components,
+   the opaque floating pill tab bar with the new icons, Mow as a tab, Home in all states, banner
+   restyle, ASCII copy fixes. One PR. Flag it in the digest as a risky UI change and list the
+   spec's device checklist. Fold in issue #74 if the instructions screen is touched.
+2. Redesign phase 2, record and save: Mow record states, first-mow sheet, Save mow, Mow saved.
+3. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
+   toward the streak. Track, v1, S. Build it on the redesigned Save mow.
+4. Redesign phase 3: Log feed and Mow detail read view, edit form restyle.
+5. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
+6. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+   streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
+   priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
+   Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
+   card (phase 5 can come first if January is not at risk).
+7. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
+8. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
+   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 9 if it is ready.
+9. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
    privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
    covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
    linked to identity, not used for tracking, no name, email, address, or precise location. The
@@ -32,24 +50,11 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - Crash reports carry no logged content: no notes text, no file paths with photo names, no
      coordinates in error messages. Scrub before send.
    - The policy says build 1.0.0 (15) and earlier send nothing, which stays true on its own.
-2. Leaf cleanup as a job type on the session record (push sweeper, blower, mulching mower), counting
-   toward the streak. Track, v1, S.
-3. ON HOLD, do not build: Home screen. Kent ruled on 2026-12-02 that the September design is the
-   base (D-094), not `docs/design/home.md` as written on 2026-12-01. That spec contradicts the
-   design Kent and the review council accepted in September and must not be implemented. The
-   design track is redrawing Home in all states in the September Figma file and will rewrite the
-   spec; this item reopens when the spec says "ready to build" again. Expect it to stop being JS
-   only: the floating pill tab bar needs `expo-blur`, so it batches with the queued native work
-   (build number in the feedback diagnostics line via `expo-application`, app icon wiring, splash
-   flip, whose target becomes `#F4F4F5`). Fold in issue #74 if the instructions screen is touched.
-4. Automated UI smoke flows so screenshots can go in the digest.
-5. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+10. Automated UI smoke flows so screenshots can go in the digest.
+11. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
-   above are done.
-6. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
-   streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
-   priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
-   Tier follows the guardrail (celebration is Pro; base share card stays free).
+   above are done. Entry point follows the redesigned Home; propose its placement in
+   the PR.
 
 Latest TestFlight build: 1.0.0 (15), cut 2026-12-02. Kent confirmed the EAS submission finished
 and the build is in TestFlight, so the pipeline works end to end now that the Free Apps agreement
@@ -85,54 +90,15 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 1. Privacy trust page on getklippa.com (backlog, v1, S). Plain-language summary that links to the
    policy; reuse the wording in `site/privacy.html` so the two never disagree.
-2. Home, redrawn on the September base (D-094). Source of truth for the accepted design: the
-   project doc `claude/phase2-home-design-handoff.md` and the Figma file
-   https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY (accepted frame: node 21:114; pill tab
-   bar: 40:2). Read the handoff's "Explicitly rejected" list before drawing anything. Draw all
-   seven states there (mowed this week, streak at risk, streak lapsed, no lawn drawn, mow in
-   progress, empty, error), keeping from the 2026-12-01 spec only what fits on top: a status in
-   every state, the primary button swapping to `Share last mow` once the week is mowed, the gated
-   sq ft stat with an unlock hint, and the empty, error, and in-progress states. Settle the open
-   items in the handoff (header mark flat or gradient, streak ring denominator, tab order, icon
-   pass, gradient scope rule). Then rewrite `docs/design/home.md` to match and lift the hold on
-   app track item 3. The December Figma file (LGL88AtvXehzHeBCOJeGJd) is reference only.
-   Status 2026-12-02 (live session with Kent, who reviewed the Home states and said keep going):
-   - Drawn in the September file. Page `03 Home states`: Home in all seven states (section node
-     50:478). Page `04 App screens`: Mow record screen (ready, mowing, paused), Save mow, Mow
-     detail, Log (feed and empty), Statistics (populated and new-user gated), Profile, Lawn (drawn
-     and empty), in sections 56:498, 56:499, 56:500. Page `00 Components`: TabBar variant set,
-     Header/Wordmark, Header/Title, Header/Large, Button/Primary, Secondary, Text.
-   - New Figma color variables: `ground` #F4F4F5 (the code token `background` takes this value),
-     `track` #D9D9DA, `hairlineOnSurface` #E2E1E2, `hairlineOnGround` #D9D9DA, `primaryTint`
-     #EAEFEC, `outline` #D1D0D2, `lawnFill` #B9C7C0. A paint bound to a color variable ignores
-     paint opacity in Figma, so tints are their own variables.
-   - Calls made on Home, shown to Kent, not objected to: streak ring is binary (full gradient ring
-     when the week is mowed, empty track when not), header wordmark is flat `primary`, `SEASON`
-     relabeled `ALL TIME`, tab order unchanged. Gradient rule: celebration only, never controls
-     or containers.
-   - Approved by Kent 2026-12-02 ("they all look great"): Mow is a tab screen, not a pushed
-     Timer; while mowing the only control is Pause, and paused shows Resume and Finish
-     ("Finalize" renamed "Finish", idle "Stats" link dropped); Mow detail opens as a read view
-     with Edit in the header and `Share mow` as the one filled action; Log groups by month and
-     each card shows time, sq ft, miles; durations read `42:18` under an hour; the last-12-weeks
-     bar chart on Statistics; the lawn outline preview on Lawn and Profile. He also asked for more
-     creative latitude from here on.
-   - Round two, drawn the same day, not yet reviewed by Kent. Page `04 App screens` sections
-     `4 Celebrate and share` (58:316) and `5 Garage, lawn drawing, first mow` (59:418):
-     a `LawnArt` component (zones filled with mowing stripes, the app's answer to a route map),
-     used on Lawn, on Mow detail when there is no photo, and on the share card; a `Mow saved`
-     celebration screen after save (large gradient streak ring, a `Best pace yet` pill when this
-     mow beats the user's best sq ft/min, `Share mow` and `Done`); a redrawn 1080 share card;
-     Garage; the lawn drawing screen with floating white controls; the first-mow sheet. Tab bar
-     icons redrawn by hand (striped disc for Mow, stacked cards for Log); Figma's paid icon
-     generator was not used. Home states now use TabBar instances.
-   - Needs Kent's yes before the spec: `Mow saved` is a new step in the save flow (today save
-     lands on Log), and `Best pace yet` is a new callout from data the share card already computes.
-   - Still to do: Equipment form, Location sheet, share card photo variant, then the spec rewrite
-     (Home first, then one spec per screen in the `docs/design/home.md` format).
-3. Specs for the next screens, in this order: Save Mow, Mow Detail, Stats, Profile. Wait for the
-   rewritten Home spec; they inherit its ground, card, and tab bar decisions.
-4. Site raster refresh (screenshots, og.png). Blocked until the new Home ships in the app.
+2. Redesign follow-ups. The redesign is drawn and specified: `docs/design/redesign.md` and the
+   Figma file https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY (pages `00 Components`,
+   `03 Home states`, `04 App screens`). Kent approved all of it on 2026-12-02, including the two
+   additions (the `Mow saved` step and the `Best pace yet` callout). Remaining design work, as
+   the app track reaches each phase: draw the Mow detail edit form and the lawn drawing
+   in-progress state if the build needs them, and answer spec questions in the spec, not in PRs.
+   The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma note: a paint bound to a
+   color variable ignores paint opacity, so every tint is its own variable.
+3. Site raster refresh (screenshots, og.png). Blocked until redesign phase 1 ships in the app.
 
 ## Recommended adds (for the digest)
 
