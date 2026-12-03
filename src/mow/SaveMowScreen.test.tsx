@@ -18,6 +18,12 @@ jest.mock('react-native-safe-area-context', () => ({
 // repository from this screen).
 jest.mock('../weather/captureWeatherForMow', () => ({ captureWeatherForMow: jest.fn() }));
 jest.mock('../activity/captureActivityForMow', () => ({ captureActivityForMow: jest.fn() }));
+// Analytics is a no-op under test; mock the binding to assert what the save
+// reports (the real builder runs, so the event's contents are checked too).
+jest.mock('../analytics', () => ({
+  analytics: { track: jest.fn() },
+  mowSavedEvent: jest.requireActual('../analytics/events').mowSavedEvent,
+}));
 
 // PhotoSlots is exercised in its own test; here mock it to a prop-carrying host
 // element so we can drive onChange and assert what the save payload includes.
@@ -39,6 +45,8 @@ const { mowRepository, propertyRepository } = require('./asyncStorageRepositorie
 const { captureWeatherForMow } = require('../weather/captureWeatherForMow');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { captureActivityForMow } = require('../activity/captureActivityForMow');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { analytics } = require('../analytics');
 
 const navigation = {
   navigate: jest.fn(),
@@ -340,6 +348,38 @@ describe('SaveMowScreen — best-effort activity capture', () => {
     await pressSave(tree);
 
     expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+  });
+});
+
+describe('SaveMowScreen - usage event', () => {
+  it('reports one mow_saved with counts and categories only, after the save is durable', async () => {
+    mowRepository.saveMow.mockImplementation(async (input: object) => ({
+      ...input,
+      id: 'mow-1',
+      notes: 'Reel low, scalped the back corner',
+      hocInches: 0.75,
+      toolTypes: ['mow', 'edge'],
+      beforePhotoUri: 'file:///docs/photos/before-1.jpg',
+    }));
+    const tree = await renderSave(600);
+    await pressSave(tree);
+
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+    expect(analytics.track).toHaveBeenCalledWith({
+      name: 'mow_saved',
+      properties: { job: 'mow', has_photo: true, tool_count: 2, has_hoc: true, has_notes: true },
+    });
+    const sent = JSON.stringify(analytics.track.mock.calls[0][0]);
+    expect(sent).not.toContain('scalped');
+    expect(sent).not.toContain('before-1');
+    expect(sent).not.toContain('mow-1');
+  });
+
+  it('reports nothing when the write fails', async () => {
+    mowRepository.saveMow.mockRejectedValueOnce(new Error('disk full'));
+    const tree = await renderSave(600);
+    await pressSave(tree);
+    expect(analytics.track).not.toHaveBeenCalled();
   });
 });
 

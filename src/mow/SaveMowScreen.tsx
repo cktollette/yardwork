@@ -29,6 +29,7 @@ import ZonePicker from './ZonePicker';
 import { needsShortMowConfirmation, shortMowConfirmationTitle } from './mowValidation';
 import { captureWeatherForMow } from '../weather/captureWeatherForMow';
 import { captureActivityForMow } from '../activity/captureActivityForMow';
+import { analytics, mowSavedEvent } from '../analytics';
 import type { RootStackScreenProps } from './navigation';
 import { colors, spacing, typography } from '../theme';
 
@@ -175,6 +176,8 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       // delay, or error a save. Timer flow only.
       void captureWeatherForMow(saved.id);
       void captureActivityForMow(saved);
+      // Anonymous usage event: counts and categories only, never the record.
+      analytics.track(mowSavedEvent(saved));
 
       // The flow ends on the celebration step. `replace`, so Mow saved takes
       // this form's place in the stack: there is no way back to a form whose

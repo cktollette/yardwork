@@ -1,9 +1,10 @@
 import Mapbox from '@rnmapbox/maps';
-import { NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { analytics, createScreenTracker, initAnalytics } from './src/analytics';
 import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
 import GarageScreen from './src/equipment/GarageScreen';
 import LawnDrawScreen from './src/lawn/LawnDrawScreen';
@@ -25,7 +26,15 @@ Mapbox.setAccessToken(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? null);
 // alongside the token so it's set before any MapView renders.
 Mapbox.setTelemetryEnabled(false);
 
+// Anonymous usage events and crash reports (D-093). Release builds only: a
+// no-op in development and under test. What is sent is fixed by the privacy
+// policy; see src/analytics/AnalyticsService.ts.
+initAnalytics();
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
+const navigationRef = createNavigationContainerRef<RootStackParamList>();
+// Records the focused screen's route name when it changes. Never its params.
+const trackScreen = createScreenTracker(analytics);
 
 export default function App() {
   // Resolve any in-progress mow BEFORE the navigator mounts, so a resumed timer
@@ -48,7 +57,12 @@ export default function App() {
 
   return (
     <SafeAreaProvider>
-      <NavigationContainer initialState={initialState}>
+      <NavigationContainer
+        ref={navigationRef}
+        initialState={initialState}
+        onReady={() => trackScreen(navigationRef.getRootState())}
+        onStateChange={trackScreen}
+      >
         {/* Root stack: the tabs are the base screen (the Mow timer is one of
             them); Save mow, Mow detail, and the full-screen lawn editor push
             ABOVE the tabs, covering the tab bar. Every pushed screen takes

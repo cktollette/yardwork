@@ -1,0 +1,61 @@
+/**
+ * Analytics boundary (D-093, D-097).
+ *
+ * All analytics and crash reporting goes through this interface. Screens and
+ * app wiring depend on THIS type and the typed events below, never on `fetch`
+ * or on anything PostHog-specific, so the provider can be swapped without
+ * touching the rest of the app.
+ *
+ * What may leave the device is fixed by the published privacy policy
+ * (`site/privacy.html`, "Usage analytics and crash reports"). The event types
+ * here are the whole vocabulary: an event that is not in `AnalyticsEvent`
+ * cannot be sent. Properties are counts and categories only. Never add a
+ * property that carries typed text, a photo, lawn geometry, a coordinate, a
+ * place name, or an Apple Health number. If a new event needs something the
+ * policy does not cover, the policy changes first (site track).
+ */
+
+/** Properties of `mow_saved`: the one event the product metric is built on. */
+export interface MowSavedProperties {
+  /** What the session was. A leaf cleanup is not a mow (D-096). */
+  job: 'mow' | 'leaf_cleanup';
+  /** Whether a before or after photo is attached. Never the photo or its name. */
+  has_photo: boolean;
+  /** Tools used on a mow, or methods used on a leaf cleanup. A count only. */
+  tool_count: number;
+  /** Whether a height of cut was recorded. Never the height. */
+  has_hoc: boolean;
+  /** Whether a note was typed. Never the note. */
+  has_notes: boolean;
+}
+
+/** Every event the app can send. One entry per event; add here or not at all. */
+export type AnalyticsEvent =
+  | { name: 'Application Opened'; properties: { from_background: boolean } }
+  | { name: 'mow_saved'; properties: MowSavedProperties }
+  | { name: '$screen'; properties: { $screen_name: string } };
+
+/** How an error reached the reporter. */
+export type ExceptionMechanism = 'global_handler' | 'unhandled_rejection';
+
+export interface ExceptionContext {
+  /** True when the app cannot continue (an uncaught fatal JS error). */
+  fatal: boolean;
+  mechanism: ExceptionMechanism;
+}
+
+export interface AnalyticsService {
+  /**
+   * Record a usage event. Fire-and-forget: never throws, never blocks, and a
+   * failure to record must never affect what the user was doing.
+   */
+  track(event: AnalyticsEvent): void;
+  /**
+   * Record a crash or error report, scrubbed of logged content. Resolves once
+   * the report is durable on disk (or immediately when analytics is off).
+   * Never rejects.
+   */
+  captureException(error: unknown, context: ExceptionContext): Promise<void>;
+  /** Send what is queued. Resolves when the attempt is over. Never rejects. */
+  flush(): Promise<void>;
+}
