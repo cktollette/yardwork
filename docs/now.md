@@ -9,6 +9,20 @@ answered. Tracks run in parallel in separate daily sessions; stay inside your tr
 App track sessions run three times a day (5:41, 13:41, 21:41 Central) as of 2026-12-02, at Kent's
 request, to move the redesign faster. One item per run.
 
+SATURDAY BUILD PUSH (Kent, 2026-12-03): "wait til Saturday but let's add as much as possible to
+the Saturday build." Until the scheduled build on Saturday 2026-12-05 13:17 UTC:
+- Do not trigger a build by hand. Saturday's run is the build.
+- A run may take a second item when the first is merged with green CI and a clean review. The
+  review and test rules do not loosen: nothing merges half-built to make the build.
+- Order for this push: the native batch first (item 5, then item 6: native changes can only
+  ship with a build, and this is the build), then phase 3, then phase 4.
+- Stop merging app files after the Friday 21:41 Central run, so Saturday's build is what was
+  reviewed, not what was mid-flight.
+- Every merged item gets its device checks listed below under "Shipped since the last digest",
+  most risky first: Kent has about 15 minutes for the whole build.
+- This block expires with Saturday's build. The first run after it deletes the block and goes
+  back to one item per run.
+
 TestFlight builds: `.github/workflows/testflight.yml`. Runs Saturdays 13:17 UTC when app files
 changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
@@ -28,7 +42,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    card (phase 5 can come first if January is not at risk).
 4. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
 5. Native batch, one build: `expo-blur` for the tab bar, `expo-application` for the build number
-   in the feedback line, app icon wiring, splash to `#F4F4F5`, and item 6 if it is ready.
+   in the feedback line, and item 6 if it is ready. (The app icon and the splash left this batch
+   on 2026-12-03 at Kent's request, PR #104: they add no native dependency.)
 6. Product analytics + crash reporting (PostHog). First-party only. Kent approved it and the
    privacy label change on 2026-12-02 (D-093). UNBLOCKED: the privacy policy on getklippa.com now
    covers it (effective 2026-12-02). Scope approved: anonymous usage events and crash data, not
@@ -80,6 +95,14 @@ Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed
 
 Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet; the next
 build is Saturday's, or run the workflow by hand):
+
+- New app icon and launch screen (PR #104), pulled forward at Kent's request on 2026-12-03.
+  The icon is the delivered green icon (`assets/brand/app-icon-green-1024.png`: white K with
+  the mower, on `#2E5E43`), replacing the old K with the figure. The launch screen is the same
+  K in `primary` on `#F4F4F5`, replacing the old mark on `#F2EDEB`. Assets and `app.json` only,
+  no code. Verified by rendering the files and by CI. Never run on a phone. Check on device:
+  the home screen icon (iOS can keep showing the old one until the phone restarts), and the
+  size of the K on the launch screen (200 pt wide canvas, the K is about 160 pt).
 
 - Leaf cleanup as a job (PR #103, D-096). UI CHANGE, look at it on a phone. Save mow has two
   chips in the summary card (under the coverage line, or under the duration with no lawn
