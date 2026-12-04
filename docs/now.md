@@ -82,8 +82,9 @@ build is Saturday's, or run the workflow by hand):
   height of cut; steps, miles, bags); then weather, zones, tools, notes; and `Share mow`. `Edit`
   in the top right opens the old form, restyled into the Save mow cards (`WHEN`: date, start
   time, duration, job; photos; optional details), with `Save changes` and a red `Delete mow`.
-  Weather and steps moved from the form to the read view. Verified by types, 1106 unit tests,
-  CI, and an independent review. Never run on a phone. Check on device, most risky first:
+  Weather and steps moved from the form to the read view. Verified by types, 1109 unit tests,
+  CI, and an independent review (its two findings, uneven spacing between months and a blank
+  block for a Log photo whose file is missing, were fixed before merge). Never run on a phone. Check on device, most risky first:
   (1) the Log title against the status bar and Dynamic Island (the tab has no navigation bar
   now; the 30 pt title size was meant to be settled on a phone); (2) LawnArt on a mow with no
   photo: stripes inside the outline, shape not stretched, both zones in their real positions,

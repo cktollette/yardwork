@@ -362,7 +362,6 @@ export default function MowEditScreen({ navigation, route }: Props) {
               placeholder="40"
               placeholderTextColor={colors.textMuted}
               editable={!busy}
-              maxLength={4}
               selectTextOnFocus
               accessibilityLabel={`${Noun} duration in minutes`}
             />

@@ -57,6 +57,19 @@ describe('groupMowsByMonth', () => {
     expect(sessions[0].id).toBe('oct-3');
   });
 
+  it('drops a session with no usable start time instead of showing a garbage month', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const sections = groupMowsByMonth([
+      mow({ id: 'ok' }),
+      mow({ id: 'bad', startedAt: NaN }),
+      mow({ id: 'worse', startedAt: undefined as never }),
+    ]);
+    expect(sections).toHaveLength(1);
+    expect(sections[0].data.map((m) => m.id)).toEqual(['ok']);
+    expect(warn).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
+  });
+
   it('keeps the same month of different years apart', () => {
     const sections = groupMowsByMonth([
       mow({ id: 'a', startedAt: local(2026, 10, 28) }),

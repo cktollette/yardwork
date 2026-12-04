@@ -71,10 +71,16 @@ export function monthCountLabel(sessions: Mow[]): string {
 /**
  * Group sessions by the local calendar month they started in, newest month
  * first and newest session first inside a month. Sorts a copy, so the input
- * order does not matter and is not changed.
+ * order does not matter and is not changed. A session whose start is not a
+ * finite number is dropped and dev-logged.
  */
 export function groupMowsByMonth(sessions: Mow[]): LogSection[] {
-  const sorted = [...sessions].sort((a, b) => b.startedAt - a.startedAt);
+  // A session with no usable start cannot be dated: leave it out, never throw.
+  const dated = sessions.filter((session) => isFiniteNumber(session.startedAt));
+  if (__DEV__ && dated.length !== sessions.length) {
+    console.warn(`[log] dropped ${sessions.length - dated.length} session(s) with no start time`);
+  }
+  const sorted = dated.sort((a, b) => b.startedAt - a.startedAt);
   const sections: LogSection[] = [];
   for (const session of sorted) {
     const d = new Date(session.startedAt);

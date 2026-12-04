@@ -114,6 +114,8 @@ describe('hasDrawableZone', () => {
   it('is true only when some zone has three good vertices', () => {
     expect(hasDrawableZone([])).toBe(false);
     expect(hasDrawableZone([{ id: 'a', vertices: [[0, 0], [1, 1]] }])).toBe(false);
+    // Three vertices on one point: nothing would be drawn.
+    expect(hasDrawableZone([{ id: 'a', vertices: [[1, 1], [1, 1], [1, 1]] }])).toBe(false);
     expect(hasDrawableZone([rect('a', -97, LAT, 0.0002, 0.0002)])).toBe(true);
   });
 });

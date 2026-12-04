@@ -43,11 +43,6 @@ function usableVertices(zone: LawnArtZone): Position[] {
   return Array.isArray(zone.vertices) ? zone.vertices.filter(isFinitePosition) : [];
 }
 
-/** True when at least one zone has enough good vertices to draw. */
-export function hasDrawableZone(zones: LawnArtZone[]): boolean {
-  return zones.some((zone) => usableVertices(zone).length >= 3);
-}
-
 const round = (n: number) => Math.round(n * 10) / 10;
 
 /**
@@ -131,4 +126,12 @@ export function shapeCenter(shape: LawnArtShape): { x: number; y: number } {
     x: (Math.min(...xs) + Math.max(...xs)) / 2,
     y: (Math.min(...ys) + Math.max(...ys)) / 2,
   };
+}
+
+/**
+ * True when at least one zone would actually be drawn: three or more good
+ * vertices that do not all sit on one point.
+ */
+export function hasDrawableZone(zones: LawnArtZone[]): boolean {
+  return layoutLawnArt(zones, 100, 100, 0).length > 0;
 }

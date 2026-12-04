@@ -163,6 +163,22 @@ describe('MowListScreen - feed card', () => {
     expect(json(tree)).not.toContain('No notes');
   });
 
+  it('drops a photo whose file will not load instead of leaving a blank block', async () => {
+    mowRepository.listMows.mockResolvedValue([mow({ afterPhotoUri: 'file:///app/missing.jpg' })]);
+    const tree = await renderList();
+    act(() => hosts(tree, 'log-card-photo')[0].props.onError());
+    expect(hosts(tree, 'log-card-photo')).toHaveLength(0);
+    expect(hosts(tree, 'log-card')).toHaveLength(1);
+  });
+
+  it('spaces cards with a separator, not a content gap', async () => {
+    mowRepository.listMows.mockResolvedValue([mow({ id: 'a' }), mow({ id: 'b' })]);
+    const tree = await renderList();
+    const list = tree.root.find((n) => n.props.sections !== undefined && n.props.ItemSeparatorComponent);
+    const { StyleSheet } = require('react-native');
+    expect(StyleSheet.flatten(list.props.contentContainerStyle).gap).toBeUndefined();
+  });
+
   it('opens Mow detail for the tapped session', async () => {
     mowRepository.listMows.mockResolvedValue([mow({ id: 'mow-9' })]);
     const tree = await renderList();

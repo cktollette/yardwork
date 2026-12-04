@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Image, Pressable, SectionList, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -25,6 +25,9 @@ const PHOTO_HEIGHT = 150;
 /** One session in the feed. Everything it shows comes from buildLogCard. */
 function FeedCard({ mow, zones, onPress }: { mow: Mow; zones: Zone[]; onPress: () => void }) {
   const card = buildLogCard(mow, zones);
+  // A photo whose file will not load is treated as absent, never a blank block.
+  const [failedUri, setFailedUri] = useState<string | null>(null);
+  const photoUri = card.photoUri !== failedUri ? card.photoUri : null;
   return (
     <Pressable
       onPress={onPress}
@@ -46,11 +49,12 @@ function FeedCard({ mow, zones, onPress }: { mow: Mow; zones: Zone[]; onPress: (
             </View>
           ))}
         </View>
-        {card.photoUri !== null && (
+        {photoUri !== null && (
           <Image
-            source={{ uri: card.photoUri }}
+            source={{ uri: photoUri }}
             style={styles.photo}
             accessibilityLabel="After photo"
+            onError={() => setFailedUri(photoUri)}
             testID="log-card-photo"
           />
         )}
@@ -69,6 +73,11 @@ function FeedCard({ mow, zones, onPress }: { mow: Mow; zones: Zone[]; onPress: (
       </Card>
     </Pressable>
   );
+}
+
+/** Cards sit 12 apart on the Log. */
+function CardSeparator() {
+  return <View style={styles.separator} />;
 }
 
 /**
@@ -138,6 +147,9 @@ export default function MowListScreen({ navigation }: Props) {
         sections={sections}
         keyExtractor={(mow) => mow.id}
         stickySectionHeadersEnabled={false}
+        // Spacing is a separator and header padding, not `gap`: the list wraps
+        // empty section footers and spacers in cells that would each take a gap.
+        ItemSeparatorComponent={CardSeparator}
         renderSectionHeader={({ section }) => (
           <View style={styles.month} testID="log-month">
             <Eyebrow>{section.title}</Eyebrow>
@@ -163,14 +175,14 @@ const styles = StyleSheet.create({
   },
   listContent: {
     paddingHorizontal: spacing.lg,
-    // Cards sit 12 apart on the Log.
-    gap: spacing.md,
   },
+  separator: { height: spacing.md },
   month: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'baseline',
-    paddingTop: spacing.sm,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
   },
   monthCount: {
     fontSize: typography.caption,
