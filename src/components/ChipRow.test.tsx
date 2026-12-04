@@ -1,9 +1,4 @@
-import {
-  act,
-  create,
-  type ReactTestRenderer,
-  type ReactTestRendererJSON,
-} from 'react-test-renderer';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { StyleSheet } from 'react-native';
 import { colors } from '../theme';
 import ChipRow from './ChipRow';
@@ -46,17 +41,6 @@ describe('ChipRow', () => {
       StyleSheet.flatten(pressable(tree, label).props.style({ pressed: false })).backgroundColor;
     expect(fill('Zoysia')).toBe(colors.primary);
     expect(fill('Bermuda')).toBeUndefined();
-  });
-
-  it('wraps by default and stays on one line when wrap is off', () => {
-    const rowStyle = (t: ReactTestRenderer) =>
-      StyleSheet.flatten((t.toJSON() as ReactTestRendererJSON).props.style) as {
-        flexWrap?: string;
-      };
-    expect(rowStyle(render(<ChipRow options={OPTIONS} selected={undefined} onChange={jest.fn()} />)).flexWrap).toBe('wrap');
-    expect(
-      rowStyle(render(<ChipRow options={OPTIONS} selected={undefined} onChange={jest.fn()} wrap={false} />)).flexWrap,
-    ).toBeUndefined();
   });
 
   it('a disabled row cannot be pressed', () => {

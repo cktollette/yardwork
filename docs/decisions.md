@@ -71,3 +71,12 @@ One line per decision: number, date, the call, reversibility. History before D-0
   every read and makes back mean two things. The form's save and patch code moved unchanged.
   A delete pops both. Analytics now reports the route name `MowEdit` as a screen, which the
   policy already covers (route names only). Reversible: cheap.
+- **D-099** (2026-12-04): Redesign phase 4, three choices where the spec was silent or its frame
+  and text disagreed. (1) The 12 week chart counts every session, leaf cleanups included.
+  Alternative rejected: mows only, which draws an empty week in the middle of a streak that a
+  leaf cleanup kept alive (D-096). (2) HABITS gates: below 3 mows the card is one gate with the
+  spec's hint (`Log N more mows to unlock averages`); frame 56:225's longer line also promised
+  average HOC and most-used tool, which the third mow does not unlock unless three mows carry
+  a height of cut or a tool. Past 3 mows each of those keeps its own progress gate.
+  (3) The chart is flex views, not `react-native-svg` as the spec suggests: same picture, no
+  width measuring, corner radii that do not stretch. Reversible: cheap, all three.

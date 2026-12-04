@@ -4,7 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import type { Property } from '../mow/models';
 import { colors } from '../theme';
-import LocationSheet, { LOCATION_SHEET_SUB } from './LocationSheet';
+import LocationSheet, { LOCATION_SHEET_SUB, zoneScrollOffset } from './LocationSheet';
 import { resolveCountryName } from './location';
 import { formatProfileLocationLine, profileDisplayName } from './profileHeader';
 
@@ -228,6 +228,76 @@ describe('the sheet as drawn (redesign, frame 60:510)', () => {
       .find((n) => typeof n.props.style === 'function')!;
     expect(chip.props.accessibilityState).toMatchObject({ selected: true });
     expect(flat(chip.props.style({ pressed: false })).backgroundColor).toBe(colors.primary);
+  });
+
+  it('tapping the chosen zone clears it (the field is optional)', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    const { tree } = await renderSheet(property);
+    const chosen = () =>
+      tree.root
+        .findAllByProps({ accessibilityLabel: 'Zone 8a' })
+        .find((n) => typeof n.props.style === 'function')!.props.accessibilityState.selected;
+    press(tree, 'Zone 8a');
+    expect(chosen()).toBe(true);
+    press(tree, 'Zone 8a');
+    expect(chosen()).toBe(false);
+  });
+
+  describe('a saved zone opens in view, not off the end of the row', () => {
+    const scroller = (tree: ReactTestRenderer) =>
+      tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'zone-scroll')[0];
+    /** Lay the row out: a 393 wide view, 1500 of chips, the saved chip at `x`. */
+    function layOut(tree: ReactTestRenderer, x: number) {
+      const row = tree.root.findAllByProps({ testID: 'zone-scroll' })[0];
+      const savedChip = tree.root.findAllByProps({ testID: 'zone-saved' });
+      act(() => row.props.onLayout({ nativeEvent: { layout: { width: 393 } } }));
+      act(() => row.props.onContentSizeChange(1500, 36));
+      act(() => savedChip[0]?.props.onLayout({ nativeEvent: { layout: { x } } }));
+    }
+
+    /** Render with a spy on the zone row's own scrollTo (what the sheet's ref holds). */
+    async function renderSpied(property: Property) {
+      let tree!: ReactTestRenderer;
+      await act(async () => {
+        tree = create(<LocationSheet property={property} onSaved={jest.fn()} onClose={jest.fn()} />);
+      });
+      const instance = tree.root
+        .findAllByProps({ testID: 'zone-scroll' })
+        .map((n) => n.instance as { scrollTo?: unknown } | null)
+        .find((i) => i && typeof i.scrollTo === 'function')!;
+      const scrollTo = jest.spyOn(instance as { scrollTo: (o: unknown) => void }, 'scrollTo')
+        .mockImplementation(() => {});
+      // The test renderer's ScrollView shares one scrollTo across instances.
+      scrollTo.mockClear();
+      return { tree, scrollTo };
+    }
+
+    it('scrolls once, unanimated, to the saved chip', async () => {
+      const property = { ...(await propertyRepository.getOrCreateDefault()), hardinessZone: '8a' };
+      const { tree, scrollTo } = await renderSpied(property);
+      expect(scroller(tree)).toBeDefined();
+      layOut(tree, 850);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+      expect(scrollTo).toHaveBeenCalledWith({ x: 850 - 131, animated: false });
+      // A later layout pass does not yank the row back after the user scrolls.
+      layOut(tree, 850);
+      expect(scrollTo).toHaveBeenCalledTimes(1);
+    });
+
+    it('does not scroll when no zone is saved', async () => {
+      const property = await propertyRepository.getOrCreateDefault();
+      const { tree, scrollTo } = await renderSpied(property);
+      layOut(tree, 850);
+      expect(scrollTo).not.toHaveBeenCalled();
+    });
+
+    it('the offset puts the chip a third of the way in and never leaves the scrollable range', () => {
+      expect(zoneScrollOffset(850, 1500, 393)).toBe(719);
+      expect(zoneScrollOffset(24, 1500, 393)).toBe(0); // first chip: stay at the start
+      expect(zoneScrollOffset(1450, 1500, 393)).toBe(1107); // last chip: stop at the end
+      expect(zoneScrollOffset(100, 300, 393)).toBe(0); // row shorter than the view
+      expect(zoneScrollOffset(Number.NaN, 1500, 393)).toBe(0);
+    });
   });
 
   it('Save is the one filled button, Cancel is text, and all copy is ASCII', async () => {

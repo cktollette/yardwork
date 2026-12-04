@@ -10,6 +10,7 @@ export const typography = {
   headerTitle: 17, // pushed-screen header titles (Header/Title)
   recordControl: 17, // the record screen's circle buttons
   zoneName: 17, // a zone's name on its Lawn card
+  chartSideValue: 17, // this week's minutes beside the Statistics chart headline
   title: 18,
   titleLarge: 20,
   feedValue: 20, // Log feed card stats

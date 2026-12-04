@@ -343,6 +343,23 @@ describe('LawnHomeScreen - failed writes are never silent', () => {
     expect(byLabel(tree, 'Zone name for Lawn').props.value).toBe('Front');
   });
 
+  it('closing the editor on a rename that fails keeps it open with what was typed', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property([zone({ id: 'z1', name: 'Lawn' })]));
+    propertyRepository.updateZone.mockRejectedValue(new Error('disk full'));
+
+    const tree = await renderLawn();
+    await press(tree, 'zone-z1');
+    await act(async () => {
+      byLabel(tree, 'Zone name for Lawn').props.onChangeText('Front');
+    });
+    await press(tree, 'zone-z1'); // close: commits the typed name first
+
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z1', { name: 'Front' });
+    expect(Alert.alert).toHaveBeenCalledWith("Couldn't rename zone", 'Please try again.');
+    expect(editorOpen(tree, 'z1')).toBe(true);
+    expect(byLabel(tree, 'Zone name for Lawn').props.value).toBe('Front');
+  });
+
   it('a failed grass type save says so', async () => {
     propertyRepository.getOrCreateDefault.mockResolvedValue(property([zone({ id: 'z1', name: 'Front' })]));
     propertyRepository.updateZone.mockRejectedValue(new Error('disk full'));
@@ -396,6 +413,29 @@ describe('LawnHomeScreen - actions', () => {
     expect(navigation.navigate).toHaveBeenCalledWith('Garage');
   });
 
+  it('keeps a focused name field above the keyboard', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    const tree = await renderLawn();
+    const scroll = tree.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.contentContainerStyle !== undefined,
+    )[0];
+    expect(scroll.props.automaticallyAdjustKeyboardInsets).toBe(true);
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+  });
+
+  it('the name line takes taps across the card padding, and the actions have room', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    const tree = await renderLawn();
+    expect(tree.root.findAllByProps({ testID: 'zone-z1' })[0].props.hitSlop).toEqual({
+      top: 20,
+      left: 20,
+      right: 20,
+      bottom: 6,
+    });
+    expect(tree.root.findAllByProps({ testID: 'retrace-z1' })[0].props.hitSlop).toBe(12);
+    expect(tree.root.findAllByProps({ testID: 'delete-z1' })[0].props.hitSlop).toBe(12);
+  });
+
   it('pads the scroll content so the last row clears the floating tab bar', async () => {
     propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
     const tree = await renderLawn();
@@ -421,7 +461,7 @@ describe('LawnHomeScreen - empty', () => {
       (n) => (n.type as { displayName?: string }).displayName === 'Path' && n.props.strokeDasharray,
     );
     expect(outlines).toHaveLength(2);
-    expect(outlines[0].props).toMatchObject({ fill: 'none', stroke: colors.textMuted });
+    expect(outlines[0].props).toMatchObject({ fill: 'none', stroke: colors.placeholderStroke });
 
     const buttons = tree.root.findAllByType(Button);
     expect(buttons.map((b) => `${b.props.label}:${b.props.variant}`)).toEqual([

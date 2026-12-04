@@ -46,7 +46,8 @@ function ZoneCard({
   onDelete,
 }: {
   zone: Zone;
-  onRename: (zoneId: string, name: string) => void;
+  /** Resolves true once the name is saved, false when the write failed. */
+  onRename: (zoneId: string, name: string) => Promise<boolean>;
   onSetGrassType: (zoneId: string, grassType: string | undefined) => void;
   onRetrace: (zoneId: string) => void;
   onDelete: (zoneId: string, name: string) => void;
@@ -54,15 +55,21 @@ function ZoneCard({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(zone.name);
 
-  const commitName = () => {
+  /** Saves a changed name. True when there is nothing left unsaved. */
+  const commitName = async (): Promise<boolean> => {
     const trimmed = name.trim();
-    if (trimmed && trimmed !== zone.name) onRename(zone.id, trimmed);
-    else setName(zone.name); // ignore blanks; snap back
+    if (trimmed && trimmed !== zone.name) return onRename(zone.id, trimmed);
+    setName(zone.name); // ignore blanks; snap back
+    return true;
   };
-  const toggle = () => {
-    // Closing the editor keeps a name that was typed but not submitted.
-    if (editing) commitName();
-    setEditing(!editing);
+  const toggle = async () => {
+    if (!editing) {
+      setEditing(true);
+      return;
+    }
+    // Closing the editor keeps a name that was typed but not submitted. If
+    // that write fails the editor stays open with what was typed.
+    if (await commitName()) setEditing(false);
   };
 
   return (
@@ -74,6 +81,8 @@ function ZoneCard({
         accessibilityHint="Edit the name and grass type"
         accessibilityState={{ expanded: editing }}
         testID={`zone-${zone.id}`}
+        // The card's own padding is part of the target: tap anywhere up top.
+        hitSlop={{ top: CARD_PADDING, left: CARD_PADDING, right: CARD_PADDING, bottom: 6 }}
         style={({ pressed }) => [styles.zoneTop, pressed && styles.pressed]}
       >
         <Text style={styles.zoneName} numberOfLines={1}>
@@ -108,7 +117,7 @@ function ZoneCard({
             accessibilityRole="button"
             accessibilityLabel={`Retrace ${zone.name}`}
             testID={`retrace-${zone.id}`}
-            hitSlop={8}
+            hitSlop={12}
             style={({ pressed }) => pressed && styles.pressed}
           >
             <Text style={styles.retraceText}>Retrace</Text>
@@ -118,7 +127,7 @@ function ZoneCard({
             accessibilityRole="button"
             accessibilityLabel={`Delete ${zone.name}`}
             testID={`delete-${zone.id}`}
-            hitSlop={8}
+            hitSlop={12}
             style={({ pressed }) => pressed && styles.pressed}
           >
             <Text style={styles.deleteText}>Delete</Text>
@@ -134,7 +143,7 @@ function ZoneCard({
               style={styles.nameInput}
               value={name}
               onChangeText={setName}
-              onEndEditing={commitName}
+              onEndEditing={() => void commitName()}
               returnKeyType="done"
               accessibilityLabel={`Zone name for ${zone.name}`}
             />
@@ -171,7 +180,7 @@ function EmptyLawnOutlines() {
           key={d}
           d={d}
           fill="none"
-          stroke={colors.textMuted}
+          stroke={colors.placeholderStroke}
           strokeWidth={2}
           strokeDasharray="6 5"
           strokeLinejoin="round"
@@ -202,14 +211,16 @@ export default function LawnHomeScreen({ navigation }: Props) {
 
   // Failed writes say so and leave the card as it was (never silent).
   const onRename = useCallback(
-    async (zoneId: string, name: string) => {
-      if (!property) return;
+    async (zoneId: string, name: string): Promise<boolean> => {
+      if (!property) return false;
       try {
         await propertyRepository.updateZone(property.id, zoneId, { name });
       } catch {
         Alert.alert("Couldn't rename zone", 'Please try again.');
+        return false;
       }
       reload();
+      return true;
     },
     [property, reload],
   );
@@ -291,6 +302,8 @@ export default function LawnHomeScreen({ navigation }: Props) {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}
         keyboardShouldPersistTaps="handled"
+        // Keeps a zone's name field above the keyboard (it sits low on the screen).
+        automaticallyAdjustKeyboardInsets
       >
         {drawn ? (
           <>
@@ -425,7 +438,7 @@ const styles = StyleSheet.create({
   zoneActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: spacing.xl,
   },
   retraceText: { color: colors.primary, fontSize: typography.bodySmall, fontWeight: '600' },
   deleteText: { color: colors.textSecondary, fontSize: typography.bodySmall },

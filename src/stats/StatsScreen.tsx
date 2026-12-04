@@ -88,7 +88,8 @@ export default function StatsScreen({ navigation }: Props) {
 
   const averagesLocked = stats.avgDaysBetweenMows === null || stats.avgMowsPerWeek30d === null;
   const remainingForAverages = Math.max(0, MIN_MOWS_FOR_AVERAGES - stats.lifetimeMows);
-  // Average HOC and most-used tool each keep their own gate: enough mows is
+  // The first gate promises only what the third mow delivers (the existing
+  // hint copy). Average HOC and most-used tool each keep their own gate: enough mows is
   // not enough if too few of them recorded a height of cut or a tool.
   const tagged: StatCell[] = [];
   if (stats.averageHocInches !== null) {
@@ -170,7 +171,7 @@ export default function StatsScreen({ navigation }: Props) {
               remainingForAverages,
               'mow',
               'mows',
-            )} to unlock averages, average HOC, and your most-used tool.`}
+            )} to unlock averages`}
           />
         ) : (
           <>
@@ -270,7 +271,7 @@ const styles = StyleSheet.create({
     fontVariant: ['tabular-nums'],
   },
   weekValue: {
-    fontSize: typography.headerTitle,
+    fontSize: typography.chartSideValue,
     fontWeight: '600',
     color: colors.ink,
     fontVariant: ['tabular-nums'],

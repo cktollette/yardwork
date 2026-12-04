@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   Alert,
   Modal,
@@ -12,7 +12,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import Chevron from '../components/Chevron';
-import ChipRow from '../components/ChipRow';
+import Chip from '../components/Chip';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import type { Property } from '../mow/models';
 import { colors, radii, spacing, typography } from '../theme';
@@ -47,6 +47,17 @@ const STATE_OPTIONS: readonly PickerOption[] = US_STATES.map((s) => ({
  */
 export const LOCATION_SHEET_SUB = 'Shown on your profile. Never tracked.';
 
+/**
+ * Where to scroll the zone row so the chip at `chipX` (its left edge inside
+ * the row) is in view: about a third of the way across, clamped to the row's
+ * scrollable range.
+ */
+export function zoneScrollOffset(chipX: number, contentWidth: number, viewWidth: number): number {
+  const max = Math.max(0, contentWidth - viewWidth);
+  const target = chipX - viewWidth / 3;
+  return Math.max(0, Math.min(max, Number.isFinite(target) ? target : 0));
+}
+
 /** Sheet geometry from the redesign spec (Shared components, Sheet). */
 const SHEET_RADIUS = 24;
 const SHEET_PADDING = 24;
@@ -77,6 +88,25 @@ export default function LocationSheet({
   const [pickingState, setPickingState] = useState(false);
   const [saving, setSaving] = useState(false);
   const insets = useSafeAreaInsets();
+
+  // The zones are one sideways line that opens at its start, so a saved zone
+  // further along (8a is the fifteenth chip) would open off screen and the
+  // field would read as unset. Once the row is measured, bring it into view.
+  const zoneScroll = useRef<ScrollView>(null);
+  const zoneMetrics = useRef<{
+    viewWidth: number | null;
+    contentWidth: number | null;
+    savedX: number | null;
+    revealed: boolean;
+  }>({ viewWidth: null, contentWidth: null, savedX: null, revealed: false });
+  const revealSavedZone = () => {
+    const m = zoneMetrics.current;
+    if (m.revealed || m.viewWidth === null || m.contentWidth === null || m.savedX === null) return;
+    m.revealed = true;
+    // Never past the end: an unanimated scroll is not clamped for us.
+    const x = zoneScrollOffset(m.savedX, m.contentWidth, m.viewWidth);
+    zoneScroll.current?.scrollTo({ x, animated: false });
+  };
 
   const isUS = country === 'US';
 
@@ -227,22 +257,45 @@ export default function LocationSheet({
             <Text style={styles.label}>USDA hardiness zone</Text>
             {/* One line that scrolls sideways and bleeds to the sheet's edges. */}
             <ScrollView
+              ref={zoneScroll}
               horizontal
               showsHorizontalScrollIndicator={false}
               style={styles.zoneScroll}
               contentContainerStyle={styles.zoneScrollContent}
               keyboardShouldPersistTaps="handled"
+              onLayout={(e) => {
+                zoneMetrics.current.viewWidth = e.nativeEvent.layout.width;
+                revealSavedZone();
+              }}
+              onContentSizeChange={(width) => {
+                zoneMetrics.current.contentWidth = width;
+                revealSavedZone();
+              }}
               testID="zone-scroll"
             >
-              <ChipRow
-                options={USDA_ZONES}
-                selected={zone}
-                onChange={setZone}
-                clearable
-                wrap={false}
-                disabled={saving}
-                accessibilityLabel={(z) => `Zone ${z}`}
-              />
+              {USDA_ZONES.map((z) => (
+                <View
+                  key={z}
+                  testID={z === property.hardinessZone ? 'zone-saved' : undefined}
+                  onLayout={
+                    z === property.hardinessZone
+                      ? (e) => {
+                          zoneMetrics.current.savedX = e.nativeEvent.layout.x;
+                          revealSavedZone();
+                        }
+                      : undefined
+                  }
+                >
+                  <Chip
+                    label={z}
+                    selected={z === zone}
+                    // Optional field: tapping the chosen zone clears it.
+                    onPress={() => setZone(z === zone ? undefined : z)}
+                    disabled={saving}
+                    accessibilityLabel={`Zone ${z}`}
+                  />
+                </View>
+              ))}
             </ScrollView>
           </View>
 
@@ -331,7 +384,7 @@ const styles = StyleSheet.create({
   inlineRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   clear: { fontSize: typography.bodySmall, color: colors.primary, fontWeight: '600' },
   zoneScroll: { marginHorizontal: -SHEET_PADDING, flexGrow: 0 },
-  zoneScrollContent: { paddingHorizontal: SHEET_PADDING },
+  zoneScrollContent: { paddingHorizontal: SHEET_PADDING, gap: spacing.sm },
   actions: { gap: spacing.xs, marginTop: spacing.sm },
   pressed: { opacity: 0.7 },
 });

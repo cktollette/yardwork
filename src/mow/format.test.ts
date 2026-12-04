@@ -117,6 +117,15 @@ describe('formatCompact', () => {
   it('uses one decimal M from a million', () => {
     expect(formatCompact(1_250_000)).toBe('1.3M');
   });
+  it('a value that rounds up to the next unit takes that unit', () => {
+    expect(formatCompact(999.5)).toBe('1.0k');
+    expect(formatCompact(9_949)).toBe('9.9k');
+    expect(formatCompact(9_950)).toBe('10k');
+    expect(formatCompact(9_999)).toBe('10k');
+    expect(formatCompact(999_499)).toBe('999k');
+    expect(formatCompact(999_500)).toBe('1.0M');
+    expect(formatCompact(999_999)).toBe('1.0M');
+  });
   it('never renders a negative or a NaN', () => {
     expect(formatCompact(-5)).toBe('0');
     expect(formatCompact(Number.NaN)).toBe('0');

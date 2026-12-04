@@ -169,7 +169,7 @@ describe('StatsScreen - habits', () => {
       {
         done: 1,
         label: '1 of 3 mows',
-        hint: 'Log 2 more mows to unlock averages, average HOC, and your most-used tool.',
+        hint: 'Log 2 more mows to unlock averages',
       },
     ]);
     expect(cells(tree).some((c) => c.includes('days between mows'))).toBe(false);
@@ -179,7 +179,7 @@ describe('StatsScreen - habits', () => {
     const tree = await renderStats(weekly(2));
     expect(gates(tree)[0]).toMatchObject({
       label: '2 of 3 mows',
-      hint: 'Log 1 more mow to unlock averages, average HOC, and your most-used tool.',
+      hint: 'Log 1 more mow to unlock averages',
     });
   });
 
