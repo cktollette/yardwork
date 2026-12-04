@@ -1,22 +1,24 @@
 import { useState } from 'react';
 import * as Application from 'expo-application';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
-import Card from '../components/Card';
+import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
-import StatRing from '../components/StatRing';
+import ListRow from '../components/ListRow';
+import StatRow, { type StatCell } from '../components/StatRow';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
+import LawnAvatar from '../lawn/LawnAvatar';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { isLeafCleanup } from '../mow/job';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { deriveStats } from '../stats/deriveStats';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 import { FEEDBACK_EMAIL, buildFeedbackMailto } from './feedback';
 import LocationSheet from './LocationSheet';
-import PencilIcon from './PencilIcon';
 import { resolveCountryName } from './location';
 import { formatProfileLocationLine, profileDisplayName } from './profileHeader';
 import {
@@ -28,31 +30,7 @@ import {
 
 type Props = RootTabScreenProps<'Profile'>;
 
-/** A Strava-style tappable section row with a live subtitle. */
-function SectionRow({
-  title,
-  subtitle,
-  onPress,
-}: {
-  title: string;
-  subtitle: string;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
-    >
-      <View style={styles.rowText}>
-        <Text style={styles.rowTitle}>{title}</Text>
-        <Text style={styles.rowSubtitle}>{subtitle}</Text>
-      </View>
-      <Text style={styles.chevron}>{'>'}</Text>
-    </Pressable>
-  );
-}
+const AVATAR_SIZE = 64;
 
 /**
  * Opens the user's mail app on a prefilled feedback email. Nothing is sent by the
@@ -78,16 +56,19 @@ async function sendFeedback(): Promise<void> {
 /** The feedback row in its own card, so it does not read as a fifth navigation section. */
 function FeedbackCard() {
   return (
-    <Card>
-      <SectionRow title="Send feedback" subtitle="Email the Klippa team" onPress={sendFeedback} />
+    <Card style={styles.listCard}>
+      <ListRow title="Send feedback" subtitle="Email the Klippa team" onPress={sendFeedback} />
     </Card>
   );
 }
 
 export default function ProfileScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
   // The floating tab bar takes no layout space; the last row must clear it.
   const tabBarClearance = useTabBarClearance();
   const [sheetOpen, setSheetOpen] = useState(false);
+  // The tab has no title bar: the content starts under the status bar.
+  const topPadding = insets.top + spacing.xl;
 
   // Refreshes on focus (and via reload() after a location save).
   const { status, data, reload } = useAsyncResource(() =>
@@ -106,9 +87,9 @@ export default function ProfileScreen({ navigation }: Props) {
   // Feedback stays reachable here: a failed load is when it is most needed.
   if (status === 'error') {
     return (
-      <View style={styles.container}>
+      <View style={[styles.container, { paddingTop: insets.top }]}>
         <ErrorState onRetry={reload} />
-        <View style={styles.errorFooter}>
+        <View style={[styles.errorFooter, { paddingBottom: tabBarClearance }]}>
           <FeedbackCard />
         </View>
       </View>
@@ -137,72 +118,82 @@ export default function ProfileScreen({ navigation }: Props) {
   const lastMowStartedAt = mows.find((m) => !isLeafCleanup(m))?.startedAt ?? null;
   const lastLeafStartedAt = mows.find((m) => isLeafCleanup(m))?.startedAt ?? null;
 
+  // Miles need captured activity. Without any, the cell is left out and the
+  // hint under the row says how to get it (a gate, never a null).
+  const cells: StatCell[] = [
+    { value: stats.lifetimeMows, label: stats.lifetimeMows === 1 ? 'mow' : 'mows' },
+    { value: stats.lifetimeHours.toFixed(1), label: 'hours' },
+    { value: stats.currentStreakWeeks, label: 'wk streak' },
+  ];
+  if (stats.lifetimeDistanceMi !== null) {
+    cells.push({ value: stats.lifetimeDistanceMi.toFixed(1), label: 'miles' });
+  }
+
   return (
     <ScrollView
       style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}
+      contentContainerStyle={[
+        styles.content,
+        { paddingTop: topPadding, paddingBottom: tabBarClearance },
+      ]}
     >
-      {/* Header: name + tappable location/identity line. */}
-      <View style={styles.header}>
-        <Text style={styles.name}>{displayName}</Text>
-        <Pressable
-          onPress={() => setSheetOpen(true)}
-          accessibilityRole="button"
-          accessibilityLabel="Edit location"
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          {locationLine ? (
-            // The line wraps (no numberOfLines cap); a muted pencil icon trails it
-            // inside the same tap target. (The ASCII rule governs text strings, not
-            // vector icons.)
-            <View style={styles.locationRow}>
-              <Text style={styles.location}>{locationLine}</Text>
-              <PencilIcon />
-            </View>
-          ) : (
-            // No fields yet: a discoverable placeholder row in the same slot.
-            <Text style={styles.locationEmpty}>Add location</Text>
-          )}
-        </Pressable>
+      <View style={styles.identity}>
+        <LawnAvatar zones={property.zones} size={AVATAR_SIZE} />
+        <View style={styles.identityText}>
+          <Text style={styles.name} accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
+            {displayName}
+          </Text>
+          {/* The whole line is the tap target; the trailing word names the action. */}
+          <Pressable
+            onPress={() => setSheetOpen(true)}
+            accessibilityRole="button"
+            accessibilityLabel="Edit location"
+            accessibilityHint={locationLine || undefined}
+            hitSlop={8}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            {locationLine ? (
+              <Text style={styles.location}>
+                {locationLine}
+                <Text style={styles.locationEdit}>{'  Edit'}</Text>
+              </Text>
+            ) : (
+              // No fields yet: a discoverable link in the same slot.
+              <Text style={styles.locationEdit}>Add location</Text>
+            )}
+          </Pressable>
+        </View>
       </View>
 
-      {/* Stats block — reuses deriveStats; distance is gated on activity data. */}
-      <Card>
-        <Text style={styles.cardLabel}>Stats</Text>
-        <View style={styles.rings}>
-          <StatRing value={stats.lifetimeMows} label="mows" />
-          <StatRing value={stats.lifetimeHours.toFixed(1)} label="hours" />
-          <StatRing value={stats.currentStreakWeeks} label="streak" />
-          {stats.lifetimeDistanceMi !== null ? (
-            <StatRing value={stats.lifetimeDistanceMi.toFixed(1)} label="miles" />
-          ) : null}
+      <View>
+        <View style={styles.statBand}>
+          <StatRow cells={cells} on="ground" />
         </View>
         {stats.lifetimeDistanceMi === null && (
-          <Text style={styles.hint}>
-            Mow with your phone or watch on you to track distance.
-          </Text>
+          <Text style={styles.hint}>Mow with your phone or watch on you to track distance.</Text>
         )}
-        {/* Mow Trend Chart slot (future) — intentionally left empty this branch. */}
-      </Card>
+      </View>
 
-      {/* Sections list. */}
-      <Card>
-        <SectionRow
+      <Card style={styles.listCard}>
+        <ListRow
           title="Statistics"
           subtitle={statisticsSubtitle(stats)}
           onPress={() => navigation.navigate('Statistics')}
         />
-        <SectionRow
+        <ListRow
+          divided
           title="Mows"
           subtitle={mowsSubtitle(lastMowStartedAt, Date.now(), lastLeafStartedAt)}
           onPress={() => navigation.navigate('Log')}
         />
-        <SectionRow
+        <ListRow
+          divided
           title="My Lawn"
           subtitle={myLawnSubtitle(property.zones.length, totalArea)}
           onPress={() => navigation.navigate('Lawn')}
         />
-        <SectionRow
+        <ListRow
+          divided
           title="Garage"
           subtitle={garageSubtitle(equipmentCount)}
           onPress={() => navigation.navigate('Garage')}
@@ -224,36 +215,26 @@ export default function ProfileScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.lg, gap: spacing.lg },
-  errorFooter: { padding: spacing.lg },
-  header: { gap: spacing.xs },
-  name: { fontSize: typography.titleLarge, fontWeight: '700', color: colors.ink },
-  locationRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  location: { flex: 1, fontSize: typography.body, color: colors.textSecondary },
-  locationEmpty: { fontSize: typography.body, color: colors.primary },
-  cardLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: spacing.sm,
-  },
-  rings: { flexDirection: 'row', justifyContent: 'space-around' },
-  hint: {
-    fontSize: typography.bodySmall,
-    color: colors.textSecondary,
-    marginTop: spacing.md,
-    textAlign: 'center',
-  },
-  row: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+  content: { paddingHorizontal: spacing.lg, gap: spacing.xl },
+  errorFooter: { paddingHorizontal: spacing.lg },
+  identity: { flexDirection: 'row', alignItems: 'center', gap: spacing.lg },
+  identityText: { flex: 1, gap: 2 },
+  name: { fontSize: typography.profileName, fontWeight: '700', color: colors.ink },
+  location: { fontSize: typography.bodySmall, lineHeight: 20, color: colors.textSecondary },
+  locationEdit: { fontSize: typography.bodySmall, fontWeight: '600', color: colors.primary },
+  statBand: {
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderColor: colors.hairlineOnGround,
     paddingVertical: spacing.md,
   },
+  hint: {
+    fontSize: typography.caption,
+    color: colors.textSecondary,
+    marginTop: spacing.sm,
+    textAlign: 'center',
+  },
+  // Rows bring their own vertical padding; the card keeps the side padding.
+  listCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
   pressed: { opacity: 0.7 },
-  rowText: { gap: spacing.xs },
-  rowTitle: { fontSize: typography.body, fontWeight: '600', color: colors.ink },
-  rowSubtitle: { fontSize: typography.bodySmall, color: colors.textSecondary },
-  chevron: { fontSize: typography.heading, color: colors.textMuted },
 });

@@ -125,6 +125,19 @@ describe('RootTabs - floating tab bar', () => {
     expect(wordmark.props.viewBox).toBe('0 0 1080 194');
   });
 
+  it('Profile and Lawn have no navigator header: Profile has none, Lawn draws Header/Large', async () => {
+    await renderTabs();
+    for (const name of ['Profile', 'Lawn']) await pressTab(name);
+    const texts = (value: string) =>
+      tree.root.findAll((n) => typeof n.type === 'string' && n.props.children === value);
+    // "Profile" is only the tab label: no title bar repeats it.
+    expect(texts('Profile')).toHaveLength(1);
+    // "Lawn" is the tab label and the screen's own large title.
+    const lawn = texts('Lawn');
+    expect(lawn).toHaveLength(2);
+    expect(lawn.filter((n) => n.props.accessibilityRole === 'header')).toHaveLength(1);
+  });
+
   it('is a floating pill: absolute, 64 tall, radius 32, inset 12, 16 above the physical bottom edge', async () => {
     await renderTabs();
     expect(StyleSheet.flatten(host('floating-tab-bar')[0].props.style)).toMatchObject({

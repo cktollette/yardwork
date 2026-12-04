@@ -87,28 +87,29 @@ export default function SearchablePicker({
 
 const styles = StyleSheet.create({
   backdrop: { flex: 1, backgroundColor: colors.scrim, justifyContent: 'flex-end' },
+  // The same Sheet as the location sheet it opens from (top radius 24, padding 24).
   sheet: {
     backgroundColor: colors.surface,
-    borderTopLeftRadius: radii.lg,
-    borderTopRightRadius: radii.lg,
-    padding: spacing.lg,
+    borderTopLeftRadius: 24,
+    borderTopRightRadius: 24,
+    padding: spacing.xl,
     gap: spacing.md,
     maxHeight: '80%',
   },
   search: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    padding: spacing.md,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: spacing.md,
     fontSize: typography.body,
     color: colors.ink,
+    backgroundColor: colors.background,
   },
   row: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: spacing.md,
     borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    borderBottomColor: colors.hairlineOnSurface,
   },
   pressed: { opacity: 0.6 },
   rowText: { fontSize: typography.body, color: colors.ink },

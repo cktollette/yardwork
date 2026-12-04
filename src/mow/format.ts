@@ -65,6 +65,18 @@ export function formatThousands(n: number): string {
 }
 
 /**
+ * ASCII compact number for a stat cell: 4298 -> "4.3k", 43000 -> "43k",
+ * 1250000 -> "1.3M". Below 1,000 it is the rounded whole number.
+ */
+export function formatCompact(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
+  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
+  return String(Math.round(n));
+}
+
+/**
  * The day heading for a mow's eyebrow, already uppercase: short month, day,
  * weekday in local time, e.g. "NOV 28 - SATURDAY".
  */

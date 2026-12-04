@@ -8,6 +8,8 @@ import type { Position } from '../mow/models';
 
 export interface LawnArtZone {
   id: string;
+  /** The zone's name, for its tag when the art shows names. Optional. */
+  name?: string;
   /** Open ring of `[longitude, latitude]` vertices, as stored on the zone. */
   vertices: Position[];
 }
@@ -116,6 +118,31 @@ export function stripeLines(width: number, height: number, band: number): Stripe
     lines.push({ x1: round(x), y1: height + band, x2: round(x + height + 2 * band), y2: -band });
   }
   return lines;
+}
+
+/**
+ * How a `boxWidth` x `boxHeight` box lands inside a view `viewWidth` wide and
+ * `boxHeight` tall when it is scaled uniformly to fit and centered (an SVG
+ * viewBox with the default "meet"). Returns the scale and the offsets, so a
+ * point in box coordinates can be placed in view coordinates:
+ * `x * scale + offsetX`, `y * scale + offsetY`. A wide view letterboxes the
+ * box left and right at scale 1; a narrow one shrinks it and centers it
+ * vertically.
+ */
+export function fitBoxToView(
+  boxWidth: number,
+  boxHeight: number,
+  viewWidth: number,
+): { scale: number; offsetX: number; offsetY: number } {
+  if (!(boxWidth > 0) || !(boxHeight > 0) || !(viewWidth > 0)) {
+    return { scale: 1, offsetX: 0, offsetY: 0 };
+  }
+  const scale = Math.min(viewWidth / boxWidth, 1);
+  return {
+    scale,
+    offsetX: (viewWidth - boxWidth * scale) / 2,
+    offsetY: (boxHeight - boxHeight * scale) / 2,
+  };
 }
 
 /** The middle of a shape's bounding box, for a name tag. */

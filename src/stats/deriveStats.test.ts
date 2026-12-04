@@ -1,4 +1,11 @@
-import { deriveStats, hasMowInCurrentWeek, isoWeekIndex, type StatsMow } from './deriveStats';
+import {
+  deriveStats,
+  hasMowInCurrentWeek,
+  isoWeekIndex,
+  MIN_MOWS_FOR_AVG_HOC,
+  MIN_MOWS_FOR_MOST_USED_TOOL,
+  type StatsMow,
+} from './deriveStats';
 
 /**
  * Build a mow from an ISO-8601 UTC timestamp. We use explicit `Z` (UTC) strings
@@ -551,5 +558,52 @@ describe('deriveStats - leaf cleanups (D-096)', () => {
   it('reads a malformed job value as a mow', () => {
     const s = deriveStats([{ ...mow('2026-07-20T10:00:00Z'), job: 'leaves' }], { now: NOW });
     expect(s.lifetimeMows).toBe(1);
+  });
+});
+
+describe('progress counts for the subset gates', () => {
+  const at = (i: number) => 1_700_000_000_000 + i * 86_400_000;
+  const m = (i: number, over: Partial<StatsMow> = {}): StatsMow => ({
+    startedAt: at(i),
+    endedAt: at(i) + 1_800_000,
+    durationSeconds: 1800,
+    ...over,
+  });
+
+  it('counts mows with a height of cut and mows with a tool, separately', () => {
+    const stats = deriveStats(
+      [
+        m(0, { hocInches: 1, toolTypes: ['mower'] }),
+        m(1, { hocInches: 0.75 }),
+        m(2, { toolTypes: [] }),
+        m(3),
+      ],
+      { now: at(4) },
+    );
+    expect(stats.mowsWithHoc).toBe(2);
+    expect(stats.mowsWithTool).toBe(1);
+    // Both stats are still gated, and the counts say how far along each is.
+    expect(stats.averageHocInches).toBeNull();
+    expect(stats.mostUsedTool).toBeNull();
+  });
+
+  it('are zero for an empty log and leave leaf cleanups out', () => {
+    expect(deriveStats([], { now: at(0) })).toMatchObject({ mowsWithHoc: 0, mowsWithTool: 0 });
+    const stats = deriveStats(
+      [m(0, { job: 'leaf_cleanup', hocInches: 1, toolTypes: ['mower'] })],
+      { now: at(1) },
+    );
+    expect(stats).toMatchObject({ mowsWithHoc: 0, mowsWithTool: 0 });
+  });
+
+  it('reach the threshold exactly when the stat unlocks', () => {
+    const stats = deriveStats(
+      [0, 1, 2].map((i) => m(i, { hocInches: 1, toolTypes: ['mower'] })),
+      { now: at(3) },
+    );
+    expect(stats.mowsWithHoc).toBe(MIN_MOWS_FOR_AVG_HOC);
+    expect(stats.mowsWithTool).toBe(MIN_MOWS_FOR_MOST_USED_TOOL);
+    expect(stats.averageHocInches).toBe(1);
+    expect(stats.mostUsedTool).not.toBeNull();
   });
 });

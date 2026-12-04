@@ -1,3 +1,4 @@
+import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import LawnArt from './LawnArt';
 import type { LawnArtZone } from './lawnArtGeometry';
@@ -65,5 +66,109 @@ describe('LawnArt', () => {
     const tree = render([square('front', -97)]);
     const frame = tree.root.findByProps({ accessibilityRole: 'image' });
     expect(frame.props.accessibilityLabel).toBe('Your lawn: Front, Back');
+  });
+
+  describe('name tags (the Lawn tab hero)', () => {
+    const named = [
+      { ...square('front', -97), name: 'Front' },
+      { ...square('back', -96.9995), name: 'Back' },
+    ];
+    function renderNamed(zones: LawnArtZone[], showNames = true): ReactTestRenderer {
+      let tree!: ReactTestRenderer;
+      act(() => {
+        tree = create(<LawnArt zones={zones} height={150} showNames={showNames} />);
+      });
+      return tree;
+    }
+    const layout = (tree: ReactTestRenderer, width: number) =>
+      act(() =>
+        tree.root
+          .findAll((n) => typeof n.type === 'string' && n.props.testID === 'lawn-art')[0]
+          .props.onLayout({ nativeEvent: { layout: { width, height: 150 } } }),
+      );
+    const tags = (tree: ReactTestRenderer) =>
+      tree.root
+        .findAll((n) => typeof n.type === 'string' && n.props.testID === 'lawn-art-tag')
+        .map((n) => n.props.children as string);
+
+    it('are off unless asked for: Mow detail draws the art bare', () => {
+      const tree = renderNamed(named, false);
+      expect(tags(tree)).toEqual([]);
+      expect(
+        tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'lawn-art')[0]
+          .props.onLayout,
+      ).toBeUndefined();
+    });
+
+    it('wait for the art to be laid out, then name every zone', () => {
+      const tree = renderNamed(named);
+      expect(tags(tree)).toEqual([]);
+      layout(tree, 320);
+      expect(tags(tree)).toEqual(['Front', 'Back']);
+    });
+
+    it('sit at the middle of their zone, west zone left of east zone', () => {
+      const tree = renderNamed(named);
+      layout(tree, 320);
+      const slots = tree.root
+        .findAll(
+          (n) =>
+            typeof n.type === 'string' &&
+            StyleSheet.flatten(n.props.style)?.position === 'absolute',
+        )
+        .map((n) => StyleSheet.flatten(n.props.style) as { left: number; top: number; width: number; height: number });
+      expect(slots).toHaveLength(2);
+      const centers = slots.map((s) => ({ x: s.left + s.width / 2, y: s.top + s.height / 2 }));
+      expect(centers[0].x).toBeLessThan(centers[1].x);
+      // Same latitude: both tags on the art's vertical middle.
+      expect(centers[0].y).toBeCloseTo(75, 0);
+      expect(centers[1].y).toBeCloseTo(75, 0);
+      // The two together are centered in the 320 box.
+      expect((centers[0].x + centers[1].x) / 2).toBeCloseTo(160, 0);
+    });
+
+    it('follow the art when the view is wider than the box (letterboxed sideways)', () => {
+      const tree = renderNamed(named);
+      layout(tree, 320);
+      const leftAt = () =>
+        tree.root
+          .findAll(
+            (n) =>
+              typeof n.type === 'string' &&
+              StyleSheet.flatten(n.props.style)?.position === 'absolute',
+          )
+          .map((n) => (StyleSheet.flatten(n.props.style) as { left: number }).left);
+      const narrow = leftAt();
+      layout(tree, 360);
+      expect(leftAt()).toEqual(narrow.map((x) => x + 20));
+    });
+
+    it('skip a zone with no name, and one that cannot be drawn', () => {
+      const tree = renderNamed([
+        { ...square('front', -97), name: '  ' },
+        { ...square('back', -96.9995), name: 'Back' },
+        { id: 'bad', name: 'Side', vertices: [[0, 0]] },
+      ]);
+      layout(tree, 320);
+      expect(tags(tree)).toEqual(['Back']);
+    });
+
+    it('are white pills in ink that never take a tap', () => {
+      const tree = renderNamed(named);
+      layout(tree, 320);
+      const tag = tree.root.findAll(
+        (n) => typeof n.type === 'string' && n.props.testID === 'lawn-art-tag',
+      )[0];
+      expect(tag.props.numberOfLines).toBe(1);
+      expect(StyleSheet.flatten(tag.props.style).color).toBe(colors.ink);
+      // Walk up from the text to the pill, then to the slot that positions it.
+      let node = tag.parent;
+      while (node && StyleSheet.flatten(node.props.style)?.backgroundColor === undefined) {
+        node = node.parent;
+      }
+      expect(StyleSheet.flatten(node!.props.style).backgroundColor).toBe(colors.surface);
+      while (node && node.props.pointerEvents === undefined) node = node.parent;
+      expect(node!.props.pointerEvents).toBe('none');
+    });
   });
 });

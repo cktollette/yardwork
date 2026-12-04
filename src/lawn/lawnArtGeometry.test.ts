@@ -1,6 +1,7 @@
 import {
   hasDrawableZone,
   layoutLawnArt,
+  fitBoxToView,
   shapeCenter,
   stripeLines,
   type LawnArtZone,
@@ -146,5 +147,25 @@ describe('shapeCenter', () => {
     expect(
       shapeCenter({ id: 'a', d: '', points: [{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 60 }] }),
     ).toEqual({ x: 20, y: 40 });
+  });
+});
+
+describe('fitBoxToView', () => {
+  it('a view wider than the box keeps scale 1 and centers the box sideways', () => {
+    expect(fitBoxToView(320, 150, 353)).toEqual({ scale: 1, offsetX: 16.5, offsetY: 0 });
+  });
+
+  it('a view exactly as wide as the box needs no offset', () => {
+    expect(fitBoxToView(320, 150, 320)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
+  });
+
+  it('a narrower view shrinks the box and centers it vertically', () => {
+    expect(fitBoxToView(320, 150, 160)).toEqual({ scale: 0.5, offsetX: 0, offsetY: 37.5 });
+  });
+
+  it('degenerate sizes fall back to the identity, never NaN', () => {
+    expect(fitBoxToView(320, 150, 0)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
+    expect(fitBoxToView(0, 150, 300)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
+    expect(fitBoxToView(320, 150, Number.NaN)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
   });
 });

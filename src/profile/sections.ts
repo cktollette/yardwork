@@ -21,14 +21,13 @@ export function formatRelativeDate(epochMs: number, now: number): string {
 }
 
 /**
- * Statistics row: "N mows - X.Xh", or an empty state. A log that holds only
+ * Statistics row: "N mows - X.Xh" ("1 mow - 0.6h"), or an empty state. A log that holds only
  * leaf cleanups has hours and no mows: it reads "0 mows - X.Xh", not empty.
  */
 export function statisticsSubtitle(stats: Pick<Stats, 'lifetimeMows' | 'lifetimeHours'>): string {
   if (stats.lifetimeMows === 0 && stats.lifetimeHours <= 0) return 'No mows yet';
-  return [`${stats.lifetimeMows} mows`, `${stats.lifetimeHours.toFixed(1)}h`].join(
-    SEGMENT_SEPARATOR,
-  );
+  const mows = `${stats.lifetimeMows} ${stats.lifetimeMows === 1 ? 'mow' : 'mows'}`;
+  return [mows, `${stats.lifetimeHours.toFixed(1)}h`].join(SEGMENT_SEPARATOR);
 }
 
 /**

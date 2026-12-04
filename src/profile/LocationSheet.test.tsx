@@ -1,12 +1,16 @@
-import { Alert } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import type { Property } from '../mow/models';
-import LocationSheet from './LocationSheet';
+import { colors } from '../theme';
+import LocationSheet, { LOCATION_SHEET_SUB } from './LocationSheet';
 import { resolveCountryName } from './location';
 import { formatProfileLocationLine, profileDisplayName } from './profileHeader';
 
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 59, bottom: 34, left: 0, right: 0 }),
+}));
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
@@ -23,9 +27,10 @@ async function renderSheet(property: Property, onSaved = jest.fn(), onClose = je
   return { tree, onSaved, onClose };
 }
 const setText = (t: ReactTestRenderer, label: string, text: string) =>
-  act(() => t.root.findByProps({ accessibilityLabel: label }).props.onChangeText(text));
+  act(() => t.root.findAllByProps({ accessibilityLabel: label })[0].props.onChangeText(text));
+// A chip carries its label on the Chip element and on its Pressable: take the first.
 const press = (t: ReactTestRenderer, label: string) =>
-  act(() => t.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  act(() => t.root.findAllByProps({ accessibilityLabel: label })[0].props.onPress());
 const pressButton = (t: ReactTestRenderer, label: string) =>
   act(() =>
     t.root.findAllByProps({ label }).find((n) => typeof n.props.onPress === 'function')!.props.onPress(),
@@ -164,9 +169,98 @@ it('surfaces a save failure via Alert and keeps the sheet open (never silent)', 
   expect(onSaved).not.toHaveBeenCalled();
   expect(onClose).not.toHaveBeenCalled();
   expect(has(tree, 'City')).toBe(true);
-  // And it is interactive again (not stuck on "Saving…").
+  // And it is interactive again (not stuck on "Saving...").
   expect(json(tree)).not.toContain('Saving');
 
   updateSpy.mockRestore();
   alertSpy.mockRestore();
+});
+
+describe('the sheet as drawn (redesign, frame 60:510)', () => {
+  const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
+
+  it('is the shared Sheet: grabber, title, the never-tracked line, top radius 24', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    const { tree } = await renderSheet(property);
+    const shown = json(tree);
+    expect(shown).toContain('Location');
+    expect(shown).toContain(LOCATION_SHEET_SUB);
+    expect(LOCATION_SHEET_SUB).toBe('Shown on your profile. Never tracked.');
+    const grabber = flat(tree.root.findByProps({ testID: 'sheet-grabber' }).props.style);
+    expect(grabber).toMatchObject({ width: 36, height: 5, backgroundColor: colors.track });
+    const sheet = flat(
+      tree.root.findAll((n) => n.props.accessibilityViewIsModal === true)[0].props.style,
+    );
+    expect(sheet).toMatchObject({
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: 24,
+      borderTopRightRadius: 24,
+    });
+  });
+
+  it('pads the bottom by the sheet padding plus the home-indicator inset', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    const { tree } = await renderSheet(property);
+    const content = flat(
+      tree.root.findAll((n) => n.props.accessibilityViewIsModal === true)[0].props
+        .contentContainerStyle,
+    );
+    expect(content.paddingBottom).toBe(24 + 34);
+    expect(content.paddingHorizontal).toBe(24);
+  });
+
+  it('fields are filled wells with no border', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    const { tree } = await renderSheet(property);
+    const city = flat(tree.root.findAllByProps({ accessibilityLabel: 'City' })[0].props.style);
+    expect(city.backgroundColor).toBe(colors.background);
+    expect(city.borderWidth).toBeUndefined();
+  });
+
+  it('hardiness zones sit on one line in a sideways scroller, and a tap selects', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    const { tree } = await renderSheet(property);
+    const scroller = tree.root.findAllByProps({ testID: 'zone-scroll' })[0];
+    expect(scroller.props.horizontal).toBe(true);
+    press(tree, 'Zone 8a');
+    const chip = tree.root
+      .findAllByProps({ accessibilityLabel: 'Zone 8a' })
+      .find((n) => typeof n.props.style === 'function')!;
+    expect(chip.props.accessibilityState).toMatchObject({ selected: true });
+    expect(flat(chip.props.style({ pressed: false })).backgroundColor).toBe(colors.primary);
+  });
+
+  it('Save is the one filled button, Cancel is text, and all copy is ASCII', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    const { tree } = await renderSheet(property);
+    const variants = tree.root
+      .findAll((n) => typeof n.props.variant === 'string' && typeof n.props.label === 'string')
+      .map((n) => `${n.props.label}:${n.props.variant}`);
+    expect(variants).toEqual(['Save:primary', 'Cancel:text']);
+    // eslint-disable-next-line no-control-regex
+    expect(json(tree)).toMatch(/^[\x00-\x7F]*$/);
+  });
+
+  it('while saving the button reads Saving... and nothing can be pressed twice', async () => {
+    const property = await propertyRepository.getOrCreateDefault();
+    let finish!: (p: Property) => void;
+    const updateSpy = jest
+      .spyOn(propertyRepository, 'updateLocation')
+      .mockImplementationOnce(() => new Promise<Property>((resolve) => (finish = resolve)));
+    const { tree, onClose } = await renderSheet(property);
+    // Start the save without waiting for it: the write is held open on purpose.
+    await act(async () => {
+      void tree.root
+        .findAllByProps({ label: 'Save' })
+        .find((n) => typeof n.props.onPress === 'function')!
+        .props.onPress();
+    });
+    expect(json(tree)).toContain('Saving...');
+    const saving = tree.root.findAllByProps({ label: 'Saving...' })[0];
+    expect(saving.props.disabled).toBe(true);
+    await act(async () => finish(property));
+    expect(updateSpy).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    updateSpy.mockRestore();
+  });
 });

@@ -1,27 +1,44 @@
 import { useCallback, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Button from '../components/Button';
-import Card from '../components/Card';
+import Card, { CARD_PADDING } from '../components/Card';
 import ChipRow from '../components/ChipRow';
 import ErrorState from '../components/ErrorState';
+import Eyebrow from '../components/Eyebrow';
+import LargeHeader from '../components/LargeHeader';
+import ListRow from '../components/ListRow';
+import Pill from '../components/Pill';
 import { useAsyncResource } from '../components/useAsyncResource';
+import { equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
-import type { Property, Zone } from '../mow/models';
+import { formatThousands } from '../mow/format';
+import type { Zone } from '../mow/models';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
-import { colors, spacing, typography } from '../theme';
+import { garageSubtitle } from '../profile/sections';
+import { colors, radii, spacing, typography } from '../theme';
 import { GRASS_TYPES } from './grassTypes';
+import LawnArt from './LawnArt';
+import { hasDrawableZone } from './lawnArtGeometry';
 import { hasLawn } from './prompts';
 import { totalAreaSqFt } from './zones';
 
 type Props = RootTabScreenProps<'Lawn'>;
 
+/** Height of the hero panel that holds the art (or the empty outlines). */
+const PANEL_HEIGHT = 150;
+
 function formatArea(sqft: number): string {
-  return `${Math.round(sqft).toLocaleString()} sq ft`;
+  return `${formatThousands(sqft)} sq ft`;
 }
 
-/** One editable zone row: rename inline, set grass type, retrace, or delete. */
-function ZoneRow({
+/**
+ * One zone: its name and area, its grass type as a pill, and Retrace and
+ * Delete. Tapping the name line or the pill opens the inline editor (name
+ * field and grass type chips) inside the same card.
+ */
+function ZoneCard({
   zone,
   onRename,
   onSetGrassType,
@@ -34,63 +51,140 @@ function ZoneRow({
   onRetrace: (zoneId: string) => void;
   onDelete: (zoneId: string, name: string) => void;
 }) {
+  const [editing, setEditing] = useState(false);
   const [name, setName] = useState(zone.name);
+
+  const commitName = () => {
+    const trimmed = name.trim();
+    if (trimmed && trimmed !== zone.name) onRename(zone.id, trimmed);
+    else setName(zone.name); // ignore blanks; snap back
+  };
+  const toggle = () => {
+    // Closing the editor keeps a name that was typed but not submitted.
+    if (editing) commitName();
+    setEditing(!editing);
+  };
+
   return (
-    <Card>
-      <View style={styles.rowTop}>
-        <TextInput
-          style={styles.nameInput}
-          value={name}
-          onChangeText={setName}
-          onEndEditing={() => {
-            const trimmed = name.trim();
-            if (trimmed && trimmed !== zone.name) onRename(zone.id, trimmed);
-            else setName(zone.name); // ignore blanks; snap back
-          }}
-          accessibilityLabel={`Zone name for ${zone.name}`}
-        />
+    <Card style={styles.zoneCard}>
+      <Pressable
+        onPress={toggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${zone.name}, ${formatArea(zone.areaSqFt)}`}
+        accessibilityHint="Edit the name and grass type"
+        accessibilityState={{ expanded: editing }}
+        testID={`zone-${zone.id}`}
+        style={({ pressed }) => [styles.zoneTop, pressed && styles.pressed]}
+      >
+        <Text style={styles.zoneName} numberOfLines={1}>
+          {zone.name}
+        </Text>
         <Text style={styles.zoneArea} testID={`zone-area-${zone.id}`}>
           {formatArea(zone.areaSqFt)}
         </Text>
+      </Pressable>
+
+      <View style={styles.zoneBottom}>
+        <Pressable
+          onPress={toggle}
+          accessibilityRole="button"
+          accessibilityLabel={
+            zone.grassType
+              ? `Grass type ${zone.grassType}, change for ${zone.name}`
+              : `Add grass type for ${zone.name}`
+          }
+          hitSlop={8}
+          style={({ pressed }) => [styles.grassSlot, pressed && styles.pressed]}
+        >
+          {zone.grassType ? (
+            <Pill label={zone.grassType} />
+          ) : (
+            <Text style={styles.addGrass}>Add grass type</Text>
+          )}
+        </Pressable>
+        <View style={styles.zoneActions}>
+          <Pressable
+            onPress={() => onRetrace(zone.id)}
+            accessibilityRole="button"
+            accessibilityLabel={`Retrace ${zone.name}`}
+            testID={`retrace-${zone.id}`}
+            hitSlop={8}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.retraceText}>Retrace</Text>
+          </Pressable>
+          <Pressable
+            onPress={() => onDelete(zone.id, zone.name)}
+            accessibilityRole="button"
+            accessibilityLabel={`Delete ${zone.name}`}
+            testID={`delete-${zone.id}`}
+            hitSlop={8}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.deleteText}>Delete</Text>
+          </Pressable>
+        </View>
       </View>
 
-      <View style={styles.grassField}>
-        <Text style={styles.grassLabel}>Grass type (optional)</Text>
-        <ChipRow
-          options={GRASS_TYPES}
-          selected={zone.grassType}
-          onChange={(value) => onSetGrassType(zone.id, value)}
-          clearable
-          accessibilityLabel={(g) => `Grass type ${g} for ${zone.name}`}
-        />
-      </View>
-
-      <View style={styles.rowActions}>
-        <Pressable
-          onPress={() => onRetrace(zone.id)}
-          accessibilityRole="button"
-          testID={`retrace-${zone.id}`}
-          hitSlop={8}
-        >
-          <Text style={styles.retraceText}>Retrace</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onDelete(zone.id, zone.name)}
-          accessibilityRole="button"
-          testID={`delete-${zone.id}`}
-          hitSlop={8}
-        >
-          <Text style={styles.deleteText}>Delete</Text>
-        </Pressable>
-      </View>
+      {editing && (
+        <View style={styles.editor} testID={`zone-editor-${zone.id}`}>
+          <View style={styles.editorField}>
+            <Eyebrow>NAME</Eyebrow>
+            <TextInput
+              style={styles.nameInput}
+              value={name}
+              onChangeText={setName}
+              onEndEditing={commitName}
+              returnKeyType="done"
+              accessibilityLabel={`Zone name for ${zone.name}`}
+            />
+          </View>
+          <View style={styles.editorField}>
+            <Eyebrow>GRASS TYPE (OPTIONAL)</Eyebrow>
+            <ChipRow
+              options={GRASS_TYPES}
+              selected={zone.grassType}
+              onChange={(value) => onSetGrassType(zone.id, value)}
+              clearable
+              accessibilityLabel={(g) => `Grass type ${g} for ${zone.name}`}
+            />
+          </View>
+        </View>
+      )}
     </Card>
   );
 }
 
+/** The empty hero: two dashed outlines where the user's zones will be. */
+function EmptyLawnOutlines() {
+  return (
+    <Svg
+      width="100%"
+      height={PANEL_HEIGHT}
+      viewBox={`0 0 320 ${PANEL_HEIGHT}`}
+      testID="lawn-empty-outlines"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {['M26 38L150 24L162 96L78 118L22 88Z', 'M196 44L292 30L298 112L204 126Z'].map((d) => (
+        <Path
+          key={d}
+          d={d}
+          fill="none"
+          stroke={colors.textMuted}
+          strokeWidth={2}
+          strokeDasharray="6 5"
+          strokeLinejoin="round"
+        />
+      ))}
+    </Svg>
+  );
+}
+
 /**
- * Lawn tab root. A lawn is a set of named zones: this screen lists them with
- * per-zone area and the total, and offers add / rename / retrace / delete.
- * Tapping "Retrace" opens the shared LawnDraw editor parameterized by that zone.
+ * Lawn tab root. A lawn is a set of named zones: this screen draws them
+ * (LawnArt), totals their area, and lists them with rename / grass type /
+ * retrace / delete. "Retrace" opens the shared LawnDraw editor for that zone.
  * All property access goes through the repository interface (D-013).
  */
 export default function LawnHomeScreen({ navigation }: Props) {
@@ -99,14 +193,22 @@ export default function LawnHomeScreen({ navigation }: Props) {
   // Reloads on focus so the list reflects a zone just drawn/edited/removed.
   // The zone mutations below persist and then reload() — data-wins keeps the
   // current lawn on screen during the re-read, so there is no flash.
-  const { status, data: property, reload } = useAsyncResource(() =>
-    propertyRepository.getOrCreateDefault(),
+  const { status, data, reload } = useAsyncResource(() =>
+    Promise.all([propertyRepository.getOrCreateDefault(), equipmentRepository.list()]).then(
+      ([prop, equipment]) => ({ property: prop, equipmentCount: equipment.length }),
+    ),
   );
+  const property = data?.property ?? null;
 
+  // Failed writes say so and leave the card as it was (never silent).
   const onRename = useCallback(
     async (zoneId: string, name: string) => {
       if (!property) return;
-      await propertyRepository.updateZone(property.id, zoneId, { name });
+      try {
+        await propertyRepository.updateZone(property.id, zoneId, { name });
+      } catch {
+        Alert.alert("Couldn't rename zone", 'Please try again.');
+      }
       reload();
     },
     [property, reload],
@@ -115,8 +217,12 @@ export default function LawnHomeScreen({ navigation }: Props) {
   const onSetGrassType = useCallback(
     async (zoneId: string, grassType: string | undefined) => {
       if (!property) return;
-      // Present-but-undefined key clears; a value sets it.
-      await propertyRepository.updateZone(property.id, zoneId, { grassType });
+      try {
+        // Present-but-undefined key clears; a value sets it.
+        await propertyRepository.updateZone(property.id, zoneId, { grassType });
+      } catch {
+        Alert.alert("Couldn't save grass type", 'Please try again.');
+      }
       reload();
     },
     [property, reload],
@@ -144,7 +250,11 @@ export default function LawnHomeScreen({ navigation }: Props) {
           text: 'Delete',
           style: 'destructive',
           onPress: async () => {
-            await propertyRepository.deleteZone(property.id, zoneId);
+            try {
+              await propertyRepository.deleteZone(property.id, zoneId);
+            } catch {
+              Alert.alert("Couldn't delete zone", 'Please try again.');
+            }
             reload();
           },
         },
@@ -154,56 +264,104 @@ export default function LawnHomeScreen({ navigation }: Props) {
   );
 
   // A rejected read surfaces the error state instead of hanging on blank.
-  if (status === 'error') return <ErrorState onRetry={reload} />;
-  // First read in flight: render nothing rather than a flash of the empty state.
-  if (property === null) return <View style={styles.container} />;
+  if (status === 'error') {
+    return (
+      <View style={styles.container}>
+        <LargeHeader title="Lawn" />
+        <ErrorState onRetry={reload} />
+      </View>
+    );
+  }
+  // First read in flight: the header on bare ground, not a flash of the empty state.
+  if (data === null || property === null) {
+    return (
+      <View style={styles.container}>
+        <LargeHeader title="Lawn" />
+      </View>
+    );
+  }
 
   const drawn = hasLawn(property.zones);
+  const zoneCount = property.zones.length;
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}
-    >
-      {drawn ? (
-        <>
-          <Card>
-            <Text style={styles.cardLabel}>Total lawn area</Text>
-            <Text style={styles.cardValue} testID="lawn-total">
-              {formatArea(totalAreaSqFt(property.zones))}
-            </Text>
+    <View style={styles.container}>
+      <LargeHeader title="Lawn" />
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: tabBarClearance }]}
+        keyboardShouldPersistTaps="handled"
+      >
+        {drawn ? (
+          <>
+            <Card style={styles.hero}>
+              {/* Zones whose vertices cannot be drawn get no art, never a blank panel. */}
+              {hasDrawableZone(property.zones) && (
+                <View style={styles.panel}>
+                  <LawnArt
+                    zones={property.zones}
+                    height={PANEL_HEIGHT}
+                    showNames
+                    accessibilityLabel={`Your lawn: ${property.zones.map((z) => z.name).join(', ')}`}
+                  />
+                </View>
+              )}
+              <View style={styles.total}>
+                <Eyebrow>TOTAL LAWN AREA</Eyebrow>
+                <Text
+                  style={styles.totalValue}
+                  testID="lawn-total"
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                >
+                  {formatArea(totalAreaSqFt(property.zones))}
+                </Text>
+                <Text style={styles.zoneCount}>
+                  {`${zoneCount} ${zoneCount === 1 ? 'zone' : 'zones'}`}
+                </Text>
+              </View>
+            </Card>
+
+            {property.zones.map((zone) => (
+              <ZoneCard
+                key={zone.id}
+                zone={zone}
+                onRename={onRename}
+                onSetGrassType={onSetGrassType}
+                onRetrace={onRetrace}
+                onDelete={onDelete}
+              />
+            ))}
+
+            <Button label="Add zone" variant="secondary" fullWidth onPress={onAdd} />
+          </>
+        ) : (
+          <Card style={styles.hero}>
+            <View style={styles.panel}>
+              <EmptyLawnOutlines />
+            </View>
+            <View style={styles.emptyText}>
+              <Text style={styles.emptyTitle} accessibilityRole="header">
+                Draw your lawn
+              </Text>
+              <Text style={styles.explainer}>
+                Trace your lawn once to unlock area and efficiency stats. Add more zones
+                (front, back, side) any time.
+              </Text>
+            </View>
+            <Button label="Draw your lawn" variant="primary" fullWidth onPress={onAdd} />
           </Card>
+        )}
 
-          {property.zones.map((zone) => (
-            <ZoneRow
-              key={zone.id}
-              zone={zone}
-              onRename={onRename}
-              onSetGrassType={onSetGrassType}
-              onRetrace={onRetrace}
-              onDelete={onDelete}
-            />
-          ))}
-
-          <Button label="Add zone" variant="primary" fullWidth onPress={onAdd} />
-        </>
-      ) : (
-        <>
-          <Text style={styles.explainer}>
-            Trace your lawn once to unlock area and efficiency stats. Add more zones
-            (front, back, side) any time.
-          </Text>
-          <Button label="Draw your lawn" variant="primary" fullWidth onPress={onAdd} />
-        </>
-      )}
-
-      <Button
-        label="Equipment garage"
-        variant="pill"
-        fullWidth
-        onPress={() => navigation.navigate('Garage')}
-      />
-    </ScrollView>
+        <Card style={styles.listCard}>
+          <ListRow
+            title="Equipment garage"
+            subtitle={garageSubtitle(data.equipmentCount)}
+            onPress={() => navigation.navigate('Garage')}
+          />
+        </Card>
+      </ScrollView>
+    </View>
   );
 }
 
@@ -213,61 +371,92 @@ const styles = StyleSheet.create({
     backgroundColor: colors.background,
   },
   content: {
-    padding: spacing.lg,
-    gap: spacing.lg,
+    paddingHorizontal: spacing.lg,
+    paddingTop: spacing.xs,
+    gap: spacing.md,
   },
-  cardLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: spacing.xs,
+  hero: { gap: spacing.lg },
+  panel: {
+    height: PANEL_HEIGHT,
+    borderRadius: radii.md,
+    backgroundColor: colors.background,
+    overflow: 'hidden',
   },
-  cardValue: {
-    fontSize: typography.heading,
-    fontWeight: '600',
+  total: { gap: 2 },
+  totalValue: {
+    fontSize: typography.lawnTotal,
+    fontWeight: '700',
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
-  rowTop: {
+  zoneCount: {
+    fontSize: typography.bodySmall,
+    color: colors.textSecondary,
+  },
+  zoneCard: { gap: spacing.md },
+  zoneTop: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.md,
   },
-  nameInput: {
+  zoneName: {
     flex: 1,
-    fontSize: typography.body,
+    fontSize: typography.zoneName,
     fontWeight: '600',
     color: colors.ink,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
-    paddingVertical: spacing.xs,
   },
   zoneArea: {
-    fontSize: typography.body,
-    color: colors.textSecondary,
+    fontSize: typography.bodySmall,
+    color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
-  grassField: {
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  grassLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  rowActions: {
+  zoneBottom: {
     flexDirection: 'row',
-    gap: spacing.xl,
-    marginTop: spacing.md,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
   },
-  retraceText: { color: colors.primary, fontSize: typography.body, fontWeight: '600' },
-  deleteText: { color: colors.destructive, fontSize: typography.body, fontWeight: '600' },
-  explainer: {
-    fontSize: typography.body,
+  grassSlot: { flexShrink: 1 },
+  addGrass: {
+    fontSize: typography.bodySmall,
     color: colors.textSecondary,
   },
+  zoneActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.lg,
+  },
+  retraceText: { color: colors.primary, fontSize: typography.bodySmall, fontWeight: '600' },
+  deleteText: { color: colors.textSecondary, fontSize: typography.bodySmall },
+  editor: {
+    gap: spacing.lg,
+    paddingTop: spacing.lg,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairlineOnSurface,
+  },
+  editorField: { gap: spacing.sm },
+  nameInput: {
+    minHeight: 48,
+    borderRadius: radii.md,
+    paddingHorizontal: 14,
+    paddingVertical: spacing.md,
+    backgroundColor: colors.background,
+    fontSize: typography.body,
+    color: colors.ink,
+  },
+  emptyText: { gap: spacing.xs },
+  emptyTitle: {
+    fontSize: typography.titleLarge,
+    fontWeight: '700',
+    color: colors.ink,
+  },
+  explainer: {
+    fontSize: typography.bodySmall,
+    lineHeight: 21,
+    color: colors.textSecondary,
+  },
+  // The row brings its own vertical padding; the card keeps the side padding.
+  listCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
+  pressed: { opacity: 0.7 },
 });

@@ -25,6 +25,9 @@ describe('section subtitles (ASCII, " - " separators, empty states)', () => {
   it('statistics: count + hours, or empty state', () => {
     expect(statisticsSubtitle({ lifetimeMows: 12, lifetimeHours: 5.42 })).toBe('12 mows - 5.4h');
     expect(statisticsSubtitle({ lifetimeMows: 0, lifetimeHours: 0 })).toBe('No mows yet');
+    // One mow is "1 mow", never "1 mows".
+    expect(statisticsSubtitle({ lifetimeMows: 1, lifetimeHours: 0.62 })).toBe('1 mow - 0.6h');
+    expect(statisticsSubtitle({ lifetimeMows: 2, lifetimeHours: 1 })).toBe('2 mows - 1.0h');
   });
 
   it('mows: last-mow relative date, or empty state', () => {
