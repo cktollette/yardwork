@@ -256,6 +256,30 @@ describe('LawnHomeScreen - zone cards', () => {
     expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z1', { name: 'Side' });
   });
 
+  it('Done on the keyboard then a tap on the name line sends the rename once', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property([zone({ id: 'z1', name: 'Lawn' })]));
+    let finish!: (p: Property) => void;
+    propertyRepository.updateZone.mockImplementation(
+      () => new Promise<Property>((resolve) => (finish = resolve)),
+    );
+
+    const tree = await renderLawn();
+    await press(tree, 'zone-z1');
+    await act(async () => {
+      byLabel(tree, 'Zone name for Lawn').props.onChangeText('Front');
+    });
+    await act(async () => {
+      byLabel(tree, 'Zone name for Lawn').props.onEndEditing();
+    });
+    await press(tree, 'zone-z1'); // while the first write is still in flight
+    expect(propertyRepository.updateZone).toHaveBeenCalledTimes(1);
+    expect(editorOpen(tree, 'z1')).toBe(true);
+
+    await act(async () => finish(property([zone({ id: 'z1', name: 'Front' })])));
+    expect(propertyRepository.updateZone).toHaveBeenCalledTimes(1);
+    expect(editorOpen(tree, 'z1')).toBe(false);
+  });
+
   it('ignores a blank name and snaps back', async () => {
     propertyRepository.getOrCreateDefault.mockResolvedValue(property([zone({ id: 'z1', name: 'Lawn' })]));
     const tree = await renderLawn();
@@ -432,8 +456,9 @@ describe('LawnHomeScreen - actions', () => {
       right: 20,
       bottom: 6,
     });
-    expect(tree.root.findAllByProps({ testID: 'retrace-z1' })[0].props.hitSlop).toBe(12);
-    expect(tree.root.findAllByProps({ testID: 'delete-z1' })[0].props.hitSlop).toBe(12);
+    const action = { top: 6, bottom: 12, left: 12, right: 12 };
+    expect(tree.root.findAllByProps({ testID: 'retrace-z1' })[0].props.hitSlop).toEqual(action);
+    expect(tree.root.findAllByProps({ testID: 'delete-z1' })[0].props.hitSlop).toEqual(action);
   });
 
   it('pads the scroll content so the last row clears the floating tab bar', async () => {

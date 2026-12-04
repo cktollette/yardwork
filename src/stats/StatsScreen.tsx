@@ -171,7 +171,7 @@ export default function StatsScreen({ navigation }: Props) {
               remainingForAverages,
               'mow',
               'mows',
-            )} to unlock averages`}
+            )} to unlock averages.`}
           />
         ) : (
           <>

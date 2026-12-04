@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Button from '../components/Button';
@@ -29,6 +29,9 @@ type Props = RootTabScreenProps<'Lawn'>;
 /** Height of the hero panel that holds the art (or the empty outlines). */
 const PANEL_HEIGHT = 150;
 
+/** Retrace and Delete: generous, but short on top so it stays clear of the name line's. */
+const ACTION_HIT_SLOP = { top: 6, bottom: 12, left: 12, right: 12 };
+
 function formatArea(sqft: number): string {
   return `${formatThousands(sqft)} sq ft`;
 }
@@ -55,12 +58,23 @@ function ZoneCard({
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(zone.name);
 
+  // A rename still being written. A second commit (Done on the keyboard, then
+  // a tap on the name line) joins it and never sends the same write twice.
+  const pendingRename = useRef<Promise<boolean> | null>(null);
+
   /** Saves a changed name. True when there is nothing left unsaved. */
-  const commitName = async (): Promise<boolean> => {
+  const commitName = (): Promise<boolean> => {
+    if (pendingRename.current) return pendingRename.current;
     const trimmed = name.trim();
-    if (trimmed && trimmed !== zone.name) return onRename(zone.id, trimmed);
-    setName(zone.name); // ignore blanks; snap back
-    return true;
+    if (!trimmed || trimmed === zone.name) {
+      setName(zone.name); // ignore blanks; snap back
+      return Promise.resolve(true);
+    }
+    const write = onRename(zone.id, trimmed).finally(() => {
+      pendingRename.current = null;
+    });
+    pendingRename.current = write;
+    return write;
   };
   const toggle = async () => {
     if (!editing) {
@@ -117,7 +131,7 @@ function ZoneCard({
             accessibilityRole="button"
             accessibilityLabel={`Retrace ${zone.name}`}
             testID={`retrace-${zone.id}`}
-            hitSlop={12}
+            hitSlop={ACTION_HIT_SLOP}
             style={({ pressed }) => pressed && styles.pressed}
           >
             <Text style={styles.retraceText}>Retrace</Text>
@@ -127,7 +141,7 @@ function ZoneCard({
             accessibilityRole="button"
             accessibilityLabel={`Delete ${zone.name}`}
             testID={`delete-${zone.id}`}
-            hitSlop={12}
+            hitSlop={ACTION_HIT_SLOP}
             style={({ pressed }) => pressed && styles.pressed}
           >
             <Text style={styles.deleteText}>Delete</Text>

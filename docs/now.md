@@ -87,7 +87,7 @@ the next build is Saturday's, or run the workflow by hand):
   title, your striped lawn with a white name tag on each zone, `TOTAL LAWN AREA` at 32 pt, one
   card per zone (name and area; grass type pill; `Retrace` and `Delete`), `Add zone`, and an
   `Equipment garage` row with the piece count. Tapping a zone's name or its grass pill opens
-  the name field and the grass type chips inside the card. Verified by types, 1221 unit tests,
+  the name field and the grass type chips inside the card. Verified by types, 1222 unit tests,
   CI, and an independent review (its findings were fixed before merge: the zone name field
   under the keyboard, a saved hardiness zone opening off screen, small tap targets on the zone
   card, a failed rename closing the editor, and `10.0k` rounding). Never run on a phone.
@@ -97,7 +97,8 @@ the next build is Saturday's, or run the workflow by hand):
   bounding box, so on an L-shaped zone it can land off the grass, near the panel edge it can be
   cut off, and two small neighbours can overlap), and the `Lawn` title against the status bar;
   (3) Lawn: tap a zone name, tap the name field: the field stays above the keyboard, typing a
-  new name and tapping the name line again saves it and closes the editor;
+  new name and tapping the name line again saves it and closes the editor (if a save ever
+  fails, the editor stays open and says so each time; clearing the field closes it);
   (4) Statistics chart: bar widths and the 4 pt rounded tops, a week with one short mow next to
   a long one (the short bar is at least 6 pt), and the stubs sitting on the baseline;
   (5) location sheet: open it with a zone already saved: the row should open scrolled to that
@@ -109,7 +110,7 @@ the next build is Saturday's, or run the workflow by hand):
   `Draw your lawn`, the garage row; (9) the equipment form's brand chips are dark green when
   chosen now (they were light green), ahead of the rest of phase 5.
   Things that changed on purpose: the first HABITS hint reads `Log 2 more mows to unlock
-  averages` (the spec's text; the frame's longer line also promised average HOC and most-used
+  averages.` (the spec's text; the frame's longer line also promised average HOC and most-used
   tool, which a third mow does not deliver without a height of cut or a tool on three mows);
   the runner-up tool row is gone from Statistics (not in the approved frame); `Delete` on a
   zone is grey text, not red (the confirm alert is unchanged); the Statistics row on Profile
