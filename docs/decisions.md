@@ -65,3 +65,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   there are no PostHog session ids, and native-code crashes are not captured (the SDK would also
   need its native plugin for those). Sits behind `AnalyticsService`. Reversible: cheap (swap the
   implementation behind the interface).
+- **D-098** (2026-12-03): Mow detail is two routes: `MowDetail` (the read view) and `MowEdit`
+  (the form, pushed from `Edit`). Alternative rejected: one screen with a read/edit mode flag,
+  which is one less route but keeps form state, pickers, and the patch logic mounted behind
+  every read and makes back mean two things. The form's save and patch code moved unchanged.
+  A delete pops both. Analytics now reports the route name `MowEdit` as a screen, which the
+  policy already covers (route names only). Reversible: cheap.

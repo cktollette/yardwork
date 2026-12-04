@@ -1,0 +1,131 @@
+import { coveredAreaSqFt } from '../lawn/zones';
+import {
+  formatDuration,
+  formatMonthHeading,
+  formatMowDayHeading,
+  formatTemp,
+  formatThousands,
+} from './format';
+import { formatHoc } from './hoc';
+import { isLeafCleanup, LEAF_CLEANUP_LABEL, leafMethodLabel, leafMethodsOf } from './job';
+import type { Mow, Zone } from './models';
+import { sessionBadgeLabels } from './tools';
+
+/**
+ * Pure view-models for the Log feed: the month groups and what one card shows.
+ * No UI, no I/O. Everything is read tolerantly: a value that is missing or
+ * malformed drops its stat or pill, it never throws and never shows a filler.
+ */
+
+export interface LogStat {
+  value: string;
+  label: string;
+}
+
+export interface LogCardModel {
+  /** Eyebrow, e.g. "NOV 28 - SATURDAY". */
+  heading: string;
+  /** "Leaf cleanup" for a leaf cleanup; null for a mow (a mow needs no label). */
+  jobLabel: string | null;
+  /** Time always; sq ft and miles only when their data exists. */
+  stats: LogStat[];
+  /** The After photo, or null. */
+  photoUri: string | null;
+  /** HOC, temp, then tools (a mow) or methods (a leaf cleanup). */
+  pills: string[];
+  /** The note, or null. Never a "No notes" filler. */
+  notes: string | null;
+  /** One spoken sentence for the whole card. */
+  accessibilityLabel: string;
+}
+
+export interface LogSection {
+  /** Stable key, e.g. "2026-10" (year and zero-based month). */
+  key: string;
+  /** Eyebrow, e.g. "NOVEMBER 2026". */
+  title: string;
+  /** e.g. "4 mows", "1 mow", "3 mows - 1 leaf cleanup", "2 leaf cleanups". */
+  countLabel: string;
+  data: Mow[];
+}
+
+const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+function plural(n: number, one: string, many: string): string {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+/**
+ * The count on the right of a month heading. A leaf cleanup is not a mow
+ * (D-096), so it is counted on its own, never folded into the mow count.
+ */
+export function monthCountLabel(sessions: Mow[]): string {
+  const leaf = sessions.filter(isLeafCleanup).length;
+  const mows = sessions.length - leaf;
+  const parts: string[] = [];
+  if (mows > 0 || leaf === 0) parts.push(plural(mows, 'mow', 'mows'));
+  if (leaf > 0) parts.push(plural(leaf, 'leaf cleanup', 'leaf cleanups'));
+  return parts.join(' - ');
+}
+
+/**
+ * Group sessions by the local calendar month they started in, newest month
+ * first and newest session first inside a month. Sorts a copy, so the input
+ * order does not matter and is not changed.
+ */
+export function groupMowsByMonth(sessions: Mow[]): LogSection[] {
+  const sorted = [...sessions].sort((a, b) => b.startedAt - a.startedAt);
+  const sections: LogSection[] = [];
+  for (const session of sorted) {
+    const d = new Date(session.startedAt);
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    const last = sections[sections.length - 1];
+    if (last && last.key === key) last.data.push(session);
+    else {
+      sections.push({
+        key,
+        title: formatMonthHeading(session.startedAt),
+        countLabel: '',
+        data: [session],
+      });
+    }
+  }
+  for (const section of sections) section.countLabel = monthCountLabel(section.data);
+  return sections;
+}
+
+/** What one feed card shows for a session, given the lawn's current zones. */
+export function buildLogCard(mow: Mow, zones: Pick<Zone, 'id' | 'areaSqFt'>[]): LogCardModel {
+  const leaf = isLeafCleanup(mow);
+
+  const stats: LogStat[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
+  const area = coveredAreaSqFt(mow.zoneIds, zones);
+  if (area > 0) stats.push({ value: formatThousands(area), label: 'sq ft' });
+  const miles = mow.activity?.distanceMi;
+  if (isFiniteNumber(miles)) stats.push({ value: miles.toFixed(2), label: 'miles' });
+
+  const pills: string[] = [];
+  if (!leaf && isFiniteNumber(mow.hocInches)) pills.push(formatHoc(mow.hocInches));
+  if (isFiniteNumber(mow.weather?.tempF)) pills.push(formatTemp(mow.weather.tempF));
+  // The job is named in the heading row, so a leaf cleanup's pills are only
+  // its methods; a mow's are its tools.
+  pills.push(...(leaf ? leafMethodsOf(mow).map(leafMethodLabel) : sessionBadgeLabels(mow)));
+
+  const notes = typeof mow.notes === 'string' && mow.notes.trim() ? mow.notes.trim() : null;
+  const heading = formatMowDayHeading(mow.startedAt);
+  const jobLabel = leaf ? LEAF_CLEANUP_LABEL : null;
+
+  return {
+    heading,
+    jobLabel,
+    stats,
+    photoUri: typeof mow.afterPhotoUri === 'string' && mow.afterPhotoUri ? mow.afterPhotoUri : null,
+    pills,
+    notes,
+    accessibilityLabel: [
+      jobLabel ?? 'Mow',
+      heading.replace(' - ', ', '),
+      ...stats.map((s) => `${s.value} ${s.label}`),
+    ].join(', '),
+  };
+}

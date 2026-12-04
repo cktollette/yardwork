@@ -34,8 +34,10 @@ export type RootStackParamList = {
   SaveMow: { draft: DraftMow };
   /** The celebration step shown once after a successful save (replaces SaveMow). */
   MowSaved: { mowId: string };
-  /** Edit or delete a single logged mow, loaded by id. */
+  /** The read view of a single logged session, loaded by id. */
   MowDetail: { mowId: string };
+  /** Edit or delete that session. Opened from Mow detail's `Edit`. */
+  MowEdit: { mowId: string };
   /**
    * Draw or edit a lawn zone for a Property. `create` starts empty and adds a
    * new zone; `edit` preloads the zone named by `zoneId` and writes back to it.

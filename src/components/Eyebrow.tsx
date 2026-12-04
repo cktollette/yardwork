@@ -4,11 +4,16 @@ import { colors, typography } from '../theme';
 type Props = {
   children: string;
   style?: StyleProp<TextStyle>;
+  testID?: string;
 };
 
 /** Small uppercase label that names a card or section (e.g. `LAST MOW`). */
-export default function Eyebrow({ children, style }: Props) {
-  return <Text style={[styles.eyebrow, style]}>{children}</Text>;
+export default function Eyebrow({ children, style, testID }: Props) {
+  return (
+    <Text style={[styles.eyebrow, style]} testID={testID}>
+      {children}
+    </Text>
+  );
 }
 
 const styles = StyleSheet.create({

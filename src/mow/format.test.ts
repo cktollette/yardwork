@@ -1,10 +1,13 @@
 import {
   formatClockTime,
   formatDuration,
+  formatMonthHeading,
   formatMowDate,
   formatMowDay,
   formatMowDayHeading,
   formatTemp,
+  formatThousands,
+  formatWeekday,
 } from './format';
 
 describe('formatDuration', () => {
@@ -72,5 +75,30 @@ describe('formatClockTime', () => {
   it('reads midnight and noon as 12', () => {
     expect(formatClockTime(new Date(2026, 10, 28, 0, 7).getTime())).toBe('12:07 AM');
     expect(formatClockTime(new Date(2026, 10, 28, 12, 0).getTime())).toBe('12:00 PM');
+  });
+});
+
+describe('formatWeekday', () => {
+  it('names the local weekday', () => {
+    expect(formatWeekday(new Date(2026, 10, 28, 9, 14).getTime())).toBe('Saturday');
+    expect(formatWeekday(new Date(2026, 10, 29, 0, 0).getTime())).toBe('Sunday');
+  });
+});
+
+describe('formatMonthHeading', () => {
+  it('reads the full month and year, uppercase, in local time', () => {
+    expect(formatMonthHeading(new Date(2026, 10, 28).getTime())).toBe('NOVEMBER 2026');
+    expect(formatMonthHeading(new Date(2027, 0, 1, 0, 0).getTime())).toBe('JANUARY 2027');
+    expect(formatMonthHeading(new Date(2026, 11, 31, 23, 59).getTime())).toBe('DECEMBER 2026');
+  });
+});
+
+describe('formatThousands', () => {
+  it('rounds and separates thousands without Intl', () => {
+    expect(formatThousands(0)).toBe('0');
+    expect(formatThousands(999)).toBe('999');
+    expect(formatThousands(6200)).toBe('6,200');
+    expect(formatThousands(146.6)).toBe('147');
+    expect(formatThousands(1234567)).toBe('1,234,567');
   });
 });
