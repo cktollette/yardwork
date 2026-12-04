@@ -11,6 +11,7 @@ export const typography = {
   recordControl: 17, // the record screen's circle buttons
   title: 18,
   titleLarge: 20,
+  feedValue: 20, // Log feed card stats
   heading: 22,
   statValue: 22, // StatRow values
   sheetTitle: 24, // Sheet titles (first-mow sheet)

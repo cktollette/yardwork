@@ -9,6 +9,7 @@ import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
 import GarageScreen from './src/equipment/GarageScreen';
 import LawnDrawScreen from './src/lawn/LawnDrawScreen';
 import MowDetailScreen from './src/mow/MowDetailScreen';
+import MowEditScreen from './src/mow/MowEditScreen';
 import MowSavedScreen from './src/mow/MowSavedScreen';
 import type { RootStackParamList } from './src/mow/navigation';
 import SaveMowScreen from './src/mow/SaveMowScreen';
@@ -96,6 +97,11 @@ export default function App() {
             name="MowDetail"
             component={MowDetailScreen}
             options={{ title: 'Mow' }}
+          />
+          <Stack.Screen
+            name="MowEdit"
+            component={MowEditScreen}
+            options={{ title: 'Edit mow' }}
           />
           <Stack.Screen
             name="LawnDraw"

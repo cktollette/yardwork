@@ -15,7 +15,7 @@ the Saturday build." Until the scheduled build on Saturday 2026-12-05 13:17 UTC:
 - A run may take a second item when the first is merged with green CI and a clean review. The
   review and test rules do not loosen: nothing merges half-built to make the build.
 - Order for this push: the native batch is done (PRs #104 and #107; analytics turned out to need
-  no native module, D-097), so phase 3, then phase 4.
+  no native module, D-097), and phase 3 merged 2026-12-03, so phase 4 next.
 - Stop merging app files after the Friday 21:41 Central run, so Saturday's build is what was
   reviewed, not what was mid-flight.
 - Every merged item gets its device checks listed below under "Shipped since the last digest",
@@ -28,25 +28,23 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Redesign phase 3: Log feed and Mow detail read view, edit form restyle. Build Header/Large
-   here (Log is its first consumer). The Mow detail edit form already uses the new field rows,
-   chips, and photo tiles from phase 2 inside its old layout and still says `(optional)` on two
-   labels and has two non-ASCII strings; finish it here. The edit form also carries the `Job`
-   chips and the leaf cleanup `Method` row (PR #103): keep them, and give a leaf cleanup its
-   label in the Log feed and the read view (the Log card shows it as pills today).
-2. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
-3. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+1. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
+   Already built in phase 3, reuse them: `src/lawn/LawnArt.tsx` (striped zones; the Lawn hero
+   still needs the white name tag per zone, and `shapeCenter` in `lawnArtGeometry.ts` gives the
+   spot) and `src/components/LargeHeader.tsx` (Header/Large; Lawn hides its tab header and
+   renders it, as Log does).
+2. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
-4. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-5. Automated UI smoke flows so screenshots can go in the digest.
-6. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+3. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
+4. Automated UI smoke flows so screenshots can go in the digest.
+5. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
-7. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+6. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -72,6 +70,34 @@ Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed
 
 Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet; the next
 build is Saturday's, or run the workflow by hand):
+
+- Redesign phase 3, Log and Mow detail (D-098). RISKY UI CHANGE, look at this first: two screens
+  are rebuilt and one is new. The Log is a feed under a large `Log` title, grouped by month
+  (`NOVEMBER 2026` with `4 mows` on the right; a leaf cleanup is counted on its own, `3 mows - 1
+  leaf cleanup`). Each card shows the day, up to three stats (time, sq ft, miles), the After
+  photo, pills (HOC, temp, tools), and one line of notes; a leaf cleanup says `LEAF CLEANUP` on
+  the right of the day and its pills are its methods. Tapping a card (or Home's last-mow card)
+  now opens a READ view: the photo with a `Before` / `After` toggle, or your striped lawn
+  (LawnArt, new) when there is no photo; the time at 48 pt; two stat rows (sq ft, sq ft/min,
+  height of cut; steps, miles, bags); then weather, zones, tools, notes; and `Share mow`. `Edit`
+  in the top right opens the old form, restyled into the Save mow cards (`WHEN`: date, start
+  time, duration, job; photos; optional details), with `Save changes` and a red `Delete mow`.
+  Weather and steps moved from the form to the read view. Verified by types, 1109 unit tests,
+  CI, and an independent review (its two findings, uneven spacing between months and a blank
+  block for a Log photo whose file is missing, were fixed before merge). Never run on a phone. Check on device, most risky first:
+  (1) the Log title against the status bar and Dynamic Island (the tab has no navigation bar
+  now; the 30 pt title size was meant to be settled on a phone); (2) LawnArt on a mow with no
+  photo: stripes inside the outline, shape not stretched, both zones in their real positions,
+  and how a long thin lawn looks in the 150 pt panel; (3) the 48 pt time on a mow over an hour
+  (`1:02:18`); (4) the Before / After toggle over a bright photo; (5) the date and time pickers
+  inside the `WHEN` card rows on the edit form (the compact pickers are native and their size
+  is a guess), and notes against the keyboard; (6) Edit, change the notes, Save: the read view
+  shows the change; Edit, Delete: you land back on the Log, not on an empty detail screen;
+  (7) scroll the Log to the last card: it clears the tab bar; (8) a Log card with four tool
+  pills on a small phone (they wrap).
+  Known limits: Share moved from the header to the button at the bottom of the read view; the
+  read view of a leaf cleanup still shows the `sq ft` covered (same as Mow saved); miles read
+  to two decimals here (`1.62`, as drawn) and one on Mow saved.
 
 - Anonymous usage analytics and crash reports (PostHog, D-093, D-097). NO UI CHANGE, nothing to
   look at on the phone. Starting with Saturday's build the app sends four things to PostHog US:
@@ -231,6 +257,14 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    for a `Method` chip row. Neither is in the spec or the Figma file. Add them to
    `docs/design/redesign.md` (Save mow, Mow detail, Log card), or move them if the summary card
    is the wrong home.
+   From the app track (phase 3): built to frames 55:156, 55:81, 58:345. Choices the spec does
+   not cover, add them or correct them in `docs/design/redesign.md`: a leaf cleanup is labelled
+   by an eyebrow `LEAF CLEANUP` at the right of the Log card's day line, and `LEAF CLEANUP TIME`
+   / `Method` on Mow detail; a mow with only one photo shows it under a white `Before` or
+   `After` tag instead of the toggle; the toggle trough is a new token `photoControl` (ink at
+   60 percent); the month count reads `3 mows - 1 leaf cleanup`; the edit form (no frame drawn)
+   is three cards, the first an eyebrow `WHEN` over Date, Start time, Duration, Job rows; the
+   Log empty state hides `Start mow` while a mow is running, as Home does.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma note: a paint bound to a
    color variable ignores paint opacity, so every tint is its own variable.
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot

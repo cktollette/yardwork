@@ -63,7 +63,8 @@ export default function RootTabs() {
         <Tab.Screen
           name="Log"
           component={MowListScreen}
-          options={{ title: 'Mow Log', tabBarLabel: 'Log' }}
+          // Header/Large is drawn by the screen itself, on the ground.
+          options={{ title: 'Log', tabBarLabel: 'Log', headerShown: false }}
         />
         <Tab.Screen
           name="Lawn"

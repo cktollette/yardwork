@@ -1,532 +1,419 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
-import DateTimePicker, {
-  type DateTimePickerChangeEvent,
-} from '@react-native-community/datetimepicker';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
-import type { EquipmentType } from '../equipment/models';
-import { mowRepository, propertyRepository } from './asyncStorageRepositories';
-import { formatDateField, formatTimeField, parseDateTimeField } from './datetimeField';
-import { formatMowDate, formatTemp } from './format';
-import HocField from './HocField';
-import BagsField from './BagsField';
-import ToolTypePicker from './ToolTypePicker';
-import { JobPicker, LeafMethodPicker } from './JobPicker';
-import { leafMethodsOf, sessionJob, type LeafMethod, type SessionJob } from './job';
-import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
-import ZonePicker, { type PickerZone } from './ZonePicker';
-import type { MowEdit } from './editMow';
-import type { Mow } from './models';
-import type { RootStackScreenProps } from './navigation';
-import { colors, radii, spacing, typography } from '../theme';
+import Card from '../components/Card';
+import ErrorState from '../components/ErrorState';
+import Eyebrow from '../components/Eyebrow';
+import Pill from '../components/Pill';
+import StatRow from '../components/StatRow';
+import { useAsyncResource } from '../components/useAsyncResource';
+import LawnArt from '../lawn/LawnArt';
 import ShareCardModal from '../share/ShareCardModal';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
-
-/** Order-insensitive equality for two type lists. */
-function sameTypes(a: EquipmentType[], b: EquipmentType[]): boolean {
-  return a.length === b.length && a.every((t) => b.includes(t));
-}
-
-/** Order-insensitive equality for two leaf-method lists. */
-function sameMethods(a: LeafMethod[], b: LeafMethod[]): boolean {
-  return a.length === b.length && a.every((m) => b.includes(m));
-}
-
-/** Whole number with thousands separators, engine-independent (no Intl). */
-function formatThousands(n: number): string {
-  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
-}
+import { colors, radii, spacing, typography } from '../theme';
+import { mowRepository, propertyRepository } from './asyncStorageRepositories';
+import type { Mow, Zone } from './models';
+import { buildMowDetailModel } from './mowDetailModel';
+import type { RootStackScreenProps } from './navigation';
 
 type Props = RootStackScreenProps<'MowDetail'>;
 
+type PhotoSide = 'before' | 'after';
+const SIDE_LABEL: Record<PhotoSide, string> = { before: 'Before', after: 'After' };
+
+const PHOTO_HEIGHT = 220;
+const ART_HEIGHT = 150;
+
 /**
- * Edit or delete a single logged mow. Date and time use native pickers; duration
- * is whole minutes. The pickers write back into the same 'YYYY-MM-DD' / 'HH:MM'
- * string state the old text fields used, so the save path (parseDateTimeField)
- * and stored format are byte-identical — the picker changes the input mechanism,
- * not the data. Only fields the user actually changes are sent in the patch, so a
- * date-only edit preserves the stored durationSeconds exactly. All persistence
- * goes through the repository — never AsyncStorage directly.
+ * The photo hero. With both photos it carries a `Before` / `After` toggle and
+ * opens on After (the result); with one it shows that photo under a tag naming
+ * it. A photo whose file fails to load is reported up so the screen can fall
+ * back, never left as a blank block.
+ */
+function PhotoHero({
+  before,
+  after,
+  onError,
+}: {
+  before: string | null;
+  after: string | null;
+  onError: (uri: string) => void;
+}) {
+  const [side, setSide] = useState<PhotoSide>('after');
+  const both = before !== null && after !== null;
+  const shown: PhotoSide = both ? side : after !== null ? 'after' : 'before';
+  const uri = (shown === 'after' ? after : before) as string;
+
+  return (
+    <View style={styles.photoHero}>
+      <Image
+        source={{ uri }}
+        style={styles.photo}
+        accessibilityLabel={`${SIDE_LABEL[shown]} photo`}
+        onError={() => onError(uri)}
+        testID="mow-detail-photo"
+      />
+      {both ? (
+        <View style={styles.toggle} accessibilityRole="tablist">
+          {(['before', 'after'] as PhotoSide[]).map((option) => {
+            const selected = option === shown;
+            return (
+              <Pressable
+                key={option}
+                onPress={() => setSide(option)}
+                accessibilityRole="tab"
+                accessibilityState={{ selected }}
+                accessibilityLabel={`${SIDE_LABEL[option]} photo`}
+                hitSlop={6}
+                style={[styles.toggleOption, selected && styles.toggleOptionSelected]}
+              >
+                <Text style={[styles.toggleLabel, selected && styles.toggleLabelSelected]}>
+                  {SIDE_LABEL[option]}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : (
+        <View style={styles.photoTag}>
+          <Text style={styles.photoTagLabel}>{SIDE_LABEL[shown]}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+/** One row of the details card: a label on the left, its content on the right. */
+function DetailRow({
+  label,
+  first,
+  children,
+}: {
+  label: string;
+  first: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <View style={[styles.detailRow, !first && styles.rule]}>
+      <Text style={styles.detailLabel}>{label}</Text>
+      <View style={styles.detailValue}>{children}</View>
+    </View>
+  );
+}
+
+/**
+ * Mow detail, read first: the photo (or the lawn this session covered), the
+ * time as the hero number, the stats that exist, and the details that exist.
+ * `Edit` in the header opens the edit form (MowEditScreen); `Share` is the one
+ * filled button. Reads go through the repositories and reload on focus, so the
+ * view is current after an edit. Every string comes from buildMowDetailModel.
  */
 export default function MowDetailScreen({ navigation, route }: Props) {
   const { mowId } = route.params;
-
-  const [mow, setMow] = useState<Mow | null | undefined>(undefined);
-  const [dateField, setDateField] = useState('');
-  const [timeField, setTimeField] = useState('');
-  const [minutesField, setMinutesField] = useState('');
-  const [notes, setNotes] = useState('');
-  const [hocInches, setHocInches] = useState<number | undefined>(undefined);
-  const [clippingBags, setClippingBags] = useState<number | undefined>(undefined);
-  const [toolTypes, setToolTypes] = useState<EquipmentType[]>([]);
-  const [job, setJob] = useState<SessionJob>('mow');
-  const [leafMethods, setLeafMethods] = useState<LeafMethod[]>([]);
-  const [beforePhotoUri, setBeforePhotoUri] = useState<string | undefined>(undefined);
-  const [afterPhotoUri, setAfterPhotoUri] = useState<string | undefined>(undefined);
-  const [zones, setZones] = useState<PickerZone[]>([]);
-  const [selectedZoneIds, setSelectedZoneIds] = useState<string[]>([]);
-  const [busy, setBusy] = useState(false);
+  const insets = useSafeAreaInsets();
   const [shareModel, setShareModel] = useState<ShareCardModel | null>(null);
+  // Photos whose file would not load. They are treated as absent.
+  const [failedUris, setFailedUris] = useState<string[]>([]);
 
-  const setPhoto = useCallback((slot: PhotoSlot, uri: string | undefined) => {
-    if (slot === 'before') setBeforePhotoUri(uri);
-    else setAfterPhotoUri(uri);
-  }, []);
-  // The mow's job types as loaded, for diffing on save so an untouched selection
-  // produces no patch.
-  const initialToolsRef = useRef<EquipmentType[]>([]);
-  // Zone selection is written ONLY on real user interaction — never from a
-  // seeded-vs-stored diff. The seed is a tolerant projection (deleted refs
-  // dropped), so it legitimately differs from what's stored; an untouched picker
-  // must leave zoneIds byte-identical. Tolerance is read-time; writes need intent.
-  const zonesDirtyRef = useRef(false);
+  const { status, data, reload } = useAsyncResource(
+    async (): Promise<{ mow: Mow | null; zones: Zone[] }> => {
+      const mow = await mowRepository.getMowById(mowId);
+      if (!mow) return { mow: null, zones: [] };
+      const property = await propertyRepository.getById(mow.propertyId);
+      return { mow, zones: property?.zones ?? [] };
+    },
+  );
+  const mow = data?.mow ?? null;
+  const model = mow && data ? buildMowDetailModel(mow, data.zones) : null;
+  const title = model?.title;
+  const noun = model?.noun;
 
-  const toggleZone = useCallback((zoneId: string) => {
-    zonesDirtyRef.current = true;
-    setSelectedZoneIds((prev) =>
-      prev.includes(zoneId) ? prev.filter((z) => z !== zoneId) : [...prev, zoneId],
-    );
-  }, []);
+  const openEdit = useCallback(
+    () => navigation.navigate('MowEdit', { mowId }),
+    [navigation, mowId],
+  );
 
+  // Header/Title: the session's date, with `Edit` on the right once it loads.
   useEffect(() => {
-    let active = true;
-    mowRepository.getMowById(mowId).then((loaded) => {
-      if (!active) return;
-      setMow(loaded);
-      if (loaded) {
-        // Title the screen with the mow's date instead of a generic label.
-        navigation.setOptions({ title: formatMowDate(loaded.startedAt) });
-        setDateField(formatDateField(loaded.startedAt));
-        setTimeField(formatTimeField(loaded.startedAt));
-        setMinutesField(String(Math.round(loaded.durationSeconds / 60)));
-        setNotes(loaded.notes ?? '');
-        setHocInches(loaded.hocInches);
-        setClippingBags(loaded.clippingBags);
-        setBeforePhotoUri(loaded.beforePhotoUri);
-        setAfterPhotoUri(loaded.afterPhotoUri);
-        const loadedTools = loaded.toolTypes ?? [];
-        setToolTypes(loadedTools);
-        initialToolsRef.current = loadedTools;
-        // Tolerant reads: a malformed job is a mow, unknown methods are dropped.
-        setJob(sessionJob(loaded));
-        setLeafMethods(leafMethodsOf(loaded));
-        // Load the property's zones and seed the coverage selection. Tolerant:
-        // absent zoneIds → all selected (whole lawn); present → those that still
-        // exist; if every referenced zone is gone, fall back to all. This seed
-        // is display-only — it never writes back unless the user interacts.
-        propertyRepository.getById(loaded.propertyId).then((property) => {
-          if (!active) return;
-          const propZones = property?.zones ?? [];
-          const existing = new Set(propZones.map((z) => z.id));
-          const kept = loaded.zoneIds?.filter((id) => existing.has(id)) ?? [];
-          const seeded = loaded.zoneIds == null || kept.length === 0
-            ? propZones.map((z) => z.id) // whole lawn (or all refs deleted)
-            : kept;
-          setZones(propZones);
-          setSelectedZoneIds(seeded);
-          zonesDirtyRef.current = false; // seeding is not an edit
-        });
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [mowId, navigation]);
-
-  const toggleTool = useCallback((type: EquipmentType) => {
-    setToolTypes((prev) =>
-      prev.includes(type) ? prev.filter((t) => t !== type) : [...prev, type],
-    );
-  }, []);
-
-  // The screen names the session by the job chosen on it, like Save mow does.
-  // (Relabelling here keeps the bag count and only renames it: an edit fixes
-  // a mislabel, where Save mow's switch starts a different entry.)
-  const noun = job === 'leaf_cleanup' ? 'leaf cleanup' : 'mow';
-  const Noun = job === 'leaf_cleanup' ? 'Leaf cleanup' : 'Mow';
-
-  const toggleLeafMethod = useCallback((method: LeafMethod) => {
-    setLeafMethods((prev) =>
-      prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method],
-    );
-  }, []);
-
-  // Pickers write back into the same string state the text fields used, so the
-  // save/diff path and the stored format are unchanged. Date mode only touches
-  // the date part; time mode only the time part. onValueChange fires only on an
-  // actual selection, so `selected` is always present (no dismiss guard needed).
-  const onValueChangeDate = useCallback((_event: DateTimePickerChangeEvent, selected: Date) => {
-    setDateField(formatDateField(selected.getTime()));
-  }, []);
-  const onValueChangeTime = useCallback((_event: DateTimePickerChangeEvent, selected: Date) => {
-    setTimeField(formatTimeField(selected.getTime()));
-  }, []);
-
-  const handleSave = useCallback(async () => {
-    if (!mow || busy) return;
-
-    // Compare against the loaded values so unchanged fields stay out of the
-    // patch (a date-only edit must not round the stored duration).
-    const patch: MowEdit = {};
-
-    const dateTouched =
-      dateField !== formatDateField(mow.startedAt) ||
-      timeField !== formatTimeField(mow.startedAt);
-    if (dateTouched) {
-      const parsed = parseDateTimeField(dateField.trim(), timeField.trim());
-      if (parsed === null) {
-        Alert.alert('Check the date', 'Use YYYY-MM-DD and HH:MM (24-hour).');
-        return;
-      }
-      patch.startedAt = parsed;
-    }
-
-    if (minutesField !== String(Math.round(mow.durationSeconds / 60))) {
-      const minutes = Number(minutesField.trim());
-      if (!Number.isFinite(minutes) || minutes <= 0) {
-        Alert.alert('Check the duration', 'Enter a number of minutes greater than zero.');
-        return;
-      }
-      patch.durationSeconds = Math.round(minutes * 60);
-    }
-
-    if (notes !== (mow.notes ?? '')) {
-      patch.notes = notes;
-    }
-
-    // The job, only when it changed. applyMowEdit then drops the fields that
-    // belong to the other job (height of cut and tools, or the methods).
-    const isLeaf = job === 'leaf_cleanup';
-    if (job !== sessionJob(mow)) {
-      patch.job = job;
-    }
-
-    // Leaf methods: only on a leaf cleanup, and only when the selection changed.
-    if (isLeaf && !sameMethods(leafMethods, leafMethodsOf(mow))) {
-      patch.leafMethods = leafMethods;
-    }
-
-    // Only include HOC when it actually changed; an explicit undefined clears it.
-    // Hidden (and so never sent) on a leaf cleanup.
-    if (!isLeaf && hocInches !== mow.hocInches) {
-      patch.hocInches = hocInches;
-    }
-
-    // Only include bags when it actually changed; undefined clears, 0 is a value.
-    if (clippingBags !== mow.clippingBags) {
-      patch.clippingBags = clippingBags;
-    }
-
-    // Only include tools when the selection actually changed (mows only).
-    if (!isLeaf && !sameTypes(toolTypes, initialToolsRef.current)) {
-      patch.toolTypes = toolTypes;
-    }
-
-    // Zone coverage: write ONLY if the user actually touched the picker (dirty).
-    // Never from a seeded-vs-stored diff — the tolerant seed drops deleted-zone
-    // refs, so it differs from storage whenever a referenced zone was removed;
-    // an untouched picker must leave zoneIds byte-identical. All selected
-    // collapses to absent (whole lawn), never a full-membership array.
-    if (zonesDirtyRef.current) {
-      const isAllZones = selectedZoneIds.length === zones.length;
-      patch.zoneIds = isAllZones ? undefined : selectedZoneIds;
-    }
-
-    // Photo slots: include only a changed slot. A replace sends a fresh picker
-    // temp URI (the repository copies it + deletes the old file); a clear sends
-    // undefined; an unchanged slot is omitted. Compare against the loaded mow.
-    if (beforePhotoUri !== mow.beforePhotoUri) {
-      patch.beforePhotoUri = beforePhotoUri;
-    }
-    if (afterPhotoUri !== mow.afterPhotoUri) {
-      patch.afterPhotoUri = afterPhotoUri;
-    }
-
-    if (Object.keys(patch).length === 0) {
-      navigation.goBack(); // nothing changed
-      return;
-    }
-
-    setBusy(true);
-    try {
-      await mowRepository.update(mow.id, patch);
-      navigation.goBack();
-    } catch {
-      setBusy(false);
-      Alert.alert("Couldn't save changes", 'Please check the values and try again.');
-    }
-  }, [mow, busy, dateField, timeField, minutesField, notes, hocInches, clippingBags, toolTypes, job, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, navigation]);
-
-  const handleDelete = useCallback(() => {
-    if (!mow || busy) return;
-    Alert.alert(`Delete this ${noun}?`, 'This permanently removes it from your log.', [
-      { text: 'Keep', style: 'cancel' },
-      {
-        text: 'Delete',
-        style: 'destructive',
-        onPress: async () => {
-          setBusy(true);
-          try {
-            await mowRepository.delete(mow.id);
-            navigation.goBack();
-          } catch {
-            setBusy(false);
-            Alert.alert(`Couldn't delete this ${noun}`, 'Please try again.');
-          }
-        },
-      },
-    ]);
-  }, [mow, busy, navigation, noun]);
-
-  // Build the share-card model from the saved mow + zones + full history (the
-  // efficiency ring compares against your personal best), then open the preview.
-  const onShare = useCallback(async () => {
-    if (!mow) return;
-    const [property, allMows] = await Promise.all([
-      propertyRepository.getOrCreateDefault(),
-      mowRepository.listMows(),
-    ]);
-    setShareModel(buildShareCardModel(mow, property.zones, allMows));
-  }, [mow]);
-
-  // Additive, shallow entry point: a header-right Share action, added once the
-  // mow has loaded. Kept out of the scroll body so the v1.5 restyle needn't
-  // unwind it.
-  useEffect(() => {
-    if (!mow) return;
+    if (title === undefined || noun === undefined) return;
     navigation.setOptions({
+      title,
       headerRight: () => (
         <Pressable
-          onPress={onShare}
+          onPress={openEdit}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel={`Share this ${noun}`}
+          accessibilityLabel={`Edit this ${noun}`}
         >
-          <Text style={styles.shareLink}>Share</Text>
+          <Text style={styles.headerAction}>Edit</Text>
         </Pressable>
       ),
     });
-  }, [navigation, mow, onShare, noun]);
+  }, [navigation, title, noun, openEdit]);
 
-  if (mow === undefined) return <View style={styles.container} />;
+  // The share card compares this mow with the whole log (its pace against
+  // your best), so the log is read when Share is tapped.
+  const onShare = useCallback(async () => {
+    if (!mow || !data) return;
+    try {
+      const allMows = await mowRepository.listMows();
+      setShareModel(buildShareCardModel(mow, data.zones, allMows));
+    } catch {
+      Alert.alert('Could not open the share card', 'Please try again.');
+    }
+  }, [mow, data]);
 
-  if (mow === null) {
+  const markFailed = useCallback(
+    (uri: string) => setFailedUris((prev) => (prev.includes(uri) ? prev : [...prev, uri])),
+    [],
+  );
+
+  // A rejected read surfaces the error state instead of hanging on blank.
+  if (status === 'error') return <ErrorState onRetry={reload} />;
+  // First read in flight: the bare ground.
+  if (data === null) return <View style={styles.screen} />;
+
+  if (mow === null || model === null) {
     return (
-      <View style={[styles.container, styles.center]}>
-        <Text style={styles.gone}>This mow is no longer in your log.</Text>
-        <Pressable onPress={() => navigation.goBack()} accessibilityRole="button">
-          <Text style={styles.backLink}>Back to log</Text>
-        </Pressable>
+      <View style={[styles.screen, styles.gone]}>
+        <Text style={styles.goneText}>This mow is no longer in your log.</Text>
+        <Button label="Back" variant="text" onPress={() => navigation.goBack()} />
       </View>
     );
   }
 
+  const usable = (uri: string | null) => (uri !== null && !failedUris.includes(uri) ? uri : null);
+  const before = usable(model.beforePhotoUri);
+  const after = usable(model.afterPhotoUri);
+  const hasPhoto = before !== null || after !== null;
+
+  const detailRows: { key: string; node: (first: boolean) => ReactNode }[] = [];
+  if (model.weather !== null) {
+    const weather = model.weather;
+    detailRows.push({
+      key: 'weather',
+      node: (first) => (
+        <DetailRow key="weather" label="Weather" first={first}>
+          <Text style={styles.detailText} testID="mow-weather">
+            {weather}
+          </Text>
+        </DetailRow>
+      ),
+    });
+  }
+  if (model.zones !== null) {
+    const zones = model.zones;
+    detailRows.push({
+      key: 'zones',
+      node: (first) => (
+        <DetailRow key="zones" label="Zones" first={first}>
+          <Text style={styles.detailText} testID="mow-zones">
+            {zones}
+          </Text>
+        </DetailRow>
+      ),
+    });
+  }
+  if (model.tools.length > 0) {
+    detailRows.push({
+      key: 'tools',
+      node: (first) => (
+        <DetailRow key="tools" label={model.toolsLabel} first={first}>
+          <View style={styles.pills} testID="mow-tools">
+            {model.tools.map((label) => (
+              <Pill key={label} label={label} />
+            ))}
+          </View>
+        </DetailRow>
+      ),
+    });
+  }
+
   return (
     <>
-    <ScrollView contentContainerStyle={styles.container}>
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Date</Text>
-        <DateTimePicker
-          value={new Date(parseDateTimeField(dateField, timeField) ?? mow.startedAt)}
-          mode="date"
-          display={Platform.OS === 'ios' ? 'compact' : 'default'}
-          onValueChange={onValueChangeDate}
-          testID="mow-date-picker"
-          accessibilityLabel={`${Noun} date`}
-        />
-      </View>
-
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Time</Text>
-        <DateTimePicker
-          value={new Date(parseDateTimeField(dateField, timeField) ?? mow.startedAt)}
-          mode="time"
-          display={Platform.OS === 'ios' ? 'compact' : 'default'}
-          onValueChange={onValueChangeTime}
-          testID="mow-time-picker"
-          accessibilityLabel={`${Noun} start time`}
-        />
-      </View>
-
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Duration (minutes)</Text>
-        <TextInput
-          style={styles.input}
-          value={minutesField}
-          onChangeText={setMinutesField}
-          keyboardType="number-pad"
-          placeholder="e.g. 40"
-          placeholderTextColor={colors.textMuted}
-          editable={!busy}
-          accessibilityLabel={`${Noun} duration in minutes`}
-        />
-      </View>
-
-      {mow.weather && (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Weather</Text>
-          {/* Capture-only provenance (D-040) — read-only, never editable. */}
-          <Text style={styles.weatherValue} testID="mow-weather">
-            {`${formatTemp(mow.weather.tempF)} - ${mow.weather.condition}`}
-          </Text>
-        </View>
-      )}
-
-      {mow.activity && (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Activity</Text>
-          {/* Capture-only provenance (D-042) — read-only, never editable. Calories
-              (D-045 opportunistic) append only when present; absent = silent
-              omission, per the card metadata convention. */}
-          <Text style={styles.weatherValue} testID="mow-activity">
-            {`${formatThousands(mow.activity.steps)} steps · ${mow.activity.distanceMi} mi` +
-              (mow.activity.activeEnergyKcal != null
-                ? ` · ${formatThousands(mow.activity.activeEnergyKcal)} cal`
-                : '')}
-          </Text>
-        </View>
-      )}
-
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Job</Text>
-        <JobPicker selected={job} onChange={setJob} disabled={busy} />
-      </View>
-
-      {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
-      {job === 'mow' && (
-        <HocField value={hocInches} onChange={setHocInches} disabled={busy} />
-      )}
-
-      <BagsField
-        value={clippingBags}
-        onChange={setClippingBags}
-        disabled={busy}
-        contents={job === 'leaf_cleanup' ? 'leaves' : 'clippings'}
-      />
-
-      {/* Zone coverage — multi-zone lawns only (single-zone suppression). */}
-      {zones.length >= 2 && (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Zones covered</Text>
-          <ZonePicker
-            zones={zones}
-            selectedIds={selectedZoneIds}
-            onToggle={toggleZone}
-            disabled={busy}
-          />
-        </View>
-      )}
-
-      {job === 'leaf_cleanup' ? (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Method</Text>
-          <LeafMethodPicker
-            selected={leafMethods}
-            onToggle={toggleLeafMethod}
-            disabled={busy}
-          />
-        </View>
-      ) : (
-        <View style={styles.field}>
-          <Text style={styles.fieldLabel}>Tools (optional)</Text>
-          <ToolTypePicker
-            selected={toolTypes}
-            onToggle={toggleTool}
-            disabled={busy}
-            accessibilityLabel="Jobs done"
-          />
-        </View>
-      )}
-
-      <View style={styles.field}>
-        <Text style={styles.fieldLabel}>Notes (optional)</Text>
-        <TextInput
-          style={[styles.input, styles.notesInput]}
-          value={notes}
-          onChangeText={setNotes}
-          placeholder="How did it go?"
-          placeholderTextColor={colors.textMuted}
-          multiline
-          textAlignVertical="top"
-          editable={!busy}
-          accessibilityLabel={`${Noun} notes`}
-        />
-      </View>
-
-      <PhotoSlots
-        before={beforePhotoUri}
-        after={afterPhotoUri}
-        onChange={setPhoto}
-        disabled={busy}
-      />
-
-      <Button
-        label={busy ? 'Saving…' : 'Save changes'}
-        variant="primary"
-        fullWidth
-        disabled={busy}
-        onPress={handleSave}
-      />
-
-      <Pressable
-        onPress={handleDelete}
-        disabled={busy}
-        style={({ pressed }) => [styles.button, pressed && styles.pressed]}
-        accessibilityRole="button"
+      <ScrollView
+        style={styles.screen}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.xl + insets.bottom }]}
       >
-        <Text style={styles.deleteText}>{`Delete ${noun}`}</Text>
-      </Pressable>
-    </ScrollView>
-    {shareModel && (
-      <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
-    )}
+        {hasPhoto ? (
+          <PhotoHero before={before} after={after} onError={markFailed} />
+        ) : (
+          model.artZones.length > 0 && (
+            <Card style={styles.artCard}>
+              <LawnArt
+                zones={model.artZones}
+                height={ART_HEIGHT}
+                accessibilityLabel={`Your lawn: ${model.artCaption}`}
+              />
+              <View style={styles.artCaptionRow}>
+                <Text style={styles.artCaption}>{model.artCaption}</Text>
+                <Pressable
+                  onPress={openEdit}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Add a photo"
+                >
+                  <Text style={styles.artLink}>Add a photo</Text>
+                </Pressable>
+              </View>
+            </Card>
+          )
+        )}
+
+        <Card>
+          <Eyebrow>{model.eyebrow}</Eyebrow>
+          <Text style={styles.duration} numberOfLines={1} adjustsFontSizeToFit>
+            {model.duration}
+          </Text>
+          <Text style={styles.started}>{model.startedLine}</Text>
+          {model.lawnCells.length > 0 && (
+            <View style={[styles.statRow, styles.rule]} testID="mow-detail-lawn-stats">
+              <StatRow cells={model.lawnCells} />
+            </View>
+          )}
+          {model.effortCells.length > 0 && (
+            <View style={[styles.statRow, styles.rule]} testID="mow-detail-effort-stats">
+              <StatRow cells={model.effortCells} />
+            </View>
+          )}
+        </Card>
+
+        {model.hasDetails && (
+          <Card style={styles.details}>
+            {detailRows.map((row, i) => row.node(i === 0))}
+            {model.notes !== null && (
+              <View style={[styles.notesRow, detailRows.length > 0 && styles.rule]}>
+                <Text style={styles.detailLabel}>Notes</Text>
+                <Text style={styles.notes} testID="mow-notes">
+                  {model.notes}
+                </Text>
+              </View>
+            )}
+          </Card>
+        )}
+
+        <Button
+          label={model.shareLabel}
+          variant="primary"
+          fullWidth
+          onPress={() => void onShare()}
+        />
+      </ScrollView>
+      {shareModel && (
+        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
+      )}
     </>
   );
 }
 
+const ROW_PADDING = 14;
+
 const styles = StyleSheet.create({
-  container: {
-    padding: spacing.xl,
-    gap: spacing.xl,
+  screen: {
+    flex: 1,
     backgroundColor: colors.background,
+  },
+  content: {
+    padding: spacing.lg,
+    gap: spacing.lg,
     flexGrow: 1,
   },
-  center: { alignItems: 'center', justifyContent: 'center', gap: spacing.md },
-  gone: { fontSize: typography.body, color: colors.textSecondary, textAlign: 'center' },
-  backLink: { fontSize: typography.body, color: colors.primary, fontWeight: '600' },
-  shareLink: { fontSize: typography.body, color: colors.primary, fontWeight: '600' },
-  field: { gap: spacing.sm },
-  fieldLabel: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-  },
-  input: {
-    borderWidth: 1,
-    borderColor: colors.border,
+  gone: { alignItems: 'center', justifyContent: 'center', gap: spacing.sm, padding: spacing.xl },
+  goneText: { fontSize: typography.body, color: colors.textSecondary, textAlign: 'center' },
+  headerAction: { fontSize: typography.body, color: colors.primary, fontWeight: '600' },
+
+  photoHero: {
+    height: PHOTO_HEIGHT,
     borderRadius: radii.lg,
-    padding: spacing.md,
-    fontSize: typography.body,
-    color: colors.ink,
+    overflow: 'hidden',
     backgroundColor: colors.surface,
   },
-  weatherValue: { fontSize: typography.body, color: colors.ink },
-  notesInput: { minHeight: 96 },
-  button: {
-    paddingVertical: spacing.lg,
+  photo: { width: '100%', height: '100%' },
+  toggle: {
+    position: 'absolute',
+    left: spacing.md,
+    bottom: spacing.md,
+    flexDirection: 'row',
+    padding: 3,
     borderRadius: radii.pill,
-    alignItems: 'center',
+    backgroundColor: colors.photoControl,
   },
-  deleteText: { color: colors.destructive, fontSize: typography.body, fontWeight: '600' },
-  pressed: { opacity: 0.8 },
+  toggleOption: {
+    paddingHorizontal: spacing.md,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+  },
+  toggleOptionSelected: { backgroundColor: colors.surface },
+  toggleLabel: {
+    fontSize: typography.caption,
+    fontWeight: '600',
+    color: colors.textOnColor,
+  },
+  toggleLabelSelected: { color: colors.ink },
+  photoTag: {
+    position: 'absolute',
+    left: spacing.md,
+    bottom: spacing.md,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surface,
+  },
+  photoTagLabel: { fontSize: typography.footnote, fontWeight: '600', color: colors.ink },
+
+  artCard: { gap: spacing.md },
+  artCaptionRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: spacing.sm,
+    rowGap: spacing.xs,
+  },
+  artCaption: { fontSize: typography.caption, color: colors.textSecondary },
+  artLink: { fontSize: typography.caption, fontWeight: '600', color: colors.primary },
+
+  duration: {
+    fontSize: typography.detailValue,
+    fontWeight: '700',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
+    marginTop: spacing.xs,
+  },
+  started: {
+    fontSize: typography.bodySmall,
+    color: colors.textSecondary,
+    marginTop: 2,
+  },
+  statRow: { marginTop: spacing.lg, paddingTop: spacing.lg },
+  rule: {
+    borderTopWidth: 1,
+    borderTopColor: colors.hairlineOnSurface,
+  },
+
+  // Rows supply the card's vertical padding, so the first and last sit 20 in.
+  details: { paddingVertical: 20 - ROW_PADDING },
+  detailRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.lg,
+    paddingVertical: ROW_PADDING,
+  },
+  detailLabel: { fontSize: typography.bodySmall, color: colors.textSecondary },
+  detailValue: { flexShrink: 1, alignItems: 'flex-end' },
+  detailText: {
+    fontSize: typography.bodySmall,
+    fontWeight: '500',
+    color: colors.ink,
+    textAlign: 'right',
+  },
+  pills: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+    gap: 6,
+  },
+  notesRow: { paddingVertical: ROW_PADDING, gap: spacing.xs },
+  notes: { fontSize: typography.bodySmall, lineHeight: 21, color: colors.ink },
 });

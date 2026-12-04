@@ -40,6 +40,30 @@ const WEEKDAYS = [
   'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday',
 ];
 
+/** The weekday name in local time, e.g. "Saturday". */
+export function formatWeekday(epochMs: number): string {
+  return WEEKDAYS[new Date(epochMs).getDay()];
+}
+
+const MONTHS_LONG = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
+/**
+ * The month heading for a Log group, already uppercase: full month and year in
+ * local time, e.g. "NOVEMBER 2026".
+ */
+export function formatMonthHeading(epochMs: number): string {
+  const d = new Date(epochMs);
+  return `${MONTHS_LONG[d.getMonth()]} ${d.getFullYear()}`.toUpperCase();
+}
+
+/** Whole number with thousands separators, engine-independent (no Intl). */
+export function formatThousands(n: number): string {
+  return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+}
+
 /**
  * The day heading for a mow's eyebrow, already uppercase: short month, day,
  * weekday in local time, e.g. "NOV 28 - SATURDAY".
