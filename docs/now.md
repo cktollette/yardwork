@@ -191,6 +191,16 @@ Shipped since the last digest (in build 15):
   Known limit: the line carries the marketing version (1.0.0), not the build number, so builds
   are told apart by send date for now.
 
+- Site, not the app build: new "Your data" page at getklippa.com/trust.html once Cloudflare Pages
+  deploys `main` (backlog: privacy trust page). A one-screen-per-section summary of the policy:
+  what stays on the device, the five cases where something leaves it and who receives it
+  (Mapbox, OpenWeather, PostHog, the signup form, email to us), what we do not do, and how to
+  stop or delete. Built from the policy's own sentences so the two cannot disagree; an
+  independent review compared them line by line and its findings were fixed before merge.
+  Linked from the landing page footer, the "never sold" line by the signup form, and the top of
+  the policy. No JavaScript. Verified by rendering at phone and desktop width; the live deploy
+  was not checked from here.
+
 - Site, not the app build: privacy policy rewritten for analytics and crash reports (D-093),
   effective 2026-12-02, at getklippa.com/privacy.html once Cloudflare Pages deploys `main`. It
   also now says what the old policy left out and the app or site already does: saving a mow sends
@@ -207,9 +217,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
-1. Privacy trust page on getklippa.com (backlog, v1, S). Plain-language summary that links to the
-   policy; reuse the wording in `site/privacy.html` so the two never disagree.
-2. Redesign follow-ups. The redesign is drawn and specified: `docs/design/redesign.md` and the
+1. Redesign follow-ups. The redesign is drawn and specified: `docs/design/redesign.md` and the
    Figma file https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY (pages `00 Components`,
    `03 Home states`, `04 App screens`). Kent approved all of it on 2026-12-02, including the two
    additions (the `Mow saved` step and the `Best pace yet` callout). Remaining design work, as
@@ -225,7 +233,12 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    is the wrong home.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma note: a paint bound to a
    color variable ignores paint opacity, so every tint is its own variable.
-3. Site raster refresh (screenshots, og.png). Blocked until redesign phase 1 ships in the app.
+2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
+   run the app to capture it: needs the UI smoke flows (App track item 5) or screenshots from
+   Kent's phone. Blocked until one of those exists.
+3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
+   `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
+   summary in the same PR, and the reverse.
 
 ## Recommended adds (for the digest)
 

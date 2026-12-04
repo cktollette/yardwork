@@ -1,6 +1,8 @@
 # Klippa site
 
-Static tester-recruitment funnel and privacy policy for getklippa.com. The
+Static tester-recruitment funnel, privacy policy (`privacy.html`), and its
+plain-language summary (`trust.html`, "Your data") for getklippa.com. The
+summary reuses the policy's wording: change both in the same PR. The
 landing page's primary call to action is the TestFlight join link for the
 beta. Deploys via Cloudflare Pages from the `site/` directory.
 Production branch: `main`.

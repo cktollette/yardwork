@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your data - Klippa</title>
+  <meta name="description" content="The short version of Klippa's privacy policy. What you log stays on your device. No accounts, no ads, never sold.">
+  <link rel="canonical" href="https://getklippa.com/trust.html">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="favicon.png">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://getklippa.com/trust.html">
+  <meta property="og:title" content="Your data - Klippa">
+  <meta property="og:description" content="The short version of Klippa's privacy policy. What you log stays on your device. No accounts, no ads, never sold.">
+  <meta property="og:image" content="https://getklippa.com/og.png">
+  <style>
+    /* Same tokens as privacy.html. This page is a summary of that policy:
+       when the policy changes, change this page in the same PR. */
+    :root {
+      --bg: #FFFFFF;
+      --dark: #2D2A32;
+      --green: #2E5E43;
+      --green-light: #66B287;
+      --border: #E2DDD5;
+      --muted: #6d6873;
+      --shadow: 0 2px 8px rgba(45, 42, 50, 0.12);
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      color: var(--dark);
+      background: var(--bg);
+      margin: 0;
+      line-height: 1.6;
+      -webkit-text-size-adjust: 100%;
+    }
+    .wrap {
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    h1, h2 {
+      color: var(--green);
+      border-bottom: 2px solid var(--border);
+      padding-bottom: 8px;
+      line-height: 1.2;
+    }
+    h1 { font-size: 2rem; margin: 8px 0 4px; }
+    h2 { font-size: 1.2rem; margin: 36px 0 14px; }
+    .effective {
+      color: var(--muted);
+      font-size: 0.95rem;
+      margin: 0 0 24px;
+    }
+    p { margin: 0 0 16px; }
+    a { color: var(--green); }
+    .callout {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-left: 5px solid var(--green-light);
+      border-radius: 8px;
+      padding: 16px 18px;
+      margin: 16px 0;
+      box-shadow: var(--shadow);
+    }
+    .callout p:last-child { margin-bottom: 0; }
+    ul { margin: 0 0 16px; padding-left: 22px; }
+    li { margin-bottom: 8px; }
+
+    /* Who gets what: one block per recipient, stacked so it reads on a phone. */
+    .flows { list-style: none; margin: 0 0 16px; padding: 0; }
+    .flows li {
+      margin: 0;
+      padding: 14px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .flows li:first-child { padding-top: 0; }
+    .flows .who { display: block; font-weight: bold; color: var(--green); }
+    .flows .when { display: block; color: var(--muted); font-size: 0.95rem; }
+    .flows p { margin: 6px 0 0; }
+
+    .more { font-weight: bold; }
+    footer {
+      margin-top: 48px;
+      padding-top: 16px;
+      border-top: 1px solid var(--border);
+      font-size: 0.9rem;
+      color: var(--muted);
+    }
+    footer a { color: var(--green); text-decoration: none; }
+    footer a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="wrap">
+    <h1>Your data</h1>
+    <p class="effective">The short version of our <a href="privacy.html">Privacy Policy</a> (effective December 2, 2026). If the two ever disagree, the policy is the one that counts.</p>
+
+    <div class="callout">
+      <p>Your mows, photos, notes, and lawn boundary are stored on your device, not with us. There are no user accounts, and we cannot read what is in your log or see your lawn. Your data is never sold.</p>
+    </div>
+
+    <h2>What stays on your device</h2>
+    <p>Everything you log in Klippa is saved locally on your iPhone. We do not upload these records.</p>
+    <ul>
+      <li>Each mow and its duration, height of cut, equipment, notes, and weather.</li>
+      <li>Your photos. They are re-encoded before they are saved, which removes their embedded location and camera details.</li>
+      <li>The lawn boundary you trace, and your stats and streak.</li>
+      <li>With your permission, steps, walking distance, and active energy read from Apple Health for the time you spent mowing. The app only reads. It never writes to Apple Health.</li>
+      <li>With your permission, the app reads your location to center the satellite map on your yard the first time you trace your lawn. This happens in the foreground only, while you are using the app. We do not receive or store your coordinates.</li>
+    </ul>
+
+    <h2>What leaves your device, and who gets it</h2>
+    <p>Only in these five cases. We do not upload your log, and none of them includes your photos or your Apple Health numbers.</p>
+    <ul class="flows">
+      <li>
+        <span class="who">Map area, to Mapbox</span>
+        <span class="when">When the satellite map loads, or you search for an address</span>
+        <p>Your device sends Mapbox the map area being viewed, which is typically your home area, along with your IP address. If you search for an address to find your yard, the text you type is sent to Mapbox to look it up. The app does not save the address.</p>
+      </li>
+      <li>
+        <span class="who">One coordinate, to OpenWeather</span>
+        <span class="when">When you save a mow</span>
+        <p>The center of your traced lawn, or your last known location if you have not traced a lawn and have already allowed location access, so the mow gets its weather stamp. The request also carries your IP address. It does not include your name, your email, or any Klippa ID.</p>
+      </li>
+      <li>
+        <span class="who">Anonymous usage events and crash reports, to us through PostHog</span>
+        <span class="when">Starting with a beta build after 1.0.0 (15)</span>
+        <p>A record that something happened in the app, such as a mow being saved or a screen being opened. An event can carry counts and categories (for example, the job type). It never carries what you typed, your photos, your lawn boundary, your location, or your Apple Health numbers. If the app crashes or hits an error, a report with the error and the place in our code where it happened. We build these reports so they do not include what you logged.</p>
+        <p>Both arrive with basic device details, such as iPhone model, screen size, iOS version, app version and build, language, and time zone.</p>
+        <p>This data is not linked to you. The app creates a random ID when it is installed so that events from one install can be counted together. That ID is not your name, email, Apple ID, or advertising identifier, and reinstalling the app creates a new one. PostHog receives and stores this data on our behalf, on servers in the United States. We do not store your IP address and we do not use it to work out where you are. It is never shared or sold.</p>
+      </li>
+      <li>
+        <span class="who">Your email address, to us</span>
+        <span class="when">Only if you use the signup form on this site</span>
+        <p>We store your email address, the date you signed up, which form you used, your country as reported by Cloudflare, and your browser type, so we can send you Klippa updates and spot abuse. Cloudflare Turnstile confirms the form is submitted by a person and not a bot, which involves sending Cloudflare your IP address. We do not store your IP address. Your email is used only for Klippa updates. It is never shared or sold.</p>
+      </li>
+      <li>
+        <span class="who">What you write, to us</span>
+        <span class="when">Only if you email us, including from the Send feedback row in the app</span>
+        <p>We receive your email address and whatever you write, and we use them only to reply. Feedback sent from the app starts with one line showing your app version and iOS version, which you can delete before sending.</p>
+      </li>
+    </ul>
+    <p>Usage data is not combined with the email list.</p>
+
+    <h2>What we do not do</h2>
+    <ul>
+      <li>No sale of your data.</li>
+      <li>No ads.</li>
+      <li>No tracking across other apps or websites, and no advertising identifier.</li>
+      <li>No screen recording.</li>
+      <li>No user accounts.</li>
+      <li>No email collection inside the app.</li>
+      <li>No home address stored.</li>
+    </ul>
+
+    <h2>How to stop or delete</h2>
+    <ul>
+      <li><strong>Your log.</strong> Deleting the app deletes your mows, photos, and lawn boundary from your device, which is the only place we put them. If you back up your iPhone, Apple may keep a copy in your backup.</li>
+      <li><strong>Usage data.</strong> Deleting the app stops all collection. Because this data is not linked to you, we cannot look up or delete one person's events on request.</li>
+      <li><strong>Email.</strong> Write to <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a> to be removed from the email list, or to have an email you sent us deleted.</li>
+    </ul>
+
+    <p class="more"><a href="privacy.html">Read the full Privacy Policy</a></p>
+
+    <footer>
+      <a href="index.html">Home</a> | <a href="trust.html">Your data</a> | <a href="privacy.html">Privacy Policy</a> | contact: <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>
+    </footer>
+  </main>
+</body>
+</html>
