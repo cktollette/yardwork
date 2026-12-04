@@ -15,7 +15,8 @@ the Saturday build." Until the scheduled build on Saturday 2026-12-05 13:17 UTC:
 - A run may take a second item when the first is merged with green CI and a clean review. The
   review and test rules do not loosen: nothing merges half-built to make the build.
 - Order for this push: the native batch is done (PRs #104 and #107; analytics turned out to need
-  no native module, D-097), and phase 3 merged 2026-12-03, so phase 4 next.
+  no native module, D-097), phase 3 merged 2026-12-03 and phase 4 merged 2026-12-04. Item 1
+  below builds on the phase 5 share card, so phase 5 (item 2) may go first, as item 1 says.
 - Stop merging app files after the Friday 21:41 Central run, so Saturday's build is what was
   reviewed, not what was mid-flight.
 - Every merged item gets its device checks listed below under "Shipped since the last digest",
@@ -28,23 +29,23 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Redesign phase 4: Statistics with the 12 week chart, Profile, location sheet, Lawn with LawnArt.
-   Already built in phase 3, reuse them: `src/lawn/LawnArt.tsx` (striped zones; the Lawn hero
-   still needs the white name tag per zone, and `shapeCenter` in `lawnArtGeometry.ts` gives the
-   spot) and `src/components/LargeHeader.tsx` (Header/Large; Lawn hides its tab header and
-   renders it, as Log does).
-2. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
+1. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
-3. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-4. Automated UI smoke flows so screenshots can go in the digest.
-5. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+2. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
+   Left over from phase 4, fold in: `ChipRow` already draws the shared `Chip`, so the equipment
+   form's brand chips are restyled; `StatRing` and the `border` token lose their last consumers
+   here (share card, Garage, equipment form, lawn drawing), delete both when they do; Home and
+   `shareCardModel.ts` each keep a private `compact()`, switch them to `formatCompact` in
+   `src/mow/format.ts`; `Stats.runnerUpTool` has no screen now (see phase 4 below).
+3. Automated UI smoke flows so screenshots can go in the digest.
+4. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
-6. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+5. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -68,8 +69,60 @@ Latest TestFlight build: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 an
 https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/601bc97a-41ff-4844-b56b-b8ddb747902a
 Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed.
 
-Shipped since the last digest (merged 2026-12-03, NOT in a TestFlight build yet; the next
-build is Saturday's, or run the workflow by hand):
+Shipped since the last digest (merged 2026-12-03 and 2026-12-04, NOT in a TestFlight build yet;
+the next build is Saturday's, or run the workflow by hand):
+
+- Redesign phase 4, Statistics, Profile, location sheet, Lawn (D-099). RISKY UI CHANGE, look at
+  this first: three screens and one sheet are rebuilt. Statistics opens on a `LAST 12 WEEKS` card:
+  `4 week streak` over `Longest 12 weeks`, `42 min` / `this week` on the right, and twelve bars
+  of minutes per week (this week dark green, earlier weeks light, a week with nothing a short
+  grey stub), then `LIFETIME` (mows, hours; sq ft mowed, sq ft/min), `HABITS` (days between
+  mows, mows / week; average HOC, most-used tool) and `LAWN AREA` with `Manage zones`. A stat
+  that needs more data shows a three-segment progress bar, where you stand (`1 of 3 mows`), and
+  what unlocks it. Profile has no title bar: a white circle with your lawn's outline, the name,
+  the location line ending in a green `Edit`, four stats on the ground between two hairlines
+  (mows, hours, wk streak, miles), then the list card and the feedback card. The location sheet
+  is a bottom sheet with a grabber, `Shown on your profile. Never tracked.`, grey filled
+  fields, and the hardiness zones on one line that scrolls sideways. Lawn has a large `Lawn`
+  title, your striped lawn with a white name tag on each zone, `TOTAL LAWN AREA` at 32 pt, one
+  card per zone (name and area; grass type pill; `Retrace` and `Delete`), `Add zone`, and an
+  `Equipment garage` row with the piece count. Tapping a zone's name or its grass pill opens
+  the name field and the grass type chips inside the card. Verified by types, 1222 unit tests,
+  CI, and an independent review (its findings were fixed before merge: the zone name field
+  under the keyboard, a saved hardiness zone opening off screen, small tap targets on the zone
+  card, a failed rename closing the editor, and `10.0k` rounding). Never run on a phone.
+  Check on device, most risky first:
+  (1) Profile under the status bar and Dynamic Island (no title bar now), and the name at 26 pt;
+  (2) Lawn: the name tags sit on their zones (the tag goes at the middle of each zone's
+  bounding box, so on an L-shaped zone it can land off the grass, near the panel edge it can be
+  cut off, and two small neighbours can overlap), and the `Lawn` title against the status bar;
+  (3) Lawn: tap a zone name, tap the name field: the field stays above the keyboard, typing a
+  new name and tapping the name line again saves it and closes the editor (if a save ever
+  fails, the editor stays open and says so each time; clearing the field closes it);
+  (4) Statistics chart: bar widths and the 4 pt rounded tops, a week with one short mow next to
+  a long one (the short bar is at least 6 pt), and the stubs sitting on the baseline;
+  (5) location sheet: open it with a zone already saved: the row should open scrolled to that
+  zone (filled green); City stays above the keyboard; the sheet's bottom edge on a small phone;
+  (6) Statistics with 3+ mows but fewer than 3 with a height of cut: the line `1 of 3 mows with
+  a height of cut` beside the bar probably wraps to two lines, say if it looks wrong;
+  (7) Profile: a long location line wraps with `Edit` at its end; the `>` chevrons are drawn
+  now, not typed; (8) Lawn empty state (delete your zones or a fresh install): dashed outlines,
+  `Draw your lawn`, the garage row; (9) the equipment form's brand chips are dark green when
+  chosen now (they were light green), ahead of the rest of phase 5.
+  Things that changed on purpose: the first HABITS hint reads `Log 2 more mows to unlock
+  averages.` (the spec's text; the frame's longer line also promised average HOC and most-used
+  tool, which a third mow does not deliver without a height of cut or a tool on three mows);
+  the runner-up tool row is gone from Statistics (not in the approved frame); `Delete` on a
+  zone is grey text, not red (the confirm alert is unchanged); the Statistics row on Profile
+  reads `1 mow`, not `1 mows`; a zone rename, grass type, or delete that fails to save now
+  says so (it failed silently before); Profile's feedback card no longer sits under the tab
+  bar when the profile fails to load.
+  Known limits: the chart and the streak count Monday to Sunday weeks in UTC, so in Texas the
+  week turns over at 6 or 7 pm on Sunday and a Sunday evening mow lands in the next week (the
+  rule is as old as the streak; the chart is the first place it is labelled `this week`, see
+  Recommended adds); the chart counts leaf cleanup minutes so it agrees with the streak, under
+  a headline that says `min`, not `mowing`; with no sessions at all Statistics reads `0 week
+  streak` and `Longest 0 weeks`.
 
 - Redesign phase 3, Log and Mow detail (D-098). RISKY UI CHANGE, look at this first: two screens
   are rebuilt and one is new. The Log is a feed under a large `Log` title, grouped by month
@@ -265,10 +318,26 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    60 percent); the month count reads `3 mows - 1 leaf cleanup`; the edit form (no frame drawn)
    is three cards, the first an eyebrow `WHEN` over Date, Start time, Duration, Job rows; the
    Log empty state hides `Start mow` while a mow is running, as Home does.
+   From the app track (phase 4, D-099): built to frames 56:145, 56:225, 56:284, 56:378, 56:449,
+   60:510. Choices the spec does not cover, add them or correct them in
+   `docs/design/redesign.md`: the chart is flex views, not `react-native-svg` (the spec names
+   SVG; views keep the 4 px tops at any width with no measuring pass); earlier-week bars are a
+   new token `chartBarPast` `#B0C2B8` (`primary` at 38 percent flattened over white); the chart
+   counts every session, leaf cleanups included; the first HABITS gate uses the spec's hint
+   text, not frame 56:225's longer line, and average HOC and most-used tool each get their own
+   gate once it clears (`1 of 3 mows with a height of cut`, `0 of 3 mows with a tool`); the
+   location sheet keeps a `Clear` link beside Country and State (the frame has none, but
+   without it a country cannot be unset) and the zone row opens scrolled to the saved zone; a
+   zone with no grass type shows the text `Add grass type` where the pill goes; the zone
+   editor is a `NAME` field and `GRASS TYPE (OPTIONAL)` chips under a hairline in the card; the
+   empty Lawn outlines are a new token `placeholderStroke` `#8B888F`; new type sizes
+   `chartHeadline` 26, `profileName` 26, `chartSideValue` 17, `zoneName` 17, `lawnTotal` 32; the
+   Profile list rows and the Lawn garage row are one `ListRow` with a drawn chevron. Open
+   question for the spec: where a zone's name tag goes on an L-shaped zone.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma note: a paint bound to a
    color variable ignores paint opacity, so every tint is its own variable.
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
-   run the app to capture it: needs the UI smoke flows (App track item 5) or screenshots from
+   run the app to capture it: needs the UI smoke flows (App track item 3) or screenshots from
    Kent's phone. Blocked until one of those exists.
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
@@ -288,6 +357,12 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   show file and line instead of a position in the minified bundle. No pillar (tooling). v1, S.
   Needs a PostHog personal API key stored as an EAS secret, which is a credential, so it needs
   Kent: it is listed here once and moves to Needs your call if he wants it.
+
+- Local-time weeks for the streak and the chart. Prove, v1, S. Why: weeks are cut at Monday
+  00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening mow counts toward next
+  week and Statistics can read `0 min this week` on a Sunday night after a Saturday mow. It
+  changes how existing streaks are counted (a streak could gain or lose a week on the day it
+  ships), so it is listed here and not slipped in.
 
 ## Proposed cuts (for the digest)
 

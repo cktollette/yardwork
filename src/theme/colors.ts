@@ -19,6 +19,9 @@ export const colors = {
   outline: '#D1D0D2',        // outline pills, unselected chips, secondary button edge
   stripeLight: '#94C9AB',    // light mowing stripe (LawnArt, Mow tab disc)
   lawnFill: '#B9C7C0',       // flat lawn outline fill (Profile avatar)
+  placeholderStroke: '#8B888F', // dashed outline of something not drawn yet (empty Lawn hero)
+  chartBarPast: '#B0C2B8',   // an earlier week's bar on the 12 week chart (`primary` at 38
+                             // percent over a white card, flattened so it is its own value)
   tabBarSurface: 'rgba(255, 255, 255, 0.72)', // floating tab bar: white wash over the blur
   photoControl: 'rgba(45, 42, 50, 0.6)', // trough of a control laid over a photo (Before / After)
   textSecondary: '#57545C',  // ink-derived ~70%, replaces #6b7280 #4b5563 #374151

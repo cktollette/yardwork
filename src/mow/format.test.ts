@@ -1,5 +1,6 @@
 import {
   formatClockTime,
+  formatCompact,
   formatDuration,
   formatMonthHeading,
   formatMowDate,
@@ -100,5 +101,34 @@ describe('formatThousands', () => {
     expect(formatThousands(6200)).toBe('6,200');
     expect(formatThousands(146.6)).toBe('147');
     expect(formatThousands(1234567)).toBe('1,234,567');
+  });
+});
+
+describe('formatCompact', () => {
+  it('keeps whole numbers under a thousand', () => {
+    expect(formatCompact(0)).toBe('0');
+    expect(formatCompact(999.4)).toBe('999');
+  });
+  it('uses one decimal k from 1,000 and whole k from 10,000', () => {
+    expect(formatCompact(4298)).toBe('4.3k');
+    expect(formatCompact(43_000)).toBe('43k');
+    expect(formatCompact(142_600)).toBe('143k');
+  });
+  it('uses one decimal M from a million', () => {
+    expect(formatCompact(1_250_000)).toBe('1.3M');
+  });
+  it('a value that rounds up to the next unit takes that unit', () => {
+    expect(formatCompact(999.5)).toBe('1.0k');
+    expect(formatCompact(9_949)).toBe('9.9k');
+    expect(formatCompact(9_950)).toBe('10k');
+    expect(formatCompact(9_999)).toBe('10k');
+    expect(formatCompact(999_499)).toBe('999k');
+    expect(formatCompact(999_500)).toBe('1.0M');
+    expect(formatCompact(999_999)).toBe('1.0M');
+  });
+  it('never renders a negative or a NaN', () => {
+    expect(formatCompact(-5)).toBe('0');
+    expect(formatCompact(Number.NaN)).toBe('0');
+    expect(formatCompact(Number.POSITIVE_INFINITY)).toBe('0');
   });
 });

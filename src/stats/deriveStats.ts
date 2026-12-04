@@ -111,6 +111,10 @@ export interface Stats {
    * MIN_MOWS_FOR_AVG_HOC mows-with-a-HOC.
    */
   averageHocInches: number | null;
+  /** How many mows have a height of cut: progress toward MIN_MOWS_FOR_AVG_HOC. */
+  mowsWithHoc: number;
+  /** How many mows recorded a tool: progress toward MIN_MOWS_FOR_MOST_USED_TOOL. */
+  mowsWithTool: number;
   /**
    * The job type recorded on the most mows (with its mow count), or null below
    * MIN_MOWS_FOR_MOST_USED_TOOL mows-that-recorded-a-tool. Ties break by
@@ -277,6 +281,8 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
     sqFtPerMinute,
     lifetimeDistanceMi,
     averageHocInches,
+    mowsWithHoc: hocs.length,
+    mowsWithTool: taggedMows,
     mostUsedTool,
     runnerUpTool,
   };

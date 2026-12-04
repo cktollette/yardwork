@@ -65,6 +65,21 @@ export function formatThousands(n: number): string {
 }
 
 /**
+ * ASCII compact number for a stat cell: 4298 -> "4.3k", 43000 -> "43k",
+ * 1250000 -> "1.3M". Below 1,000 it is the rounded whole number.
+ */
+export function formatCompact(n: number): string {
+  if (!Number.isFinite(n) || n <= 0) return '0';
+  // Each unit is picked from the value as it will be shown, so a number that
+  // rounds up to the next unit's floor takes that unit ("10k", never "10.0k").
+  const whole = Math.round(n);
+  if (whole < 1_000) return String(whole);
+  if (Math.round(n / 100) < 100) return `${(n / 1_000).toFixed(1)}k`;
+  if (Math.round(n / 1_000) < 1_000) return `${Math.round(n / 1_000)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+/**
  * The day heading for a mow's eyebrow, already uppercase: short month, day,
  * weekday in local time, e.g. "NOV 28 - SATURDAY".
  */

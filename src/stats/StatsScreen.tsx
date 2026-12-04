@@ -1,195 +1,243 @@
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
+import Card from '../components/Card';
 import ErrorState from '../components/ErrorState';
+import Eyebrow from '../components/Eyebrow';
+import StatRow, { type StatCell } from '../components/StatRow';
 import { useAsyncResource } from '../components/useAsyncResource';
-import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
-import type { RootStackScreenProps } from '../mow/navigation';
-import { hasLawn } from '../lawn/prompts';
-import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
-import { colors, radii, spacing, typography } from '../theme';
-import { formatHoc } from '../mow/hoc';
 import { equipmentTypeLabel } from '../equipment/catalog';
-import type { ToolUsage } from '../mow/tools';
+import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
+import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
+import { formatCompact, formatThousands } from '../mow/format';
+import { formatHoc } from '../mow/hoc';
+import type { RootStackScreenProps } from '../mow/navigation';
+import { colors, spacing, typography } from '../theme';
 import {
   deriveStats,
   MIN_MOWS_FOR_AVERAGES,
   MIN_MOWS_FOR_AVG_HOC,
   MIN_MOWS_FOR_MOST_USED_TOOL,
 } from './deriveStats';
+import ProgressGate from './ProgressGate';
+import WeekChart from './WeekChart';
+import { formatWeekMinutes, weeklyMinutes } from './weeklyChart';
 
 type Props = RootStackScreenProps<'Statistics'>;
 
-function weeks(n: number): string {
-  return `${n} ${n === 1 ? 'week' : 'weeks'}`;
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+
+/** A 1 px rule between two rows inside a card. */
+function Rule() {
+  return <View style={styles.rule} />;
 }
 
-/** "Trimmer · 8 mows" — tool label with the count of mows that recorded it. */
-function toolValue(usage: ToolUsage): string {
-  return `${equipmentTypeLabel(usage.type)} · ${usage.count} ${
-    usage.count === 1 ? 'mow' : 'mows'
-  }`;
-}
-
-/** One label/value line. */
-function StatRow({ label, value }: { label: string; value: string }) {
-  return (
-    <View style={styles.row}>
-      <Text style={styles.rowLabel}>{label}</Text>
-      <Text style={styles.rowValue}>{value}</Text>
-    </View>
-  );
-}
-
-/** A locked section: shows the unlock hint in place of the gated stats. */
-function LockedHint({ text }: { text: string }) {
-  return <Text style={styles.hint}>{text}</Text>;
-}
-
+/**
+ * Statistics (pushed from Profile): the last 12 weeks as a chart under the
+ * streak, then lifetime totals, habits, and the lawn area. Every number comes
+ * from deriveStats and weeklyMinutes; a stat that needs more data shows its
+ * gate and what unlocks it, never a null.
+ */
 export default function StatsScreen({ navigation }: Props) {
+  const insets = useSafeAreaInsets();
   const { status, data, reload } = useAsyncResource(() =>
     Promise.all([
       mowRepository.listMows(),
       propertyRepository.getOrCreateDefault(),
-    ]).then(([mows, prop]) => ({
-      property: prop,
-      // The lawn area (once drawn) unlocks the area-based stats; until then it's
-      // 0 and those stats stay gated behind "Draw your lawn". Total lawn area =
-      // sum of zone areas; 0 (no zones) reads as "no polygon" inside deriveStats.
-      // Each mow contributes the area IT covered (per its zone selection),
-      // resolved here so partial mows don't skew efficiency.
-      stats: deriveStats(
-        mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, prop.zones) })),
-        { areaSqFt: totalAreaSqFt(prop.zones), now: Date.now() },
-      ),
-    })),
+    ]).then(([mows, prop]) => {
+      const now = Date.now();
+      return {
+        property: prop,
+        // The lawn area (once drawn) unlocks the area-based stats; until then it's
+        // 0 and those stats stay gated behind "Draw your lawn". Total lawn area =
+        // sum of zone areas; 0 (no zones) reads as "no polygon" inside deriveStats.
+        // Each mow contributes the area IT covered (per its zone selection),
+        // resolved here so partial mows don't skew efficiency.
+        stats: deriveStats(
+          mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, prop.zones) })),
+          { areaSqFt: totalAreaSqFt(prop.zones), now },
+        ),
+        weeks: weeklyMinutes(mows, now),
+      };
+    }),
   );
 
   // A rejected read surfaces the error state instead of hanging on blank.
   if (status === 'error') return <ErrorState onRetry={reload} />;
   // First read in flight: render nothing rather than a flash of empty stats.
   if (data === null) return <View style={styles.container} />;
-  const { stats, property } = data;
+  const { stats, property, weeks } = data;
 
-  const lawnDrawn = hasLawn(property.zones);
+  const totalArea = totalAreaSqFt(property.zones);
+  const thisWeek = weeks[weeks.length - 1];
 
-  const averagesLocked = stats.avgDaysBetweenMows === null;
+  const lifetime: StatCell[] = [
+    { value: stats.lifetimeMows, label: plural(stats.lifetimeMows, 'mow', 'mows') },
+    { value: stats.lifetimeHours.toFixed(1), label: 'hours' },
+  ];
+  // Area stats need a traced lawn. Pace also needs time mowed, so its cell is
+  // left out on its own until there is some.
+  const areaLocked = stats.lifetimeAreaSqFt === null;
+  const area: StatCell[] = [];
+  if (stats.lifetimeAreaSqFt !== null) {
+    area.push({ value: formatCompact(stats.lifetimeAreaSqFt), label: 'sq ft mowed' });
+  }
+  if (stats.sqFtPerMinute !== null) {
+    area.push({ value: formatThousands(stats.sqFtPerMinute), label: 'sq ft/min' });
+  }
+
+  const averagesLocked = stats.avgDaysBetweenMows === null || stats.avgMowsPerWeek30d === null;
   const remainingForAverages = Math.max(0, MIN_MOWS_FOR_AVERAGES - stats.lifetimeMows);
+  // The first gate promises only what the third mow delivers (the existing
+  // hint copy). Average HOC and most-used tool each keep their own gate: enough mows is
+  // not enough if too few of them recorded a height of cut or a tool.
+  const tagged: StatCell[] = [];
+  if (stats.averageHocInches !== null) {
+    tagged.push({ value: formatHoc(stats.averageHocInches), label: 'average HOC' });
+  }
+  if (stats.mostUsedTool !== null) {
+    tagged.push({
+      value: equipmentTypeLabel(stats.mostUsedTool.type),
+      label: `most used - ${stats.mostUsedTool.count} ${plural(
+        stats.mostUsedTool.count,
+        'mow',
+        'mows',
+      )}`,
+    });
+  }
 
   return (
-    <ScrollView style={styles.container} contentContainerStyle={styles.content}>
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Lawn</Text>
-        {lawnDrawn ? (
+    <ScrollView
+      style={styles.container}
+      contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom }]}
+    >
+      <Card style={styles.card}>
+        <Eyebrow>LAST 12 WEEKS</Eyebrow>
+        <View style={styles.chartHead}>
+          <View style={styles.chartHeadMain}>
+            <Text style={styles.headline} numberOfLines={1} adjustsFontSizeToFit>
+              {`${stats.currentStreakWeeks} week streak`}
+            </Text>
+            <Text style={styles.sub}>
+              {`Longest ${stats.longestStreakWeeks} ${plural(
+                stats.longestStreakWeeks,
+                'week',
+                'weeks',
+              )}`}
+            </Text>
+          </View>
+          <View style={styles.chartHeadSide}>
+            <Text style={styles.weekValue}>{formatWeekMinutes(thisWeek.minutes)}</Text>
+            <Text style={styles.sub}>this week</Text>
+          </View>
+        </View>
+        <WeekChart weeks={weeks} />
+      </Card>
+
+      <Card style={styles.card}>
+        <Eyebrow>LIFETIME</Eyebrow>
+        <StatRow cells={lifetime} />
+        {areaLocked ? (
           <>
-            <StatRow
-              label="Area"
-              value={`${Math.round(totalAreaSqFt(property.zones)).toLocaleString()} sq ft`}
-            />
-            <Pressable
-              // A lawn has multiple zones; edit them on the Lawn tab. This screen
-              // is pushed on the root stack, so pop back to the EXISTING Tabs
-              // route (navigate would push a second one on top).
-              onPress={() => navigation.popTo('Tabs', { screen: 'Lawn' })}
-              accessibilityRole="button"
-            >
-              <Text style={styles.lawnLink}>Manage zones</Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <LockedHint text="Draw your lawn to unlock area & efficiency stats" />
+            <Rule />
+            <Text style={styles.hint}>Draw your lawn to unlock area and efficiency.</Text>
             <Button
               label="Draw your lawn"
-              variant="primary"
+              variant="secondary"
+              fullWidth
               onPress={() =>
-                navigation.navigate('LawnDraw', {
-                  propertyId: property.id,
-                  mode: 'create',
-                })
+                navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
               }
             />
           </>
+        ) : (
+          area.length > 0 && (
+            <>
+              <Rule />
+              <StatRow cells={area} />
+            </>
+          )
         )}
-      </View>
+      </Card>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Lifetime</Text>
-        <StatRow label="Mows" value={String(stats.lifetimeMows)} />
-        <StatRow label="Time" value={`${stats.lifetimeHours.toFixed(1)} h`} />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Cadence</Text>
+      <Card style={styles.card}>
+        <Eyebrow>HABITS</Eyebrow>
         {averagesLocked ? (
-          <LockedHint
-            text={`Log ${remainingForAverages} more mow${
-              remainingForAverages === 1 ? '' : 's'
-            } to unlock averages`}
+          <ProgressGate
+            done={stats.lifetimeMows}
+            total={MIN_MOWS_FOR_AVERAGES}
+            label={`${Math.min(stats.lifetimeMows, MIN_MOWS_FOR_AVERAGES)} of ${MIN_MOWS_FOR_AVERAGES} mows`}
+            hint={`Log ${remainingForAverages} more ${plural(
+              remainingForAverages,
+              'mow',
+              'mows',
+            )} to unlock averages.`}
           />
         ) : (
           <>
             <StatRow
-              label="Avg days between mows"
-              value={(stats.avgDaysBetweenMows as number).toFixed(1)}
+              cells={[
+                {
+                  value: (stats.avgDaysBetweenMows as number).toFixed(1),
+                  label: 'days between mows',
+                },
+                {
+                  value: (stats.avgMowsPerWeek30d as number).toFixed(1),
+                  label: 'mows / week (30d)',
+                },
+              ]}
             />
-            <StatRow
-              label="Mows / week (30d)"
-              value={(stats.avgMowsPerWeek30d as number).toFixed(1)}
-            />
-          </>
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Height of Cut</Text>
-        {stats.averageHocInches === null ? (
-          <LockedHint
-            text={`Log ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut to unlock average HOC`}
-          />
-        ) : (
-          <StatRow label="Average HOC" value={formatHoc(stats.averageHocInches)} />
-        )}
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Tools</Text>
-        {stats.mostUsedTool === null ? (
-          <LockedHint
-            text={`Log ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool to unlock your most-used tool`}
-          />
-        ) : (
-          <>
-            <StatRow label="Most-used tool" value={toolValue(stats.mostUsedTool)} />
-            {stats.runnerUpTool !== null && (
-              <StatRow label="Runner-up" value={toolValue(stats.runnerUpTool)} />
+            {tagged.length > 0 && (
+              <>
+                <Rule />
+                <StatRow cells={tagged} />
+              </>
+            )}
+            {stats.averageHocInches === null && (
+              <>
+                <Rule />
+                <ProgressGate
+                  done={stats.mowsWithHoc}
+                  total={MIN_MOWS_FOR_AVG_HOC}
+                  label={`${Math.min(stats.mowsWithHoc, MIN_MOWS_FOR_AVG_HOC)} of ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut`}
+                  hint={`Log ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut to unlock average HOC.`}
+                />
+              </>
+            )}
+            {stats.mostUsedTool === null && (
+              <>
+                <Rule />
+                <ProgressGate
+                  done={stats.mowsWithTool}
+                  total={MIN_MOWS_FOR_MOST_USED_TOOL}
+                  label={`${Math.min(stats.mowsWithTool, MIN_MOWS_FOR_MOST_USED_TOOL)} of ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool`}
+                  hint={`Log ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool to unlock your most-used tool.`}
+                />
+              </>
             )}
           </>
         )}
-      </View>
+      </Card>
 
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Streaks</Text>
-        <StatRow label="Current" value={weeks(stats.currentStreakWeeks)} />
-        <StatRow label="Longest" value={weeks(stats.longestStreakWeeks)} />
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.sectionTitle}>Efficiency</Text>
-        {stats.sqFtPerMinute === null ? (
-          <LockedHint text="Draw your lawn to unlock efficiency" />
-        ) : (
-          <>
-            <StatRow
-              label="Area mowed"
-              value={`${Math.round(stats.lifetimeAreaSqFt as number).toLocaleString()} sq ft`}
-            />
-            <StatRow
-              label="Efficiency"
-              value={`${Math.round(stats.sqFtPerMinute).toLocaleString()} sq ft/min`}
-            />
-          </>
-        )}
-      </View>
+      {totalArea > 0 && (
+        <Card style={styles.lawnRow}>
+          <View style={styles.lawnText}>
+            <Eyebrow>LAWN AREA</Eyebrow>
+            <Text style={styles.lawnValue}>{`${formatThousands(totalArea)} sq ft`}</Text>
+          </View>
+          <Pressable
+            // A lawn has multiple zones; edit them on the Lawn tab. This screen
+            // is pushed on the root stack, so pop back to the EXISTING Tabs
+            // route (navigate would push a second one on top).
+            onPress={() => navigation.popTo('Tabs', { screen: 'Lawn' })}
+            accessibilityRole="button"
+            hitSlop={12}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.lawnLink}>Manage zones</Text>
+          </Pressable>
+        </Card>
+      )}
     </ScrollView>
   );
 }
@@ -201,47 +249,59 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.xl,
+    gap: spacing.lg,
   },
-  section: {
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: radii.lg,
-    padding: spacing.lg,
-    gap: spacing.md,
-    backgroundColor: colors.surface,
+  card: { gap: spacing.lg },
+  rule: {
+    height: 1,
+    backgroundColor: colors.hairlineOnSurface,
   },
-  sectionTitle: {
-    fontSize: typography.caption,
-    color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginBottom: 2,
-  },
-  row: {
+  chartHead: {
     flexDirection: 'row',
+    alignItems: 'flex-end',
     justifyContent: 'space-between',
-    alignItems: 'center',
+    gap: spacing.md,
   },
-  rowLabel: {
-    fontSize: typography.body,
-    color: colors.textSecondary,
+  chartHeadMain: { flex: 1, gap: 2 },
+  chartHeadSide: { alignItems: 'flex-end', gap: 2 },
+  headline: {
+    fontSize: typography.chartHeadline,
+    fontWeight: '700',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
   },
-  rowValue: {
-    fontSize: typography.body,
+  weekValue: {
+    fontSize: typography.chartSideValue,
     fontWeight: '600',
     color: colors.ink,
     fontVariant: ['tabular-nums'],
   },
+  sub: {
+    fontSize: typography.caption,
+    color: colors.textSecondary,
+  },
   hint: {
     fontSize: typography.bodySmall,
-    color: colors.textMuted,
-    fontStyle: 'italic',
+    lineHeight: 20,
+    color: colors.textSecondary,
+  },
+  lawnRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.md,
+  },
+  lawnText: { flex: 1, gap: 2 },
+  lawnValue: {
+    fontSize: typography.titleLarge,
+    fontWeight: '600',
+    color: colors.ink,
+    fontVariant: ['tabular-nums'],
   },
   lawnLink: {
     fontSize: typography.bodySmall,
-    color: colors.primary,
     fontWeight: '600',
-    marginTop: 2,
+    color: colors.primary,
   },
+  pressed: { opacity: 0.7 },
 });

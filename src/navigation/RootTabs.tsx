@@ -31,8 +31,8 @@ export default function RootTabs() {
       <Tab.Navigator
         tabBar={(props) => <FloatingTabBar {...props} />}
         screenOptions={{
-          // Old headers sit flat on the new ground until each screen's header
-          // is redesigned in its own phase: no rule, no shadow.
+          // Only Home keeps a navigator header (its wordmark); it sits flat on
+          // the ground: no rule, no shadow.
           headerStyle: styles.header,
           headerShadowVisible: false,
           headerTintColor: colors.ink,
@@ -52,7 +52,8 @@ export default function RootTabs() {
         <Tab.Screen
           name="Profile"
           component={ProfileScreen}
-          options={{ title: 'Profile', tabBarLabel: 'Profile' }}
+          // No title bar: the identity row starts under the status bar.
+          options={{ title: 'Profile', tabBarLabel: 'Profile', headerShown: false }}
         />
         <Tab.Screen
           name="Mow"
@@ -69,7 +70,8 @@ export default function RootTabs() {
         <Tab.Screen
           name="Lawn"
           component={LawnHomeScreen}
-          options={{ title: 'My Lawn', tabBarLabel: 'Lawn' }}
+          // Header/Large is drawn by the screen itself, on the ground.
+          options={{ title: 'Lawn', tabBarLabel: 'Lawn', headerShown: false }}
         />
       </Tab.Navigator>
       {/* Floats above the tab bar on every tab but Mow while a mow is in progress. */}

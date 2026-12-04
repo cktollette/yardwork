@@ -1,6 +1,8 @@
-import { Alert, Linking } from 'react-native';
+import { Alert, Linking, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import StatRow from '../components/StatRow';
 import type { Mow, Property } from '../mow/models';
+import { colors } from '../theme';
 import ProfileScreen from './ProfileScreen';
 
 // The binary's version and build number. Null (as on a platform that reports
@@ -28,6 +30,9 @@ jest.mock('@react-navigation/native', () => ({
     const React = require('react');
     React.useEffect(cb, []);
   },
+}));
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 59, bottom: 34, left: 0, right: 0 }),
 }));
 // The tab-bar clearance hook reads the in-progress timer store, which hydrates
 // from AsyncStorage; use the in-memory mock shipped with the package.
@@ -80,8 +85,17 @@ async function render(): Promise<ReactTestRenderer> {
   return tree;
 }
 const json = (t: ReactTestRenderer) => JSON.stringify(t.toJSON());
+// A row carries its label on the ListRow's Pressable and the host view: take the first.
 const press = (t: ReactTestRenderer, label: string) =>
-  act(() => t.root.findByProps({ accessibilityLabel: label }).props.onPress());
+  act(() => t.root.findAllByProps({ accessibilityLabel: label })[0].props.onPress());
+/** The identity row's stat cells as "value label". */
+const statCells = (t: ReactTestRenderer) =>
+  t.root
+    .findByType(StatRow)
+    .props.cells.map((c: { value: unknown; label: string }) => `${c.value} ${c.label}`);
+const hosts = (t: ReactTestRenderer, testID: string) =>
+  t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === testID);
+const flat = (style: unknown) => StyleSheet.flatten(style as never) as Record<string, unknown>;
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -100,18 +114,28 @@ describe('empty install', () => {
     const t = await render();
     const shown = json(t);
     expect(shown).toContain('My Lawn'); // fallback name
-    expect(shown).toContain('Add location'); // discoverable placeholder row
-    expect(shown).not.toContain('location-edit-icon'); // no pencil when there's no line
-    // Distance is gated (no activity): an unlock hint replaces the ring, so the
-    // gate is proven by the hint's presence and the absence of a distance ring
-    // (a raw null would surface as a "miles" ring with an empty/null value).
+    expect(shown).toContain('Add location'); // discoverable link in the location slot
+    // Distance is gated (no activity): the miles cell is left out and the hint
+    // under the row says how to unlock it (a raw null would be a "null miles" cell).
+    expect(statCells(t)).toEqual(['0 mows', '0.0 hours', '0 wk streak']);
     expect(shown).toContain('Mow with your phone or watch on you to track distance.');
-    expect(shown).not.toContain('miles'); // no distance ring
     // Empty-state section subtitles.
     expect(shown).toContain('No lawn drawn yet');
     expect(shown).toContain('Garage is empty');
     // "No mows yet" appears for both Statistics and Mows rows.
     expect(shown).toContain('No mows yet');
+  });
+
+  it('with no lawn the avatar is a plain white circle', async () => {
+    const t = await render();
+    const avatar = hosts(t, 'lawn-avatar')[0];
+    expect(flat(avatar.props.style)).toMatchObject({
+      width: 64,
+      height: 64,
+      borderRadius: 32,
+      backgroundColor: colors.surface,
+    });
+    expect(t.root.findAllByProps({ testID: 'lawn-avatar-zone' })).toHaveLength(0);
   });
 
   it('the placeholder row opens the location sheet', async () => {
@@ -135,14 +159,95 @@ describe('seeded', () => {
   it('renders the location line, stats (incl. distance), and live subtitles', async () => {
     const t = await render();
     const shown = json(t);
-    expect(shown).toContain('Dallas, Texas - Zone 8a - Fescue'); // header line
-    expect(shown).toContain('location-edit-icon'); // trailing pencil affordance
-    expect(shown).toContain('miles'); // distance ring present
+    expect(shown).toContain('Dallas, Texas - Zone 8a - Fescue'); // location line
+    expect(shown).toContain('  Edit'); // the link that names the action
+    expect(shown).not.toContain('Add location');
+    // Two mows this week and last: 1.5 hours, a 2 week streak, 0.9 miles.
+    expect(statCells(t)).toEqual(['2 mows', '1.5 hours', '2 wk streak', '0.9 miles']);
     expect(shown).not.toContain('Mow with your phone'); // hint gone
     expect(shown).toContain('2 mows - '); // Statistics subtitle
     expect(shown).toContain('Last mow: 2 days ago'); // Mows subtitle
     expect(shown).toContain('1 zone - 5,000 sq ft'); // My Lawn subtitle
     expect(shown).toContain('3 pieces'); // Garage subtitle
+  });
+
+  it('one mow reads "1 mow" in the stat row and the Statistics subtitle', async () => {
+    listMows.mockResolvedValue([mow({ id: 'm1' })]);
+    const t = await render();
+    expect(statCells(t)[0]).toBe('1 mow');
+    expect(json(t)).toContain('1 mow - 0.5h');
+    expect(json(t)).not.toContain('1 mows');
+  });
+
+  it('the stat row sits on the ground between two hairlines', async () => {
+    const t = await render();
+    expect(t.root.findByType(StatRow).props.on).toBe('ground');
+    const band = t.root.findByType(StatRow).parent!;
+    expect(flat(band.props.style)).toMatchObject({
+      borderTopWidth: 1,
+      borderBottomWidth: 1,
+      borderColor: colors.hairlineOnGround,
+    });
+  });
+
+  it('draws the lawn outline in the avatar: lawnFill with a primary edge', async () => {
+    getProperty.mockResolvedValue({
+      ...seededProperty,
+      zones: [
+        {
+          id: 'lawn',
+          name: 'Lawn',
+          areaSqFt: 5000,
+          vertices: [
+            [-96.8, 32.8],
+            [-96.7998, 32.8],
+            [-96.7998, 32.8002],
+            [-96.8, 32.8002],
+          ],
+        },
+      ],
+    });
+    const t = await render();
+    const zones = t.root.findAllByProps({ testID: 'lawn-avatar-zone' });
+    expect(zones.length).toBeGreaterThan(0);
+    expect(zones[0].props).toMatchObject({ fill: colors.lawnFill, stroke: colors.primary });
+  });
+
+  it('a lawn whose vertices cannot be drawn falls back to the plain circle', async () => {
+    const t = await render(); // seeded zone has no vertices
+    expect(hosts(t, 'lawn-avatar')).toHaveLength(1);
+    expect(t.root.findAllByProps({ testID: 'lawn-avatar-zone' })).toHaveLength(0);
+  });
+
+  it('has no title bar: content starts under the status bar and clears the tab bar', async () => {
+    const t = await render();
+    const scroll = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.contentContainerStyle !== undefined,
+    )[0];
+    const content = flat(scroll.props.contentContainerStyle);
+    expect(content.paddingTop).toBe(59 + 24);
+    expect(content.paddingBottom).toBe(110);
+  });
+
+  it('list rows are divided by hairlines inside the card, the first one is not', async () => {
+    const t = await render();
+    const row = (label: string) =>
+      t.root
+        .findAllByProps({ accessibilityLabel: label })
+        .find((n) => typeof n.props.style === 'function')!;
+    expect(flat(row('Statistics').props.style({ pressed: false })).borderTopWidth).toBeUndefined();
+    for (const label of ['Mows', 'My Lawn', 'Garage']) {
+      expect(flat(row(label).props.style({ pressed: false }))).toMatchObject({
+        borderTopWidth: 1,
+        borderTopColor: colors.hairlineOnSurface,
+      });
+    }
+    expect(hosts(t, 'chevron')).toHaveLength(5); // four sections and feedback
+  });
+
+  it('all copy is ASCII', async () => {
+    // eslint-disable-next-line no-control-regex
+    expect(json(await render())).toMatch(/^[\x00-\x7F]*$/);
   });
 
   it('rows navigate to the right routes (Statistics is not orphaned)', async () => {
@@ -175,6 +280,19 @@ describe('ProfileScreen — load error', () => {
     expect(json(t)).toContain("Couldn't load");
     expect(json(t)).toContain('Retry');
   });
+
+  it('keeps the feedback card above the floating tab bar on the error state', async () => {
+    getProperty.mockRejectedValue(new Error('read failed'));
+    listMows.mockResolvedValue([]);
+    listEquipment.mockResolvedValue([]);
+
+    const t = await render();
+    const footer = t.root
+      .findAll((n) => typeof n.type === 'string' && n.props.style !== undefined)
+      .map((n) => flat(n.props.style))
+      .find((style) => style.paddingBottom === 110);
+    expect(footer).toBeDefined();
+  });
 });
 
 describe('send feedback', () => {
@@ -189,7 +307,7 @@ describe('send feedback', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const tree = await render();
     await act(async () => {
-      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+      await tree.root.findAllByProps({ accessibilityLabel: 'Send feedback' })[0].props.onPress();
     });
     expect(openURL).toHaveBeenCalledTimes(1);
     const url = openURL.mock.calls[0][0];
@@ -205,7 +323,7 @@ describe('send feedback', () => {
     const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
     const tree = await render();
     await act(async () => {
-      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+      await tree.root.findAllByProps({ accessibilityLabel: 'Send feedback' })[0].props.onPress();
     });
     expect(decodeURIComponent(openURL.mock.calls[0][0])).toMatch(
       /Klippa 1\.0\.0 \(18\) - (iOS|Android) \S+$/,
@@ -217,7 +335,7 @@ describe('send feedback', () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     const tree = await render();
     await act(async () => {
-      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+      await tree.root.findAllByProps({ accessibilityLabel: 'Send feedback' })[0].props.onPress();
     });
     expect(alert).toHaveBeenCalledTimes(1);
     expect(alert.mock.calls[0][0]).toBe('Could not open your mail app');
@@ -230,7 +348,7 @@ describe('send feedback', () => {
     const tree = await render();
     expect(json(tree)).toContain("Couldn't load");
     await act(async () => {
-      await tree.root.findByProps({ accessibilityLabel: 'Send feedback' }).props.onPress();
+      await tree.root.findAllByProps({ accessibilityLabel: 'Send feedback' })[0].props.onPress();
     });
     expect(openURL).toHaveBeenCalledTimes(1);
   });
