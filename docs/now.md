@@ -201,6 +201,12 @@ the next build is Saturday's, or run the workflow by hand):
   Transparency on (the bar should turn solid or near it); background the app, come back, and
   check the bar still blurs; and Send feedback shows the build number.
 
+- Bigger K on the app icon, at Kent's request on 2026-12-05. The K now fills about 67 percent of
+  the icon width (was 48 percent); same mark, same green, just scaled up and centered. Assets
+  only. Verified by rendering the file and by CI. Never run on a phone. Check on device: the home
+  screen icon (restart the phone if the old one sticks) and that the mower wheel is not crowded
+  by the rounded corner.
+
 - New app icon and launch screen (PR #104), pulled forward at Kent's request on 2026-12-03.
   The icon is the delivered green icon (`assets/brand/app-icon-green-1024.png`: white K with
   the mower, on `#2E5E43`), replacing the old K with the figure. The launch screen is the same
