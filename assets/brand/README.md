@@ -48,7 +48,11 @@ Verify: `sips -g pixelWidth -g pixelHeight -g hasAlpha <file>` → 1024×1024,
 `android-icon-foreground` / `-monochrome` pair are generated from the files above.
 Regenerate them the same way if the mark changes (`rsvg-convert` and Pillow):
 
-- `icon.png`: `app-icon-green-1024.png` converted to RGB (no alpha). `favicon.png` is the same at 48 px.
+- `icon.png`: the K enlarged 1.4x over the delivered icon (Kent, 2026-12-05: the K read too small on the
+  home screen). `k-mark.svg` with the fill set to `#ffffff` and `viewBox="145.79 145.79 731.43 731.43"`,
+  rendered at 1024 px, flattened on `#2E5E43`, saved RGB with no alpha. The K is about 67 percent of the
+  icon width (was 48 percent). `app-icon-green-1024.png` stays the delivered original.
+  `favicon.png` is `icon.png` at 48 px.
 - `splash-icon.png`: `k-mark.svg` with `viewBox="212 212 600 600"`, rendered at 1200 px on a
   transparent canvas (the K fills about 80 percent of the width). The ground is
   `#F4F4F5`, set on the `expo-splash-screen` plugin in `app.json`.
