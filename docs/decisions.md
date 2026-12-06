@@ -80,3 +80,7 @@ One line per decision: number, date, the call, reversibility. History before D-0
   a height of cut or a tool. Past 3 mows each of those keeps its own progress gate.
   (3) The chart is flex views, not `react-native-svg` as the spec suggests: same picture, no
   width measuring, corner radii that do not stretch. Reversible: cheap, all three.
+- **D-100** (2026-12-06, Kent): The card's third stat is activity-aware: a leaf cleanup shows
+  bags where a mow shows sq ft, and bags is the leaf cleanup share card hero. Alternative
+  rejected: adding steps and bags as extra stats on every card; steps and miles are one signal,
+  and sq ft is the same number every leaf cleanup. Steps stay on Mow detail. Reversible: cheap.

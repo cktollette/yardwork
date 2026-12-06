@@ -29,6 +29,17 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
+0. Leaf cleanup stats on the Log card and share card. Kent, 2026-12-06 (D-100), from his first
+   leaf cleanup (4 bags entered, shown nowhere but Mow detail). Track/Prove, v1, S.
+   - Log card: the third stat is activity-aware. Mow keeps time, sq ft, miles. Leaf cleanup shows
+     time, bags, miles. No bags logged: fall back to sq ft (omit, never dash).
+   - Steps stay on Mow detail only. Do not add a steps stat to the card (same signal as miles).
+   - Share card (lands with phase 5, item 2): for a leaf cleanup with bags, the hero ring carries
+     bags instead of sq ft. Mows follow the phase 5 spec (duration in the hero).
+   - Bug: `clippingBags` is stored and shown on Mow detail (`mowDetailModel.ts`) but the Log card
+     and `shareCardModel.ts` never read it. Test that a leaf cleanup with bags renders them.
+   - Bug: on the photo share card the KLIPPA wordmark overlaps the last stats row (Tools). Seen on
+     device, 2026-12-06. Fix in phase 5 if it reaches the share card first; flag as a device check.
 1. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
