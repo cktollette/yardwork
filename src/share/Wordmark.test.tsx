@@ -41,10 +41,10 @@ describe('Wordmark', () => {
 
     expect(tree.root.findAllByType(LinearGradient)).toHaveLength(0);
     for (const p of tree.root.findAllByType(Polygon)) {
-      expect(p.props.fill).toBe('#fff');
+      expect(p.props.fill).toBe('#FFFFFF');
     }
     for (const p of tree.root.findAllByType(Path)) {
-      expect(p.props.fill).toBe('#fff');
+      expect(p.props.fill).toBe('#FFFFFF');
     }
   });
 

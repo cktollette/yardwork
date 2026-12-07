@@ -6,6 +6,7 @@ import { formatDuration, formatMowDate, formatTemp, formatThousands } from '../m
 import { isLeafCleanup, leafMethodLabel, leafMethodsOf } from '../mow/job';
 import type { Mow, Zone } from '../mow/models';
 import { needsShortMowConfirmation } from '../mow/mowValidation';
+import { normalizeToolTypes } from '../mow/tools';
 
 /**
  * Pure builder for the share card view-model (docs/design/redesign.md, Share
@@ -123,8 +124,9 @@ const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Num
 
 /** The covered zones (absent zoneIds is the whole lawn) that can be drawn. */
 function coveredArtZones(mow: Mow, zones: ShareCardZone[]): LawnArtZone[] {
-  const ids = mow.zoneIds;
-  const covered = ids == null ? zones : zones.filter((z) => ids.includes(z.id));
+  // Tolerant read: anything but an array of ids is the whole lawn.
+  const ids: unknown = mow.zoneIds;
+  const covered = Array.isArray(ids) ? zones.filter((z) => ids.includes(z.id)) : zones;
   return covered
     .filter((z) => Array.isArray(z.vertices))
     .map((z) => ({ id: z.id, vertices: z.vertices as LawnArtZone['vertices'] }))
@@ -174,7 +176,7 @@ export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCard
         ? { value: formatThousands(pace), label: 'sq ft/min' }
         : null;
     cells = [areaCell, paceCell, tempCell];
-    footer = (mow.toolTypes ?? []).map(equipmentTypeLabel);
+    footer = (normalizeToolTypes(mow.toolTypes) ?? []).map(equipmentTypeLabel);
   }
 
   return {

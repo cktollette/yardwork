@@ -1,5 +1,6 @@
 import Svg, { Defs, G, LinearGradient, Path, Polygon, Stop } from 'react-native-svg';
 import type { StyleProp, ViewStyle } from 'react-native';
+import { colors } from '../theme';
 
 /**
  * The Klippa brand wordmark, hand-ported from the delivered brand SVGs
@@ -140,9 +141,9 @@ export default function Wordmark({
   const renderedWidth =
     height !== undefined ? (height * VIEWBOX_WIDTH) / viewBoxHeight : width;
   const usesGradient = !isWhite && !isMark;
-  const taglineFill = isWhite ? '#fff' : STOP_DARK;
+  const taglineFill = isWhite ? colors.onPhoto : STOP_DARK;
   const letterFill = (gradientId: string) =>
-    isMark ? color : isWhite ? '#fff' : `url(#${gradientId})`;
+    isMark ? color : isWhite ? colors.onPhoto : `url(#${gradientId})`;
 
   return (
     <Svg

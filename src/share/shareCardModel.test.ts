@@ -101,6 +101,19 @@ describe('buildShareCardModel: a mow', () => {
     expect(model.heroValue).toBe('30:00');
   });
 
+  it('reads malformed stored tools without throwing, and drops unknown ones', () => {
+    const garbage = buildShareCardModel(
+      mow({ toolTypes: 'garbage' as unknown as Mow['toolTypes'] }),
+      DRAWN,
+    );
+    expect(garbage.footerLabel).toBeNull();
+    const mixed = buildShareCardModel(
+      mow({ toolTypes: ['mower', 'flamethrower'] as unknown as Mow['toolTypes'] }),
+      DRAWN,
+    );
+    expect(mixed.footerLabel).toBe('Mower');
+  });
+
   it('never shows miles on a mow, even with activity', () => {
     const model = buildShareCardModel(mow({ activity: ACTIVITY }), ZONES);
     expect(model.stats.map((c) => c.label)).not.toContain('miles');
