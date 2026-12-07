@@ -74,6 +74,21 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
      permission prompt in the digest as a device-only check.
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
+6. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
+   Weeks are cut at Monday 00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening
+   mow counts toward next week. It changes how existing streaks are counted (a streak could gain
+   or lose a week on the day it ships): test that, and say so in the digest when it ships.
+7. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
+   S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
+   winter, so it is worth little if it lands after green-up. The rule itself is not designed:
+   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 6, on
+   the local-time week.
+8. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
+   a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
+   `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
+9. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
+   (tooling). v1, S. Approved by Kent 2026-12-07. Blocked until the key under "Blocked on Kent"
+   exists.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -368,29 +383,12 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Recommended adds (for the digest)
 
-- Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1, S.
-  Leaf cleanup covers about six weeks; this covers the rest of winter. Shown 2026-12-07.
-
-- Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar: it
-  is a trust setting, not a mow feature, so it is listed here on purpose rather than slipped in.
-  v1, S. Why: the new policy has to say deleting the app is the only way to stop collection, which
-  is the weakest line in it for an audience that picks Klippa over store-owned apps. Shown 2026-12-07.
-
-- Crash symbolication: upload the Hermes source map for each build to PostHog so crash reports
-  show file and line instead of a position in the minified bundle. No pillar (tooling). v1, S.
-  Needs a PostHog personal API key stored as an EAS secret, which is a credential, so it needs
-  Kent: it is listed here once and moves to Needs your call if he wants it. Shown 2026-12-07.
-
-- Local-time weeks for the streak and the chart. Prove, v1, S. Why: weeks are cut at Monday
-  00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening mow counts toward next
-  week and Statistics can read `0 min this week` on a Sunday night after a Saturday mow. It
-  changes how existing streaks are counted (a streak could gain or lose a week on the day it
-  ships), so it is listed here and not slipped in. Shown 2026-12-07.
+- (empty) Kent approved all four from the 2026-12-07 digest the same day; they are App track
+  items 6 to 9.
 
 ## Proposed cuts (for the digest)
 
-- Marketplace (v3) and Remote consulting (v3): both need payments between users, which the
-  guardrails rule out. Move to Never. Shown 2026-12-07.
+- (empty) Marketplace and Remote consulting were cut by Kent on 2026-12-07 (D-101).
 
 ## Needs your call
 
@@ -415,6 +413,15 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
   When: after build 18 (Saturday 2026-12-05) is in TestFlight. TestFlight does not show the
   label, so this blocks nothing until App Store submission. Shown 2026-12-07.
   Due now: builds 18 and 19 are on Kent's phone (see Latest TestFlight build).
+  Kent started this on 2026-12-07 with the steps from the digest session. Not confirmed done:
+  remove this item when he says so.
+- PostHog key for crash symbolication (App track item 9), approved 2026-12-07. Not handed to
+  Kent yet: goes in the next digest. Steps: (1) PostHog > Settings > Personal API keys > Create
+  personal API key, label `klippa-sourcemaps`, scoped to the Klippa project only, scope Error
+  tracking: Write and nothing else (the app track session confirms the exact scope name against
+  PostHog's source map docs before Kent does this). (2) expo.dev > yardwork > Environment
+  variables > add `POSTHOG_CLI_TOKEN` with that key, visibility Secret, environment production.
+  Do not paste the key into chat, an issue, or the repo.
 
 ## Spend this month (limit: $50 without asking)
 
