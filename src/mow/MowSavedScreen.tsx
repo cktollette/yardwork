@@ -70,18 +70,15 @@ export default function MowSavedScreen({ navigation, route }: Props) {
   // re-read falls back to what is on screen (logged, never thrown).
   const handleShare = useCallback(async () => {
     if (data === null) return;
-    let { mow, mows } = data;
+    let { mow } = data;
     try {
       const fresh = await mowRepository.listMows();
       const freshMow = fresh.find((m) => m.id === mowId);
-      if (freshMow) {
-        mow = freshMow;
-        mows = fresh;
-      }
+      if (freshMow) mow = freshMow;
     } catch (e) {
       if (__DEV__) console.warn(`[mow-saved] share re-read failed, using held data: ${String(e)}`);
     }
-    setShareModel(buildShareCardModel(mow, data.property.zones, mows));
+    setShareModel(buildShareCardModel(mow, data.property.zones));
   }, [data, mowId]);
 
   // popTo, not navigate: navigate would push a SECOND Tabs route.

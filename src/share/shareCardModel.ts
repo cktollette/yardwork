@@ -1,63 +1,67 @@
 import { coveredAreaSqFt } from '../lawn/zones';
+import { hasDrawableZone, type LawnArtZone } from '../lawn/lawnArtGeometry';
 import { equipmentTypeLabel } from '../equipment/catalog';
-import { formatDuration, formatMowDate } from '../mow/format';
-import { isLeafCleanup, leafCleanupSummary } from '../mow/job';
+import { bagsFilled } from '../mow/bags';
+import { formatDuration, formatMowDate, formatTemp, formatThousands } from '../mow/format';
+import { isLeafCleanup, leafMethodLabel, leafMethodsOf } from '../mow/job';
 import type { Mow, Zone } from '../mow/models';
 import { needsShortMowConfirmation } from '../mow/mowValidation';
 
 /**
- * Pure builder for the Mow Share Card view-model. No UI, no I/O: given a saved
- * mow, the property's zones, and the full mow history, it returns the display
- * strings, the ring data, and the omit decisions the card renders.
+ * Pure builder for the share card view-model (docs/design/redesign.md, Share
+ * card). No UI, no I/O: given a saved session and the property's zones, it
+ * returns the strings the card renders and the omit decisions.
  *
- * Copy is ASCII-only (card standing rule): no degree sign, no em dashes, no
- * non-ASCII separators. Absent fields are OMITTED (null), never substituted.
+ * Three shapes (D-096, D-100):
+ * - a mow: `MOW TIME` over the duration; sq ft, sq ft/min, temp; tools.
+ * - a leaf cleanup with bags: `LEAVES BAGGED` over the count and `bags`;
+ *   time, miles, temp; methods.
+ * - a leaf cleanup with no bags: `LEAF CLEANUP TIME` over the duration;
+ *   sq ft, miles, temp; methods.
+ *
+ * Copy is ASCII-only. Absent fields are omitted, never substituted: a stat with
+ * no data is left out of `stats` and the rest share the width.
  */
 
-/** A ring's data on the card. `progress` omitted => full ring. */
-export interface ShareCardRing {
+/** One stat cell: value over label. */
+export interface ShareCardStat {
   value: string;
   label: string;
-  progress?: number;
 }
 
 export interface ShareCardModel {
+  /** The share sheet's title: `Share mow` or `Share leaf cleanup`. */
+  sheetTitle: string;
   dateLabel: string;
-  durationLabel: string;
-  /** null => omit (no weather captured). */
-  tempLabel: string | null;
+  /** Uppercase label over the hero, e.g. `MOW TIME`. */
+  eyebrow: string;
+  /** The hero number: a duration (`42:18`) or a bag count (`4`). */
+  heroValue: string;
+  /** `bags` / `bag` beside a bag count; null when the hero is a duration. */
+  heroUnit: string | null;
+  /** 0 to 3 cells, in display order. */
+  stats: ShareCardStat[];
   /**
-   * null => omit (no tools recorded). e.g. "Mower, Trimmer". For a leaf cleanup
-   * it names the job and its methods instead: "Leaf cleanup - Blower".
+   * Tools for a mow, methods for a leaf cleanup, joined with commas. Shown on
+   * the no-photo card only. null => nothing at the left of the footer.
    */
-  toolsLabel: string | null;
-  /** null => omit (no lawn area). Full ring of the area this mow covered. */
-  areaRing: ShareCardRing | null;
-  /** null => omit (no area, or no computable rate). Progress ring: this mow vs
-   *  your personal best. */
-  efficiencyRing: ShareCardRing | null;
+  footerLabel: string | null;
+  /** The covered zones that can be drawn, for the no-photo card. [] => no art. */
+  artZones: LawnArtZone[];
   /**
-   * The mow's stored AFTER photo (app-owned, already downscaled + EXIF-stripped
-   * by the PhotoStore, D-057) to render as the full-bleed card background, or null
-   * when the mow has no after photo. Never a camera-roll original.
+   * The session's stored AFTER photo (app-owned, already downscaled and
+   * EXIF-stripped by the PhotoStore, D-057) to fill the card, or null when it
+   * has none. Never a camera-roll original.
    */
   backgroundPhotoUri: string | null;
 }
 
 type ZoneArea = Pick<Zone, 'id' | 'areaSqFt'>;
 
-/** ASCII compact number: 4298 -> "4.3k", 43000 -> "43k". */
-function compact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(Math.round(n));
-}
-
 /**
  * Area covered per minute for one mow, or null when it can't be computed. A
- * leaf cleanup has no mowing pace (D-096): always null, so it never shows an
- * efficiency ring, never earns a best pace, and never sets the bar for one.
+ * leaf cleanup has no mowing pace (D-096): always null, so it never shows a
+ * sq ft/min cell, never earns a best pace, and never sets the bar for one.
  */
 export function perMowSqFtPerMinute(mow: Mow, zones: ZoneArea[]): number | null {
   if (isLeafCleanup(mow)) return null;
@@ -68,9 +72,7 @@ export function perMowSqFtPerMinute(mow: Mow, zones: ZoneArea[]): number | null 
 
 /**
  * The best area-per-minute across the given mows (each measured against the SAME
- * zones). Pass the list that INCLUDES the current mow, so a personal-best mow
- * ties the max and its efficiency ring renders full (progress 1). null when no
- * mow has a computable rate.
+ * zones). null when no mow has a computable rate.
  */
 export function bestSqFtPerMinute(mows: Mow[], zones: ZoneArea[]): number | null {
   let best: number | null = null;
@@ -114,40 +116,76 @@ export function bestPaceYetSqFtPerMinute(
   return previousBest !== null && rate > previousBest ? rate : null;
 }
 
-export function buildShareCardModel(
-  mow: Mow,
-  zones: ZoneArea[],
-  allMows: Mow[],
-): ShareCardModel {
+/** A zone as the builder needs it: area for the stats, vertices for the art. */
+export type ShareCardZone = Pick<Zone, 'id' | 'areaSqFt'> & Partial<Pick<Zone, 'vertices'>>;
+
+const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Number.isFinite(n);
+
+/** The covered zones (absent zoneIds is the whole lawn) that can be drawn. */
+function coveredArtZones(mow: Mow, zones: ShareCardZone[]): LawnArtZone[] {
+  const ids = mow.zoneIds;
+  const covered = ids == null ? zones : zones.filter((z) => ids.includes(z.id));
+  return covered
+    .filter((z) => Array.isArray(z.vertices))
+    .map((z) => ({ id: z.id, vertices: z.vertices as LawnArtZone['vertices'] }))
+    .filter((z) => hasDrawableZone([z]));
+}
+
+export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCardModel {
+  const leaf = isLeafCleanup(mow);
+  const duration = formatDuration(mow.durationSeconds);
   const area = coveredAreaSqFt(mow.zoneIds, zones);
-  const thisRate = perMowSqFtPerMinute(mow, zones);
-  const best = bestSqFtPerMinute(allMows, zones);
+  const areaCell: ShareCardStat | null =
+    area > 0 ? { value: formatThousands(area), label: 'sq ft' } : null;
+  const distance = mow.activity?.distanceMi;
+  const milesCell: ShareCardStat | null = isFiniteNumber(distance)
+    ? { value: distance.toFixed(2), label: 'miles' }
+    : null;
+  const tempF = mow.weather?.tempF;
+  const tempCell: ShareCardStat | null = isFiniteNumber(tempF)
+    ? { value: formatTemp(tempF), label: 'temp' }
+    : null;
 
-  const areaRing: ShareCardRing | null =
-    area > 0 ? { value: compact(area), label: 'sq ft' } : null;
+  let eyebrow: string;
+  let heroValue = duration;
+  let heroUnit: string | null = null;
+  let cells: (ShareCardStat | null)[];
+  let footer: string[];
 
-  const efficiencyRing: ShareCardRing | null =
-    thisRate !== null && best !== null && best > 0
-      ? {
-          value: compact(thisRate),
-          label: 'sq ft/min',
-          // best includes this mow, so thisRate <= best and progress <= 1; a
-          // personal-best mow renders a full ring (progress 1).
-          progress: Math.max(0, Math.min(1, thisRate / best)),
-        }
-      : null;
-
-  const tools = mow.toolTypes ?? [];
-  const leafSummary = leafCleanupSummary(mow);
+  if (leaf) {
+    // At least one bag counts as bags, the Log card's rule (D-100).
+    const bags = bagsFilled(mow.clippingBags);
+    footer = leafMethodsOf(mow).map(leafMethodLabel);
+    if (bags !== null) {
+      eyebrow = 'LEAVES BAGGED';
+      heroValue = String(bags);
+      heroUnit = bags === 1 ? 'bag' : 'bags';
+      cells = [{ value: duration, label: 'time' }, milesCell, tempCell];
+    } else {
+      eyebrow = 'LEAF CLEANUP TIME';
+      cells = [areaCell, milesCell, tempCell];
+    }
+  } else {
+    eyebrow = 'MOW TIME';
+    // Same rate as Mow detail; null without a drawn lawn or a duration.
+    const pace = perMowSqFtPerMinute(mow, zones);
+    const paceCell: ShareCardStat | null =
+      pace !== null && Number.isFinite(pace)
+        ? { value: formatThousands(pace), label: 'sq ft/min' }
+        : null;
+    cells = [areaCell, paceCell, tempCell];
+    footer = (mow.toolTypes ?? []).map(equipmentTypeLabel);
+  }
 
   return {
+    sheetTitle: leaf ? 'Share leaf cleanup' : 'Share mow',
     dateLabel: formatMowDate(mow.startedAt),
-    durationLabel: formatDuration(mow.durationSeconds),
-    tempLabel: mow.weather ? `${mow.weather.tempF}F` : null,
-    toolsLabel:
-      leafSummary ?? (tools.length > 0 ? tools.map(equipmentTypeLabel).join(', ') : null),
-    areaRing,
-    efficiencyRing,
+    eyebrow,
+    heroValue,
+    heroUnit,
+    stats: cells.filter((c): c is ShareCardStat => c !== null),
+    footerLabel: footer.length > 0 ? footer.join(', ') : null,
+    artZones: coveredArtZones(mow, zones),
     backgroundPhotoUri: mow.afterPhotoUri ?? null,
   };
 }

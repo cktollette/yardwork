@@ -37,72 +37,92 @@ describe('perMowSqFtPerMinute / bestSqFtPerMinute', () => {
   });
 });
 
-describe('buildShareCardModel', () => {
-  const withWeatherTools = mow({
-    toolTypes: ['mower', 'trimmer'],
-    weather: { tempF: 72, condition: 'Clear', humidity: 40, capturedAt: 'x' },
-  });
+const SQUARE = [
+  [-96.8, 32.8],
+  [-96.7999, 32.8],
+  [-96.7999, 32.8001],
+  [-96.8, 32.8001],
+] as Zone['vertices'];
+const DRAWN = [
+  { id: 'z1', areaSqFt: 3000, vertices: SQUARE },
+  { id: 'z2', areaSqFt: 2000, vertices: SQUARE.map(([x, y]) => [x + 0.0002, y]) },
+] as Zone[];
 
-  it('builds all fields; area is a full ring, efficiency a progress ring', () => {
-    const faster = mow({ id: 'fast', durationSeconds: 900 }); // best, 2x this mow's rate
-    const model = buildShareCardModel(withWeatherTools, ZONES, [withWeatherTools, faster]);
+const WEATHER = { tempF: 72, condition: 'Clear', humidity: 40, capturedAt: 'x' };
+const ACTIVITY = { steps: 3200, distanceMi: 1.618, source: 'healthkit' } as Mow['activity'];
+const ascii = (model: object) => !/[^\x00-\x7F]/.test(JSON.stringify(model));
 
+describe('buildShareCardModel: a mow', () => {
+  it('MOW TIME over the duration; sq ft, sq ft/min, temp; tools in the footer', () => {
+    const model = buildShareCardModel(
+      mow({ toolTypes: ['mower', 'trimmer'], weather: WEATHER }),
+      ZONES,
+    );
+    expect(model.sheetTitle).toBe('Share mow');
     expect(model.dateLabel).toBe('Jul 22, 2026');
-    expect(model.durationLabel).toBe('30:00');
-    expect(model.tempLabel).toBe('72F');
-    expect(model.toolsLabel).toBe('Mower, Trimmer');
-    expect(model.areaRing).toEqual({ value: '5.0k', label: 'sq ft' });
-    expect(model.areaRing?.progress).toBeUndefined(); // full ring
-    expect(model.efficiencyRing?.label).toBe('sq ft/min');
-    expect(model.efficiencyRing?.value).toBe('167');
-    expect(model.efficiencyRing?.progress).toBeCloseTo(0.5, 6); // this mow is half the best
+    expect(model.eyebrow).toBe('MOW TIME');
+    expect(model.heroValue).toBe('30:00');
+    expect(model.heroUnit).toBeNull();
+    expect(model.stats).toEqual([
+      { value: '5,000', label: 'sq ft' },
+      { value: '167', label: 'sq ft/min' },
+      { value: '72F', label: 'temp' },
+    ]);
+    expect(model.footerLabel).toBe('Mower, Trimmer');
+    expect(ascii(model)).toBe(true);
   });
 
-  it('this-mow-is-best: efficiency renders a full ring (progress 1)', () => {
-    const slower = mow({ id: 'slow', durationSeconds: 3600 }); // half this mow's rate
-    // Pass the list that INCLUDES this mow; this mow is the fastest.
-    const model = buildShareCardModel(withWeatherTools, ZONES, [withWeatherTools, slower]);
-    expect(model.efficiencyRing?.progress).toBe(1);
+  it('shows full numbers with thousands separators, not compact ones', () => {
+    const big = [{ id: 'z1', areaSqFt: 12_400 }] as Zone[];
+    const model = buildShareCardModel(mow({ zoneIds: ['z1'], durationSeconds: 3600 }), big);
+    expect(model.stats[0]).toEqual({ value: '12,400', label: 'sq ft' });
+    expect(model.stats[1]).toEqual({ value: '207', label: 'sq ft/min' });
   });
 
-  it('omits tools when none were recorded', () => {
-    expect(buildShareCardModel(mow({ toolTypes: undefined }), ZONES, [mow()]).toolsLabel).toBeNull();
-    expect(buildShareCardModel(mow({ toolTypes: [] }), ZONES, [mow()]).toolsLabel).toBeNull();
+  it('a duration over an hour reads H:MM:SS', () => {
+    expect(buildShareCardModel(mow({ durationSeconds: 3738 }), ZONES).heroValue).toBe('1:02:18');
   });
 
-  it('omits temperature when there is no weather', () => {
-    expect(buildShareCardModel(mow({ weather: undefined }), ZONES, [mow()]).tempLabel).toBeNull();
+  it('omits each cell with no data and the rest close up', () => {
+    expect(buildShareCardModel(mow(), ZONES).stats.map((c) => c.label)).toEqual([
+      'sq ft',
+      'sq ft/min',
+    ]);
+    expect(
+      buildShareCardModel(mow({ zoneIds: [], weather: WEATHER }), ZONES).stats.map((c) => c.label),
+    ).toEqual(['temp']);
+  });
+
+  it('minimum mow (no tools, no weather, no area): no cells, no footer label, no art', () => {
+    const model = buildShareCardModel(mow({ zoneIds: [] }), ZONES);
+    expect(model.stats).toEqual([]);
+    expect(model.footerLabel).toBeNull();
+    expect(model.artZones).toEqual([]);
+    expect(model.heroValue).toBe('30:00');
+  });
+
+  it('never shows miles on a mow, even with activity', () => {
+    const model = buildShareCardModel(mow({ activity: ACTIVITY }), ZONES);
+    expect(model.stats.map((c) => c.label)).not.toContain('miles');
   });
 
   it('carries the stored after photo as backgroundPhotoUri, else null', () => {
-    const uri = 'file:///app/mow-photos/after.jpg'; // app-owned, EXIF-stripped slot
+    expect(buildShareCardModel(mow({ afterPhotoUri: 'file:///after.jpg' }), ZONES).backgroundPhotoUri)
+      .toBe('file:///after.jpg');
+    expect(buildShareCardModel(mow(), ZONES).backgroundPhotoUri).toBeNull();
+  });
+
+  it('art is the covered zones that can be drawn; absent zoneIds is the whole lawn', () => {
+    expect(buildShareCardModel(mow({ zoneIds: ['z2'] }), DRAWN).artZones.map((z) => z.id)).toEqual([
+      'z2',
+    ]);
     expect(
-      buildShareCardModel(mow({ afterPhotoUri: uri }), ZONES, [mow()]).backgroundPhotoUri,
-    ).toBe(uri);
-    expect(buildShareCardModel(mow(), ZONES, [mow()]).backgroundPhotoUri).toBeNull();
-  });
-
-  it('omits BOTH rings when there is no lawn area', () => {
-    const model = buildShareCardModel(withWeatherTools, [], [withWeatherTools]);
-    expect(model.areaRing).toBeNull();
-    expect(model.efficiencyRing).toBeNull();
-    // The rest of the card still builds.
-    expect(model.dateLabel).toBe('Jul 22, 2026');
-    expect(model.durationLabel).toBe('30:00');
-  });
-
-  it('minimum mow (no tools, no weather, no area): only date and duration', () => {
-    const bare = mow({ toolTypes: undefined, weather: undefined });
-    const model = buildShareCardModel(bare, [], [bare]);
-    expect(model).toEqual({
-      dateLabel: 'Jul 22, 2026',
-      durationLabel: '30:00',
-      tempLabel: null,
-      toolsLabel: null,
-      areaRing: null,
-      efficiencyRing: null,
-      backgroundPhotoUri: null,
-    });
+      buildShareCardModel(mow({ zoneIds: undefined }), DRAWN).artZones.map((z) => z.id),
+    ).toEqual(['z1', 'z2']);
+    // Zones with no usable vertices are left out of the art (stats still count them).
+    const model = buildShareCardModel(mow(), ZONES);
+    expect(model.artZones).toEqual([]);
+    expect(model.stats[0].label).toBe('sq ft');
   });
 });
 
@@ -195,20 +215,70 @@ describe('leaf cleanups (D-096)', () => {
     ).toBeNull();
   });
 
-  it('the share card names the job and methods, keeps the area, and drops the pace ring', () => {
+});
+
+describe('buildShareCardModel: a leaf cleanup (D-096, D-100)', () => {
+  const leaf = (over: Partial<Mow> = {}) => mow({ job: 'leaf_cleanup', ...over });
+
+  it('with bags: LEAVES BAGGED over the count; time, miles, temp; methods', () => {
     const model = buildShareCardModel(
-      leaf({ leafMethods: ['sweeper', 'blower'], toolTypes: ['mower'] }),
+      leaf({
+        clippingBags: 4,
+        leafMethods: ['blower', 'mulching_mower'],
+        toolTypes: ['mower'],
+        activity: ACTIVITY,
+        weather: WEATHER,
+      }),
       ZONES,
-      [mow({ id: 'other' })],
     );
-    expect(model.toolsLabel).toBe('Leaf cleanup - Sweeper, Blower');
-    expect(model.areaRing).not.toBeNull();
-    expect(model.efficiencyRing).toBeNull();
+    expect(model.sheetTitle).toBe('Share leaf cleanup');
+    expect(model.eyebrow).toBe('LEAVES BAGGED');
+    expect(model.heroValue).toBe('4');
+    expect(model.heroUnit).toBe('bags');
+    expect(model.stats).toEqual([
+      { value: '30:00', label: 'time' },
+      { value: '1.62', label: 'miles' },
+      { value: '72F', label: 'temp' },
+    ]);
+    expect(model.footerLabel).toBe('Blower, Mulching mower');
+    expect(ascii(model)).toBe(true);
   });
 
-  it('a mow next to a faster-looking leaf cleanup still gets a full efficiency ring', () => {
-    const m = mow();
-    const model = buildShareCardModel(m, ZONES, [m, leaf({ id: 'leaf', durationSeconds: 60 })]);
-    expect(model.efficiencyRing?.progress).toBe(1);
+  it('one bag reads bag', () => {
+    const model = buildShareCardModel(leaf({ clippingBags: 1 }), ZONES);
+    expect(model.heroValue).toBe('1');
+    expect(model.heroUnit).toBe('bag');
+  });
+
+  it('with no bags (or 0 bags, or malformed): LEAF CLEANUP TIME over the duration; sq ft, miles, temp', () => {
+    for (const clippingBags of [undefined, 0, Number.NaN, 'four' as unknown as number]) {
+      const model = buildShareCardModel(
+        leaf({ clippingBags, activity: ACTIVITY, weather: WEATHER }),
+        ZONES,
+      );
+      expect(model.eyebrow).toBe('LEAF CLEANUP TIME');
+      expect(model.heroValue).toBe('30:00');
+      expect(model.heroUnit).toBeNull();
+      expect(model.stats).toEqual([
+        { value: '5,000', label: 'sq ft' },
+        { value: '1.62', label: 'miles' },
+        { value: '72F', label: 'temp' },
+      ]);
+    }
+  });
+
+  it('never shows sq ft/min, and shows sq ft only when no bags were logged', () => {
+    const withBags = buildShareCardModel(leaf({ clippingBags: 2 }), ZONES);
+    expect(withBags.stats.map((c) => c.label)).toEqual(['time']);
+    const noBags = buildShareCardModel(leaf(), ZONES);
+    expect(noBags.stats.map((c) => c.label)).toEqual(['sq ft']);
+  });
+
+  it('a leaf cleanup with no method has no footer label; tools are never shown', () => {
+    expect(buildShareCardModel(leaf({ toolTypes: ['mower'] }), ZONES).footerLabel).toBeNull();
+  });
+
+  it('keeps the art: it is the lawn the work was done on', () => {
+    expect(buildShareCardModel(leaf({ clippingBags: 3 }), DRAWN).artZones).toHaveLength(2);
   });
 });

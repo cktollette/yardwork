@@ -30,7 +30,7 @@ describe('captureAndShare', () => {
   it('captures, hands the captured URI to the share sheet, then deletes it', async () => {
     captureRef.mockResolvedValue(URI);
 
-    await captureAndShare(ref);
+    await expect(captureAndShare(ref)).resolves.toBe(true);
 
     expect(captureRef).toHaveBeenCalledWith(
       ref,
@@ -44,28 +44,28 @@ describe('captureAndShare', () => {
     expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 
-  it('still deletes the temp file when sharing rejects (cancel/error), never throws', async () => {
+  it('still deletes the temp file when sharing rejects, reports false, never throws', async () => {
     captureRef.mockResolvedValue(URI);
     Sharing.shareAsync.mockRejectedValue(new Error('share failed'));
 
-    await expect(captureAndShare(ref)).resolves.toBeUndefined();
+    await expect(captureAndShare(ref)).resolves.toBe(false);
     expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 
   it('does not share and leaks nothing when the capture fails', async () => {
     captureRef.mockRejectedValue(new Error('capture failed'));
 
-    await expect(captureAndShare(ref)).resolves.toBeUndefined();
+    await expect(captureAndShare(ref)).resolves.toBe(false);
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
     expect(File).not.toHaveBeenCalled(); // no URI => nothing to clean up
     expect(mockDelete).not.toHaveBeenCalled();
   });
 
-  it('cleans up the captured file even when sharing is unavailable', async () => {
+  it('cleans up the captured file and reports false when sharing is unavailable', async () => {
     captureRef.mockResolvedValue(URI);
     Sharing.isAvailableAsync.mockResolvedValue(false);
 
-    await captureAndShare(ref);
+    await expect(captureAndShare(ref)).resolves.toBe(false);
 
     expect(Sharing.shareAsync).not.toHaveBeenCalled();
     expect(mockDelete).toHaveBeenCalledTimes(1);

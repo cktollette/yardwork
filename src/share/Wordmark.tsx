@@ -11,11 +11,15 @@ import type { StyleProp, ViewStyle } from 'react-native';
  * differ, so this is one component parameterized by `variant`:
  *   - 'gradient' (default): letterforms carry the light->dark green gradient,
  *     the tagline glyphs are solid dark green (#2e5e43). Used on the white card.
- *   - 'white': every shape is white. Used in the photo variant of MowShareCard,
- *     where the wordmark sits white and bottom-anchored over the scrim (D-082).
+ *   - 'white': every shape is white. Used on the photo share card, over the
+ *     scrim.
  *   - 'mark': the letterforms only, in one flat `color`. Same geometry with the
  *     viewBox cropped to 0 0 1080 194 and the tagline group dropped. Used as the
  *     Home header artwork, where the gradient is not allowed (functional chrome).
+ *
+ * `tagline` (default on, except for 'mark') keeps or drops the strapline. Without
+ * it the viewBox is cropped to the letterforms (0 0 1080 194), whatever the
+ * fill. The share card uses the gradient and white fills without a tagline.
  *
  * Gradient note: the source defines one linearGradient plus five xlink:href
  * references to it (same stops, slightly different coordinates). react-native-svg
@@ -113,6 +117,8 @@ type Props = {
   height?: number;
   /** Flat fill for the 'mark' variant. Ignored by the other variants. */
   color?: string;
+  /** Draw the strapline under the letters. Defaults to true, false for 'mark'. */
+  tagline?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
 };
@@ -122,12 +128,14 @@ export default function Wordmark({
   width = 520,
   height,
   color = STOP_DARK,
+  tagline,
   style,
   testID,
 }: Props) {
   const isWhite = variant === 'white';
   const isMark = variant === 'mark';
-  const viewBoxHeight = isMark ? MARK_VIEWBOX_HEIGHT : VIEWBOX_HEIGHT;
+  const showTagline = tagline ?? !isMark;
+  const viewBoxHeight = showTagline ? VIEWBOX_HEIGHT : MARK_VIEWBOX_HEIGHT;
   const renderedHeight = height ?? (width * viewBoxHeight) / VIEWBOX_WIDTH;
   const renderedWidth =
     height !== undefined ? (height * VIEWBOX_WIDTH) / viewBoxHeight : width;
@@ -165,7 +173,7 @@ export default function Wordmark({
         </Defs>
       )}
 
-      {!isMark && (
+      {showTagline && (
         <G>
           {TAGLINE_PATHS.map((d, i) => (
             <Path key={`tagline-${i}`} d={d} fill={taglineFill} />

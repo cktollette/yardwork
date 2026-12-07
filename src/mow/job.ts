@@ -83,15 +83,3 @@ export function leafCleanupBadgeLabels(record: JobRecord): string[] {
   if (!isLeafCleanup(record)) return [];
   return [LEAF_CLEANUP_LABEL, ...leafMethodsOf(record).map(leafMethodLabel)];
 }
-
-/**
- * One line for the share card, e.g. "Leaf cleanup - Sweeper, Blower", or just
- * "Leaf cleanup" with no method recorded. null for a mow.
- */
-export function leafCleanupSummary(record: JobRecord): string | null {
-  if (!isLeafCleanup(record)) return null;
-  const methods = leafMethodsOf(record).map(leafMethodLabel);
-  return methods.length > 0
-    ? `${LEAF_CLEANUP_LABEL} - ${methods.join(', ')}`
-    : LEAF_CLEANUP_LABEL;
-}
