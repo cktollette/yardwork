@@ -1,4 +1,5 @@
 import { coveredAreaSqFt } from '../lawn/zones';
+import { bagsFilled } from './bags';
 import {
   formatDuration,
   formatMonthHeading,
@@ -27,7 +28,10 @@ export interface LogCardModel {
   heading: string;
   /** "Leaf cleanup" for a leaf cleanup; null for a mow (a mow needs no label). */
   jobLabel: string | null;
-  /** Time always; sq ft and miles only when their data exists. */
+  /**
+   * Time always; then sq ft (a mow) or bags (a leaf cleanup that filled some,
+   * else its sq ft); then miles. Each only when its data exists.
+   */
   stats: LogStat[];
   /** The After photo, or null. */
   photoUri: string | null;
@@ -105,8 +109,14 @@ export function buildLogCard(mow: Mow, zones: Pick<Zone, 'id' | 'areaSqFt'>[]): 
   const leaf = isLeafCleanup(mow);
 
   const stats: LogStat[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
+  // The middle stat is activity-aware (D-100): a mow shows the area it covered,
+  // a leaf cleanup shows the bags it filled. A leaf cleanup with no bags (none
+  // recorded, or a recorded zero: mulched in place) falls back to the area, and
+  // with neither the stat is omitted, never dashed.
+  const bags = leaf ? bagsFilled(mow.clippingBags) : null;
   const area = coveredAreaSqFt(mow.zoneIds, zones);
-  if (area > 0) stats.push({ value: formatThousands(area), label: 'sq ft' });
+  if (bags !== null) stats.push({ value: String(bags), label: bags === 1 ? 'bag' : 'bags' });
+  else if (area > 0) stats.push({ value: formatThousands(area), label: 'sq ft' });
   const miles = mow.activity?.distanceMi;
   if (isFiniteNumber(miles)) stats.push({ value: miles.toFixed(2), label: 'miles' });
 

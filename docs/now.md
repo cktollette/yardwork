@@ -9,39 +9,11 @@ answered. Tracks run in parallel in separate daily sessions; stay inside your tr
 App track sessions run three times a day (5:41, 13:41, 21:41 Central) as of 2026-12-02, at Kent's
 request, to move the redesign faster. One item per run.
 
-SATURDAY BUILD PUSH (Kent, 2026-12-03): "wait til Saturday but let's add as much as possible to
-the Saturday build." Until the scheduled build on Saturday 2026-12-05 13:17 UTC:
-- Do not trigger a build by hand. Saturday's run is the build.
-- A run may take a second item when the first is merged with green CI and a clean review. The
-  review and test rules do not loosen: nothing merges half-built to make the build.
-- Order for this push: the native batch is done (PRs #104 and #107; analytics turned out to need
-  no native module, D-097), phase 3 merged 2026-12-03 and phase 4 merged 2026-12-04. Item 1
-  below builds on the phase 5 share card, so phase 5 (item 2) may go first, as item 1 says.
-- Stop merging app files after the Friday 21:41 Central run, so Saturday's build is what was
-  reviewed, not what was mid-flight.
-- Every merged item gets its device checks listed below under "Shipped since the last digest",
-  most risky first: Kent has about 15 minutes for the whole build.
-- This block expires with Saturday's build. The first run after it deletes the block and goes
-  back to one item per run.
-
 TestFlight builds: `.github/workflows/testflight.yml`. Runs Saturdays 13:17 UTC when app files
 changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-0. Leaf cleanup stats on the Log card and share card. Kent, 2026-12-06 (D-100), from his first
-   leaf cleanup (4 bags entered, shown nowhere but Mow detail). Track/Prove, v1, S.
-   - Log card: the third stat is activity-aware. Mow keeps time, sq ft, miles. Leaf cleanup shows
-     time, bags, miles. No bags logged: fall back to sq ft (omit, never dash).
-   - Steps stay on Mow detail only. Do not add a steps stat to the card (same signal as miles).
-   - Share card (lands with phase 5, item 2): for a leaf cleanup with bags, bags are the hero
-     (`LEAVES BAGGED`, `4 bags`); the redesigned card has no ring. Layout, cells, and the
-     no-bags case are in `docs/design/redesign.md`, Share card (frames 62:516, 62:582).
-   - Bug: `clippingBags` is stored and shown on Mow detail (`mowDetailModel.ts`) but the Log card
-     and `shareCardModel.ts` never read it. Test that a leaf cleanup with bags renders them.
-   - Bug: on the photo share card the KLIPPA wordmark overlaps the last stats row (Tools). Seen on
-     device, 2026-12-06. Fix in phase 5 if it reaches the share card first; flag as a device check.
-     The spec's photo card fixes it by layout: one in-flow column, no tools line (Share card).
 1. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
@@ -64,6 +36,17 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    small fixes to phases 1 to 4: LawnArt name tag placement, which answers the L-shaped zone
    question; bags on Mow saved for a leaf cleanup; a confirm before a job change drops height
    of cut and tools; `Longest 0 weeks`; the tab bar under Reduce Transparency).
+   Also lands here, the share card half of D-100 (Kent, 2026-12-06; the Log card half merged
+   2026-12-07):
+   - For a leaf cleanup with bags, bags are the hero (`LEAVES BAGGED`, `4 bags`); the redesigned
+     card has no ring. Layout, cells, and the no-bags case are in `docs/design/redesign.md`,
+     Share card (frames 62:516, 62:582). `shareCardModel.ts` still never reads `clippingBags`:
+     read it through `bagsFilled` in `src/mow/bags.ts` (at least one bag counts as bags, the
+     Log card's rule, D-100) unless the spec's no-bags case says otherwise, and test that a
+     leaf cleanup with bags renders them. No steps on the card.
+   - Bug: on the photo share card the KLIPPA wordmark overlaps the last stats row (Tools). Seen
+     on device, 2026-12-06. The spec's photo card fixes it by layout: one in-flow column, no
+     tools line (Share card). Flag it as a device check.
 3. Automated UI smoke flows so screenshots can go in the digest.
 4. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
@@ -108,14 +91,31 @@ analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f6
 confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
 18 and 19 (`Application Opened` 8, `$screen` 23, `mow_saved` 1, one install, no `$ip` or
 `$geoip_*` on any event, no `$exception`). The PostHog check asked for below is done; person
-profiles were not checked. Nothing in app files has merged since build 19.
+profiles were not checked by the digest session; the app track run of 2026-12-07 found
+`$process_person_profile: false` on every event and no person profile from those builds (a
+narrow search, not proof). The project also receives another product's web events, so always
+filter on `$lib` = `klippa-app`.
+
+Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
+run the workflow by hand):
+
+- Leaf bags on the Log card (D-100, Kent's ask of 2026-12-06). SMALL UI CHANGE. A leaf cleanup's
+  card now reads time, bags, miles (`4 bags`, `1 bag`) where it used to read time, sq ft, miles.
+  A mow is unchanged and keeps sq ft even when it bagged clippings. A leaf cleanup with no bags
+  falls back to sq ft, and with no lawn drawn either the stat is left out. No steps stat was
+  added. Model only (`buildLogCard`); no layout or storage change. Verified by types, 1235 unit
+  tests, CI, and an independent review. Never run on a phone. Check on device (low risk): the
+  Log card for the 2026-12-06 leaf cleanup shows `4 bags` after the time.
+  One choice to know about: a leaf cleanup saved with the stepper at `0` bags (mulched in
+  place) shows sq ft, not `0 bags`. Mow detail still shows the recorded `0 bags`.
+  Not done yet: the share card half of D-100 and the wordmark overlap bug land with phase 5.
+
 Earlier: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 and 2. Build 16
 (phase 1 only) was queued an hour earlier. Whether either landed is unverified from here:
 https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/601bc97a-41ff-4844-b56b-b8ddb747902a
 Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed.
 
-Shipped since the last digest (merged 2026-12-03 and 2026-12-04, NOT in a TestFlight build yet;
-the next build is Saturday's, or run the workflow by hand):
+Shipped since the last digest (in builds 18 and 19):
 
 - Redesign phase 4, Statistics, Profile, location sheet, Lawn (D-099). RISKY UI CHANGE, look at
   this first: three screens and one sheet are rebuilt. Statistics opens on a `LAST 12 WEEKS` card:

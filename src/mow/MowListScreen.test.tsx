@@ -217,6 +217,15 @@ describe('MowListScreen - leaf cleanup', () => {
     expect(all.filter((t) => t === 'Leaf cleanup')).toHaveLength(1);
   });
 
+  it('shows the bags a leaf cleanup filled as a stat (D-100)', async () => {
+    mowRepository.listMows.mockResolvedValue([mow({ job: 'leaf_cleanup', clippingBags: 4 })]);
+    const tree = await renderList();
+    const all = texts(hosts(tree, 'log-card')[0]);
+    expect(all).toContain('4');
+    expect(all).toContain('bags');
+    expect(all).not.toContain('sq ft');
+  });
+
   it('a mow carries no job label', async () => {
     mowRepository.listMows.mockResolvedValue([mow({ toolTypes: ['blower'] })]);
     const tree = await renderList();

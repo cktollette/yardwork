@@ -5,6 +5,7 @@ import {
   formatBags,
   mostRecentBags,
   stepBags,
+  bagsFilled,
 } from './bags';
 
 describe('clampBags', () => {
@@ -74,5 +75,21 @@ describe('mostRecentBags (seed-on-tap source)', () => {
   it('treats a recorded 0 as a real value, not "unset"', () => {
     // The truthiness trap: 0 is a legitimate recorded count.
     expect(mostRecentBags([{ clippingBags: 0 }])).toBe(0);
+  });
+});
+
+describe('bagsFilled', () => {
+  it('returns a count of one or more', () => {
+    expect(bagsFilled(1)).toBe(1);
+    expect(bagsFilled(4)).toBe(4);
+  });
+  it('rounds and clamps to the recordable range', () => {
+    expect(bagsFilled(3.6)).toBe(4);
+    expect(bagsFilled(99)).toBe(20);
+  });
+  it('is null for zero, absent, and malformed values', () => {
+    for (const bad of [0, 0.4, -2, undefined, null, NaN, Infinity, '4']) {
+      expect(bagsFilled(bad)).toBeNull();
+    }
   });
 });
