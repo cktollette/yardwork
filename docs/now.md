@@ -385,20 +385,6 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
   take a few days to process it. Shown 2026-12-07.
-- App Privacy answers in App Store Connect, when the analytics build ships (not before, the label
-  must match the binary). Approved 2026-12-02 (D-093). Steps: App Store Connect > Klippa > App
-  Privacy > Edit. Data types: Usage Data > Product Interaction, and Diagnostics > Crash Data. For
-  each: purpose Analytics (Crash Data also App Functionality), linked to the user: No, used for
-  tracking: No. Confirmed against what the app sends (PR for D-097, 2026-12-03): those two types
-  cover every event. Add one more to be safe: Identifiers > Device ID, purpose Analytics, linked
-  to the user: No, used for tracking: No. Reason: events carry a random per-install ID, and
-  Apple's label counts an app-generated install ID as a device-level ID. Do NOT tick Location
-  (GeoIP is off and no coordinate is sent), Contact Info, User Content, or Health and Fitness.
-  When: after build 18 (Saturday 2026-12-05) is in TestFlight. TestFlight does not show the
-  label, so this blocks nothing until App Store submission. Shown 2026-12-07.
-  Due now: builds 18 and 19 are on Kent's phone (see Latest TestFlight build).
-  Kent started this on 2026-12-07 with the steps from the digest session. Not confirmed done:
-  remove this item when he says so.
 - PostHog key for crash symbolication (App track item 9), approved 2026-12-07. Not handed to
   Kent yet: goes in the next digest. Steps: (1) PostHog > Settings > Personal API keys > Create
   personal API key, label `klippa-sourcemaps`, scoped to the Klippa project only, scope Error
@@ -406,6 +392,11 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
   PostHog's source map docs before Kent does this). (2) expo.dev > yardwork > Environment
   variables > add `POSTHOG_CLI_TOKEN` with that key, visibility Secret, environment production.
   Do not paste the key into chat, an issue, or the repo.
+
+Done by Kent: App Privacy label published in App Store Connect on 2026-12-07 (D-093): Device ID,
+Product Interaction, Crash Data, each not linked to the user and not used for tracking. Any
+change to what the app sends (for example `expo-device` for the iPhone model) needs the label
+updated to match before App Store submission.
 
 ## Spend this month (limit: $50 without asking)
 
