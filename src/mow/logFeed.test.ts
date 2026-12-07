@@ -154,6 +154,81 @@ describe('buildLogCard', () => {
     expect(card.accessibilityLabel.startsWith('Leaf cleanup, ')).toBe(true);
   });
 
+  describe('activity-aware middle stat (D-100)', () => {
+    const leaf = (overrides: Partial<Mow> = {}) =>
+      mow({ job: 'leaf_cleanup', zoneIds: ['front', 'back'], activity: ACTIVITY, ...overrides });
+    const stats = (m: Mow) => buildLogCard(m, ZONES).stats;
+
+    it('a leaf cleanup with bags shows time, bags, miles', () => {
+      expect(stats(leaf({ clippingBags: 4 }))).toEqual([
+        { value: '42:18', label: 'time' },
+        { value: '4', label: 'bags' },
+        { value: '1.62', label: 'miles' },
+      ]);
+    });
+
+    it('shows bags with no lawn drawn and with no activity', () => {
+      expect(buildLogCard(leaf({ clippingBags: 4 }), []).stats.map((s) => s.label)).toEqual([
+        'time',
+        'bags',
+        'miles',
+      ]);
+      expect(stats(leaf({ clippingBags: 4, activity: undefined })).map((s) => s.label)).toEqual([
+        'time',
+        'bags',
+      ]);
+    });
+
+    it('one bag is singular', () => {
+      expect(stats(leaf({ clippingBags: 1 }))[1]).toEqual({ value: '1', label: 'bag' });
+    });
+
+    it('speaks the bags in the card label', () => {
+      expect(buildLogCard(leaf({ clippingBags: 4 }), ZONES).accessibilityLabel).toBe(
+        'Leaf cleanup, NOV 28, SATURDAY, 42:18 time, 4 bags, 1.62 miles',
+      );
+    });
+
+    it('a leaf cleanup with no bags falls back to sq ft', () => {
+      expect(stats(leaf()).map((s) => s.label)).toEqual(['time', 'sq ft', 'miles']);
+      // A recorded zero (mulched in place) is not a stat worth showing.
+      expect(stats(leaf({ clippingBags: 0 })).map((s) => s.label)).toEqual(['time', 'sq ft', 'miles']);
+    });
+
+    it('a leaf cleanup with neither bags nor area omits the stat, never a dash', () => {
+      // No lawn drawn, so there is no area to fall back to.
+      const card = buildLogCard(leaf(), []);
+      expect(card.stats).toEqual([
+        { value: '42:18', label: 'time' },
+        { value: '1.62', label: 'miles' },
+      ]);
+    });
+
+    it('a mow keeps sq ft even when it bagged clippings', () => {
+      const card = buildLogCard(
+        mow({ zoneIds: ['front', 'back'], activity: ACTIVITY, clippingBags: 3 }),
+        ZONES,
+      );
+      expect(card.stats.map((s) => s.label)).toEqual(['time', 'sq ft', 'miles']);
+    });
+
+    it('never adds a steps stat', () => {
+      expect(stats(leaf({ clippingBags: 4 })).some((s) => /step/.test(s.label))).toBe(false);
+    });
+
+    it('drops a malformed bag count and clamps an out-of-range one', () => {
+      for (const bad of [NaN, Infinity, '4', null, -2]) {
+        expect(stats(leaf({ clippingBags: bad as never })).map((s) => s.label)).toEqual([
+          'time',
+          'sq ft',
+          'miles',
+        ]);
+      }
+      expect(stats(leaf({ clippingBags: 3.6 }))[1]).toEqual({ value: '4', label: 'bags' });
+      expect(stats(leaf({ clippingBags: 99 }))[1]).toEqual({ value: '20', label: 'bags' });
+    });
+  });
+
   it('tolerates malformed values by dropping them', () => {
     const card = buildLogCard(
       mow({

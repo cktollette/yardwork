@@ -65,3 +65,17 @@ export function mostRecentBags(mows: BagsMow[]): number | undefined {
   }
   return undefined;
 }
+
+/**
+ * The bag count worth showing as a headline stat (Log card, share card): a
+ * whole number of at least one, clamped to the recordable range. Anything else
+ * (absent, zero, malformed) is null, so the caller falls back to another stat
+ * instead of showing `0 bags` or a filler. Read tolerantly: takes `unknown`
+ * because it runs on stored records. Mow detail shows a recorded zero; this
+ * rule is only for the places with room for one stat.
+ */
+export function bagsFilled(raw: unknown): number | null {
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return null;
+  const count = clampBags(raw);
+  return count >= 1 ? count : null;
+}

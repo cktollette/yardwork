@@ -84,6 +84,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   bags where a mow shows sq ft, and bags is the leaf cleanup share card hero. Alternative
   rejected: adding steps and bags as extra stats on every card; steps and miles are one signal,
   and sq ft is the same number every leaf cleanup. Steps stay on Mow detail. Reversible: cheap.
+  Added 2026-12-07: "bags" means at least one. A leaf cleanup saved with `0` bags (mulched in
+  place) falls back to sq ft on the card; alternative rejected: showing `0 bags` as a headline
+  stat. Mow detail still shows the recorded zero. One rule, `bagsFilled` in `src/mow/bags.ts`.
 - **D-101** (2026-12-07, Kent): Marketplace and Remote consulting move from v3 to Never. Both
   need payments between users, which the guardrails rule out. Shown in the 2026-12-07 digest and
   cut the same day. Alternative rejected: keeping them parked at v3. Reversible: cheap.
