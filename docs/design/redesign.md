@@ -4,13 +4,19 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-07 (design track): the spec now matches what phases 1 to 4 shipped, covers leaf
+cleanup (D-096, D-100) on every screen that shows a session, and specifies phase 5 (share card,
+Garage, equipment form, lawn drawing) state by state. Where a built screen and this file
+disagree, this file wins and the difference is listed under "Corrections to built screens".
+
 Figma (editable, variables bound): https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY
 
 - Page `00 Components`: TabBar (51:138), Header/Wordmark (51:139), Header/Title (51:149),
   Header/Large (51:155), Button/Primary (51:158), Button/Secondary (51:161), Button/Text (51:164),
   LawnArt (57:38).
 - Page `03 Home states`: section 50:478.
-- Page `04 App screens`: sections 56:498, 56:499, 56:500, 58:316, 59:418, 60:435.
+- Page `04 App screens`: sections 56:498, 56:499, 56:500, 58:316, 59:418, 60:435, and 62:439
+  (phase 5 states and leaf cleanup, added 2026-12-07).
 - Pages `01 Review` and `02 Explorations` are the September record. Do not edit them.
 
 Frames are 393 x 852 and set in Inter because SF Pro does not render in Figma. The app keeps the
@@ -47,6 +53,14 @@ Change in `src/theme/colors.ts`:
 | `outline` (new) | `#D1D0D2` | outline pills, unselected chips, secondary button edge |
 | `stripeLight` (new) | `#94C9AB` | light stripe in LawnArt (dark stripe is `greenLight`) |
 | `lawnFill` (new) | `#B9C7C0` | flat lawn outline fill (Profile avatar) |
+| `placeholderStroke` (phase 4) | `#8B888F` | dashed outline of something not drawn yet (empty Lawn hero) |
+| `chartBarPast` (phase 4) | `#B0C2B8` | an earlier week's bar on the 12 week chart (`primary` at 38 percent, flattened over white) |
+| `tabBarSurface` (PR #107) | white at 72 percent | the wash over the tab bar blur, and over nothing else |
+| `photoControl` (phase 3) | `ink` at 60 percent | trough of a control laid over a photo (Before / After toggle) |
+| `mapChrome` (phase 5, new) | `#FFFFFF` | floating controls and the ring line over the satellite map on Lawn drawing |
+| `onPhoto` (phase 5, new) | `#FFFFFF` | text and the wordmark on the photo share card |
+| `onPhotoSecondary` (phase 5, new) | white at 85 percent | labels on the photo share card |
+| `photoScrim` (phase 5, new) | black at 35 percent | the dim over the After photo on the share card |
 
 Unchanged: `ink`, `primary`, `greenLight`, `primaryPressed`, `textSecondary`, `textMuted`,
 `destructive`, `scrim`. `border` loses its consumers as screens migrate; delete it when the last
@@ -56,6 +70,10 @@ one goes. One token, one job: do not reuse `track` for hairlines even though the
 Type scale additions in `src/theme/typography.ts`: `eyebrow` 13 (regular, uppercase,
 letterSpacing 1), `statValue` 22, `heroValue` 40, `detailValue` 48, `timer` 88, `largeTitle` 30.
 Settle `timer` and `largeTitle` on a physical device before merging the phase that uses them.
+Added as built: `feedValue` 20, `sheetTitle` 24, `celebrationTitle` 32 (phases 2 and 3);
+`chartHeadline` 26, `profileName` 26, `chartSideValue` 17, `zoneName` 17, `lawnTotal` 32 (phase 4).
+All stand. The share card has its own scale (see Share card); those sizes are canvas pixels,
+not points, and stay local to the card.
 
 Radii: cards `radii.lg` (12), buttons and inputs `radii.md` (10), pills and chips `radii.pill`.
 Screen padding `spacing.lg` (16). Card padding 20. Gap between cards 16 (12 on Log and Lawn).
@@ -87,13 +105,36 @@ Screen padding `spacing.lg` (16). Card padding 20. Gap between cards 16 (12 on L
   `react-native-svg`: house, person, striped disc (Mow), two stacked cards (Log), lawn polygon.
   Active tab: `primaryTint` capsule, `primary` icon and semibold label. Inactive: `ink` icon and
   medium label, not grey. The Mow disc is always `primary` with `stripeLight` stripes. Labels 11.
-  The raised center MOW button is retired. Phase 1 ships the pill at 96 percent white with a soft
-  shadow; the 72 percent white over a 26 pt blur arrives with `expo-blur` in the native batch.
-  A floating bar takes no layout space: every tab screen needs bottom padding of about 110.
+  The raised center MOW button is retired. Surface (shipped in PR #107): a blur of whatever
+  scrolls beneath the bar (`expo-blur`, `tint="light"`) under the `tabBarSurface` wash, with the
+  `shadows.tabBar` shadow. The blur and wash sit in their own clipped layer so the pill keeps
+  its shadow. `TAB_BAR_BLUR_INTENSITY` is 60, a starting value for the drawn 26 pt blur: it is
+  tuned from Kent's device notes, in steps of 10, and nowhere else. The test is that an 11 pt
+  label stays readable over an After photo and over an `ink` row. With Reduce Transparency on,
+  the bar must read as solid white; if iOS does not swap the blur for a fill by itself, read
+  `AccessibilityInfo.isReduceTransparencyEnabled` and drop the blur for `surface`.
+  A floating bar takes no layout space: every tab screen pads its content by
+  `useTabBarClearance()` (110, plus 62 while the in-progress banner shows).
 - **LawnArt**: the user's zones drawn from their stored vertices, filled with 45 degree mowing
   stripes (`stripeLight` base, `greenLight` bands) and a 2 px `primary` outline. Build with
   `react-native-svg` using a `ClipPath` per zone. Normalize the polygon to the box with uniform
   scale and padding; never distort. No lawn drawn means no LawnArt (see each screen's fallback).
+  Built on one 320 wide box, 12 padding, 9 px stripe bands.
+  Name tags (Lawn hero only): white pill, 11 semibold `ink`, padding 9 x 3, one line, cut with
+  an ellipsis at 132 wide. Placement, in this order:
+  1. Anchor. The tag is centered on the point inside the zone that is farthest from its edges
+     (the pole of inaccessibility), not on the middle of the bounding box. On a rectangle the
+     two are the same point; on an L, a U, or a zone wrapped around a house the tag lands on
+     grass in the widest part. Find it with a grid search over the fitted polygon: sample a 24
+     x 24 grid over the bounding box, keep the points inside the ring, take the one with the
+     largest distance to the nearest edge. A pure function in `lawnArtGeometry.ts`, no
+     dependency.
+  2. Clamp. Shift the tag so its whole box sits at least 6 inside the panel on every side.
+  3. Collide. Place tags from the largest zone to the smallest. A tag whose box would overlap
+     one already placed is not drawn. Nothing is lost: every zone's name is on its card
+     directly below.
+  A zone too small to hold its tag still gets one (the tag may overhang the outline; that
+  reads as a label, which it is).
 - **StreakRing**: number inside a ring. Binary: a full gradient ring when the current week has a
   mow, an empty `track` ring when it does not. No partial arcs, no denominator.
 - **Sheet**: `surface`, top radius 24, grabber 36 x 5 in `track`, padding 24, over `scrim`.
@@ -153,7 +194,11 @@ the button: `Tap Finish, then Save.` Button `Got it`.
 Header/Title `Save mow`. Cards in order:
 
 1. Summary: eyebrow `NOV 28 - SATURDAY`, duration 40 bold, meta `Whole lawn - 6,200 sq ft`
-   (or the selected zone names; area dropped with no lawn).
+   (or the selected zone names; area dropped with no lawn). Under the meta line, 16 below it,
+   the Job chips: `Mow` (default) and `Leaf cleanup`, single choice, the shared Chip. The
+   summary card is the right home: the job is what the session was, not an optional detail,
+   and it changes every card below it. No label over the chips; the two words explain
+   themselves.
 2. Photos: `Before` and `After` tiles side by side, 132 tall. Empty tile is `background` with
    `+` and `Add before` or `Add after`. Filled tile shows the photo with a white tag. Caption:
    `Your After photo becomes the background of your share card.`
@@ -163,6 +208,22 @@ Header/Title `Save mow`. Cards in order:
 
 Then `Save mow` (primary) and `Discard` (text). All existing validation, alerts, prefills, and the
 short-mow confirm are unchanged.
+
+Leaf cleanup (job chip set to `Leaf cleanup`, D-096). The same three cards, with these changes
+and no others:
+
+| Row | Mow | Leaf cleanup |
+|---|---|---|
+| Height of cut | shown | not shown |
+| Bags | `Clippings bags` | `Leaf bags` |
+| Tools | `Tools` chips | `Method` chips: `Sweeper`, `Blower`, `Mulching mower`, any number |
+| Notes accessibility label | `Mow notes` | `Leaf cleanup notes` |
+| Button | `Save mow` | `Save leaf cleanup` |
+| Save failure alert | `Could not save mow` | `Could not save leaf cleanup` |
+
+Switching the chip back to `Mow` restores the mow rows with whatever was entered before the
+switch; nothing typed is thrown away until save. Saving state: the button reads `Saving...`
+and both buttons are disabled.
 
 ### Mow saved (58:317) - new step, approved
 
@@ -176,6 +237,13 @@ card with a 3-cell StatRow (time, sq ft, miles; a cell is omitted when its data 
   3 earlier mows have a pace, and this mow's sq ft/min beats all of them. Reuse the share card's
   best-rate calculation.
 - The third-mow "Trace your lawn?" nudge, when due, is shown from `Done`, not on top of this screen.
+- Leaf cleanup: title `Leaf cleanup saved`, button `Share leaf cleanup`, no best-pace pill. The
+  StatRow follows the activity-aware rule (D-100, extended here from the Log card so the two
+  agree): time, bags, miles. With no bags logged the middle cell falls back to sq ft.
+- When the current streak is still 0 after the save (an old-dated session, such as a recovered
+  one): the ring is the empty `track` ring with `0`, and the copy reads `Logged. Mow this week
+  to start a streak.` (`Logged. Log a session this week to start a streak.` after a leaf
+  cleanup).
 
 ### Mow detail (55:81, no photo 58:345)
 
@@ -192,9 +260,41 @@ Header/Title with the mow date and `Edit`. Read view:
    are dropped.
 4. `Share mow` (primary).
 
-`Edit` opens the existing edit form restyled like Save mow (date, time, duration, then the same
-optional details) with `Save changes` and a red text action `Delete mow`. No frame is drawn for
-it; follow Save mow.
+One photo only: no toggle. The photo carries a white tag, `Before` or `After`, in the corner
+where the toggle would sit. The toggle itself is a `photoControl` trough, radius pill, with a
+`surface` selected segment and white unselected text.
+
+Leaf cleanup: eyebrow `LEAF CLEANUP TIME`; the first StatRow has sq ft only (a leaf cleanup
+has no pace and no height of cut); the second reads steps, miles, bags; the Details row is
+`Method`, not `Tools`; the button is `Share leaf cleanup`. The header title is the date either
+way.
+
+Not found (deleted elsewhere): centered `This mow is no longer in your log.` and a text button
+`Back`. Share failure: Alert `Could not open the share card` / `Please try again.`
+
+### Mow edit (route `MowEdit`, no frame; built in phase 3, D-098)
+
+Header/Title `Edit mow` or `Edit leaf cleanup`. `Edit` on Mow detail pushes it; a save pops back
+to the read view, a delete pops both and lands on the Log. Cards in order:
+
+1. `WHEN` (eyebrow), four rows divided by hairlines, label left and control right: `Date`
+   (native compact date picker), `Start time` (native compact time picker), `Duration` (a
+   numeric field, placeholder `40`, followed by `min`), `Job` (the `Mow` / `Leaf cleanup`
+   chips).
+2. Photos: the Save mow tiles and caption.
+3. `OPTIONAL DETAILS`: the Save mow rows, with the leaf cleanup swaps from the Save mow table.
+
+Then `Save changes` (primary; `Saving...` while busy) and `Delete mow` or `Delete leaf cleanup`
+(text button in `destructive`). Delete confirm: `Delete this mow?` / `This permanently removes
+it from your log.` / `Keep` / `Delete`. Validation alerts: `Check the date` and `Check the
+duration`, form left open. A failed write is an Alert with the form left open. Weather and
+steps are not editable and do not appear here.
+
+Changing `Job` from `Mow` to `Leaf cleanup` on a saved mow removes its height of cut and tools
+when saved. That is a silent loss today. Add a confirm on save when either is set: `Change to
+leaf cleanup?` / `This removes the height of cut and tools saved on this mow.` / `Keep as mow`
+/ `Change`. No confirm in the other direction (bags are kept, and the methods are three taps
+to re-enter).
 
 ### Log (55:156, empty 55:281)
 
@@ -203,7 +303,23 @@ Feed card: eyebrow `NOV 28 - SATURDAY`; three stats (20 bold value, 12 label): t
 (omit a stat with no data); After photo 150 tall when present; a pill row (HOC, temp, tools); one
 line of notes when present. No `No notes` filler. Tapping opens Mow detail.
 
-Empty: `No mows yet`, `Start the timer to log your first mow.`, `Start mow` (primary).
+The third stat is activity-aware (D-100). A mow shows time, sq ft, miles. A leaf cleanup shows
+time, bags (`4` over `bags`, `1` over `bag`), miles. A leaf cleanup with no bags logged falls
+back to sq ft. A stat with no data is omitted, never a dash. Steps never appear on the card
+(steps and miles are one signal); they stay on Mow detail.
+
+Leaf cleanup card: the eyebrow line carries `LEAF CLEANUP` at its right end, same eyebrow
+style. The pill row is temp, then its methods (`Sweeper`, `Blower`, `Mulching mower`). No HOC
+pill.
+
+Month count: `4 mows`, `1 mow`, `3 mows - 1 leaf cleanup`, `2 leaf cleanups` (a month with
+only leaf cleanups names only them).
+
+A card whose photo file is missing drops the photo slot; it never draws an empty block.
+
+Empty: `No mows yet`, `Start the timer to log your first mow.`, `Start mow` (primary). While a
+mow is running or paused the button is hidden (the banner already carries the session), as on
+Home. Error: ErrorState centered, tab bar stays.
 
 ### Statistics (56:145, new user 56:225)
 
@@ -214,12 +330,21 @@ Header/Title `Statistics`.
    (Monday based, the same weeks the streak uses), 4 px rounded tops, 6 px gaps. The current week
    is `primary`; earlier weeks are `primary` at 38 percent; a week with no mow is a 3 px `track`
    stub. Axis labels: the first week's date on the left, `This week` on the right. One series, no
-   legend, no gridlines. Build with `react-native-svg`.
+   legend, no gridlines. Built as flex views, not SVG (D-099): same picture, no measuring
+   pass, and the 4 px tops do not stretch. Earlier weeks use the `chartBarPast` token. A bar
+   is at least 6 tall when its week has any time. The chart counts every session, leaf
+   cleanups included, so it always agrees with the streak above it; the unit stays `min`.
+   With no sessions at all the headline reads `0 week streak`, the sub line is omitted (not
+   `Longest 0 weeks`), and the right side reads `0 min` over `this week`.
 2. `LIFETIME`: mows, hours; sq ft mowed, sq ft/min. Without a lawn the second row is replaced by
    `Draw your lawn to unlock area and efficiency.` and a Secondary button `Draw your lawn`.
 3. `HABITS`: days between mows, mows / week (30d); average HOC, most-used tool with `most used -
    23 mows`. While gated: a 3 segment progress bar, `1 of 3 mows`, and the existing hint copy.
-   Each gate keeps today's threshold.
+   Each gate keeps today's threshold. Below 3 mows the card is one gate with the hint `Log 2
+   more mows to unlock averages.` (frame 56:225's longer line is wrong: it promises average
+   HOC and most-used tool, which a third mow does not deliver). From 3 mows, average HOC and
+   most-used tool each keep their own gate until 3 mows carry the field: `1 of 3 mows with a
+   height of cut`, `0 of 3 mows with a tool`. The runner-up tool row is gone for good.
 4. Lawn row: `LAWN AREA` `6,200 sq ft` with `Manage zones` (to the Lawn tab).
 
 ### Profile (56:284)
@@ -229,7 +354,16 @@ edge; a plain circle with no lawn), name 26 bold, the location line with an `Edi
 opens the location sheet (60:510). A 4 cell StatRow on the ground between hairlines: mows, hours,
 wk streak, miles (miles omitted without activity, with today's hint under the row). A list card:
 Statistics, Mows, My Lawn, Garage with today's live subtitles (fix `1 mows`). A second card: `Send
-feedback`.
+feedback`. Rows are the shared `ListRow` (title, subtitle, drawn chevron), also used for the
+Lawn garage row.
+
+Location sheet (60:510): the shared Sheet with the line `Shown on your profile. Never tracked.`
+under its title, `background` filled fields (radius 10, no border) for Country, State or
+Region, and City, and the USDA hardiness zones as one row of chips that scrolls sideways and
+opens scrolled to the saved zone. `Clear` (text, `textSecondary`) sits beside Country and
+beside State when each has a value; the frame has none, and without it a country cannot be
+unset. `Save` (primary; `Saving...`), `Cancel` (text). A failed save is an Alert with the
+sheet left open.
 
 ### Lawn (56:378, empty 56:449)
 
@@ -240,33 +374,244 @@ area on the first line; grass type pill on the left and `Retrace` (primary) and 
 piece count. Editing the zone name and grass type happens by tapping the card; keep today's
 inline controls inside it.
 
-Empty: dashed zone outlines in the panel, `Draw your lawn`, the existing explainer, and a primary
-`Draw your lawn`. The garage row stays.
+Zone editor (inside the card, under a `hairlineOnSurface` rule): eyebrow `NAME` over a
+`background` filled field, then eyebrow `GRASS TYPE (OPTIONAL)` over the grass type chips.
+Tapping the name line again saves and closes; clearing the field closes without renaming. A
+zone with no grass type shows the text link `Add grass type` in `primary` where the pill goes.
+A rename, grass type, or delete that fails to save says so in an Alert and leaves the editor
+open.
 
-### Lawn drawing (59:469)
+Empty: dashed zone outlines in the panel (`placeholderStroke`), `Draw your lawn`, the existing
+explainer, and a primary `Draw your lawn`. The garage row stays. Error: ErrorState, tab bar stays.
 
-Map unchanged. Chrome becomes floating white controls with the tab bar's shadow: `Cancel` pill top
-left, status pill top right (`6,200 sq ft` bold plus `6 points`), and a 369 x 64 bottom bar with
-`Edit points`, `Redraw`, and a `primary` capsule `Save lawn`. While drawing the bar holds `Draw`,
-`Undo`, and `Done` in the same slots. The polygon keeps a white 3 px outline and white handles.
-Never change a `ShapeSource` id across a state transition.
+### Lawn drawing (closed 59:469; ready to draw 62:440, drawing 62:465, Edit points on 62:493)
 
-### Garage (59:419) and equipment form (60:436)
+Full-screen satellite map, no header, no tab bar. The map, the gesture model, the camera rules,
+and the single `ShapeSource` are unchanged: never change a `ShapeSource` id across a state
+transition. Only the chrome changes. Today it is dark scrim pills and three loose buttons; it
+becomes three floating white controls that share the tab bar's shape and shadow.
 
-Garage: Header/Title. Eyebrow per type, one card per piece (name, `Brand Model` when a nickname
-is set, pills for power source and drive type, chevron), then `Add equipment` (primary).
-Form: one card with Segmented `Type`, `Brand` input plus wrapping brand chips, `Model`,
-`Nickname`, Segmented `Power source`, Segmented `Drive type` (mowers only), then `Save equipment`.
-Edit mode adds the red text action `Delete equipment`.
+Chrome, all `mapChrome` fill with `shadows.tabBar`, no border, no blur (text must hold over any
+satellite tile):
 
-### Share card (58:457, with photo 60:553)
+- **Cancel pill**, top left: 12 from the left edge, `insets.top + 8`. Height 38, radius pill,
+  padding 16, `Cancel` 15 semibold `ink`. hitSlop 8.
+- **Status pill**, top right: 12 from the right edge, same top, height 38, padding 16, max
+  width 240, one line. Two parts 8 apart: the first 15 bold `ink`, the second 14 regular
+  `textSecondary`. Content by state, below.
+- **Bottom bar**: the tab bar's box, from the same constants (`TAB_BAR_HEIGHT` 64,
+  `TAB_BAR_INSET` 12, `TAB_BAR_BOTTOM_GAP` 16, radius 32), so the bar sits exactly where the
+  tab bar sat on the Lawn tab the user came from. Padding 8, three slots spread edge to edge
+  (`space-between`). Each slot is a capsule that hugs its label: 44 tall, 18 padding, label 15
+  semibold. The primary capsule is 46 tall with 24 padding.
 
-1080 x 1080. No photo: white card, gradient wordmark top left, date top right, LawnArt centered,
-`MOW TIME` and the duration at 156 bold, a hairline, a 3 cell StatRow (sq ft, sq ft/min, temp),
-then tools on the left and `getklippa.com` in `primary` on the right. With no lawn, the LawnArt
-slot is dropped and the duration moves up. With an After photo: the photo fills the card under a
-35 percent black scrim, all text is white, the stats are left aligned, and the white wordmark and
-URL sit at the bottom. Cells with no data are omitted. The base card stays free.
+Slot styles. One filled capsule at most, per the one-filled-button rule:
+
+| Style | Fill | Text | Used for |
+|---|---|---|---|
+| Plain | none | `ink` | `Undo`, `Redraw`, a toggle that is off |
+| On | `primaryTint` | `primary` | a toggle that is on (same as the active tab) |
+| Primary | `primary` | white | `Done` when the ring can close, `Save lawn` |
+| Disabled | none | `textMuted` | `Undo` with no points, `Done` under 3 points |
+
+The toggles lose their `: ON` / `: OFF` suffix. The label never changes; the capsule and the
+status pill say which mode is live. Accessibility: `accessibilityRole="switch"` with
+`accessibilityState={{ checked }}` on the two toggles.
+
+States:
+
+| State | When | Status pill | Bar, left to right |
+|---|---|---|---|
+| Loading (edit) | zone being read | none; black ground, white `ActivityIndicator`, Cancel pill shown | none |
+| Framing | create, 0 points, Draw off | `Pan to frame your lawn` (bold part only) | `Draw` (plain), `Undo` (disabled), `Done` (disabled) |
+| Ready to draw | create, 0 points, Draw on (the entry state) | `Tap to place points` (bold part only) | `Draw` (on), `Undo` (disabled), `Done` (disabled) |
+| Drawing | 1 or more points, ring open, Draw on | `3 points`, then `Tap to place` | `Draw` (on), `Undo` (plain), `Done` (disabled under 3 points, primary from 3) |
+| Drawing, paused | ring open, Draw off | `3 points`, then `Pan to frame` | `Draw` (plain), `Undo` (plain), `Done` (as above) |
+| Closed | ring closed, Edit points off | `6,200 sq ft`, then `6 points` | `Edit points` (plain), `Redraw` (plain), `Save lawn` (primary) |
+| Closed, editing | ring closed, Edit points on | `6,200 sq ft`, then `Drag a point` | `Edit points` (on), `Redraw` (plain), `Save lawn` (primary) |
+| Saving | save in flight | as Closed | `Save lawn` reads `Saving...`; all three slots disabled, bar at 60 percent opacity |
+
+Inside the status pill the two parts are separated by space, not by a character. The area
+updates live while a point is dragged. `1 point` is singular.
+
+Address search (create mode only, shown only while there are 0 points; it comes back if `Undo`
+removes the last one). A `mapChrome` field 48 tall, radius pill, 12 from each side, 8 under the
+top row, `shadows.tabBar`, no border. Placeholder `Search an address to find your lawn`, 15,
+`textMuted`. The spinner sits at the right inside the field while searching. Results: a
+`mapChrome` card 8 under the field, radius 12, rows 48 tall with 16 padding, 15 `ink`, two
+lines at most, divided by `hairlineOnSurface`, no rule under the last row. Not found: a
+`mapChrome` card in the same place, 13 `ink`, centered: `Could not find that address. Pan the
+map to find your lawn.` A network failure reads the same; the user's next move is the same.
+
+Too many points (more than 40, ring open): a `mapChrome` card in the search slot (the search
+field is gone by then, so they never overlap, which they can today), 13 `ink`, centered: `That
+is a lot of points. Most lawns need fewer.` It never blocks drawing.
+
+On the map: the ring is a 3 px white line (`mapChrome`) while open and when closed (it is
+`primary` today, which disappears into turf); the closed fill is `primary` at 45 percent (35
+today). Handles are white circles with a 3 px `primary` edge. While the ring is open the first
+handle is the close target: `primary` fill, 3 px white edge. Keep today's handle sizes (18,
+and 22 for the first) and touch targets (10 padding, 12 hitSlop); the frames draw the handles
+smaller than a thumb needs, and the code is right.
+
+Alerts, wording unchanged except where noted:
+
+- Cancel with points placed: `Discard this lawn?` / `Your drawing will not be saved.` /
+  `Keep editing` / `Discard`. Cancel with no points leaves at once.
+- Save failure: Alert, screen left as it was, bar re-enabled.
+- `Remove` leaves this screen. Deleting a zone lives on its Lawn card (`Delete`), one place,
+  with the existing confirm. The top right belongs to the status pill.
+- Edit mode when the zone cannot be read or no longer exists: Alert `This zone is no longer on
+  your lawn.` / `OK`, then go back. Today the screen opens empty in edit mode with no way to
+  tell why.
+
+Copy fixes this screen needs (ASCII rule): the middle dots in the status line, the em dash in
+the too-many-points line, and the ellipsis character in `Saving...` all go.
+
+### Garage (59:419)
+
+Header/Title `Garage`. Screen padding 16, 10 between a card and the next group's eyebrow.
+
+Populated: one group per type that has a piece, in the fixed order Mower, Trimmer, Edger,
+Blower. Each group is an Eyebrow (`MOWER`, plural never: the eyebrow names the type, not a
+count) over one Card per piece. Card: name 17 semibold `ink` (the nickname, else `Brand
+Model`); under it `Brand Model` 14 `textSecondary`, only when a nickname is set; then outline
+Pills 8 below: power source always, drive type when set. A drawn chevron sits at the right,
+centered on the card's height, in `textMuted`. The whole card opens the form. The type line
+that sits inside each card today goes; the eyebrow already says it. After the last group, 16
+below: `Add equipment` (primary, full width). It moves from the top of the screen to the
+bottom, where Lawn puts `Add zone`.
+
+| State | What shows |
+|---|---|
+| Loading | the ground, nothing else (no flash of the empty state) |
+| Empty | centered in the screen: `No equipment yet` 18 semibold; `Add your mower, trimmer, and other tools to build your garage.` 15 `textSecondary`, centered, max width 280; `Add equipment` (primary, full width) 24 below |
+| Error | ErrorState with retry |
+
+### Equipment form (60:436)
+
+Header/Title `Add equipment` or `Edit equipment`. One Card, padding 20, fields 20 apart, each
+a label (14 medium `textSecondary`, sentence case, not an Eyebrow) 8 over its control:
+
+1. `Type`: Segmented, 4 options (Mower, Trimmer, Edger, Blower).
+2. `Brand`: text field, placeholder `e.g. Toro`; 8 below it the brand chips, wrapping, the
+   shared Chip (selected is `primary` fill, white text). Tapping a chip fills the field;
+   typing something else clears the chip. The chip list follows the type (mower brands for a
+   mower, handheld brands otherwise).
+3. `Model (optional)`: text field, placeholder `e.g. Recycler 22`.
+4. `Nickname (optional)`: text field, placeholder `e.g. Old Reliable`.
+5. `Power source`: Segmented, 4 options (Gas, Battery, Corded, Manual).
+6. `Drive type (optional)`: Segmented, 4 options. Mowers only; the row is removed, not
+   disabled, for other types, and a chosen drive type is dropped when the type changes away
+   from Mower. Two rules the frame implies but the code does not have yet. The segment label
+   is `Self-prop.` (four segments in a 315 wide trough are 79 each and `Self-propelled` does
+   not fit; today's control wraps to a second line). The Garage pill and the accessibility
+   label keep the full `Self-propelled`. And because the field is optional, tapping the
+   chosen segment clears it; `Type` and `Power source` cannot be cleared.
+
+Segmented: `background` trough, radius 10, padding 3, height 40; segments are equal width, one
+line, never wrapping; the selected segment is `surface`, radius 8, semibold.
+
+Text fields: `background` fill, radius 10, height 47, padding 14, 16 `ink`, placeholder
+`textMuted`, no border (the same field as the location sheet).
+
+Under the card, 16 below: `Save equipment` (primary; `Saving...` while busy, every control
+disabled). Edit mode adds `Delete equipment` 8 below it (text button in `destructive`).
+
+| State | What shows |
+|---|---|
+| Loading (edit) | the ground |
+| Not found (edit) | centered `This equipment is no longer in your garage.` and the text button `Back to garage` |
+| Missing brand or power source on save | Alert `Missing details` / `Add a brand and power source before saving.`, form left open |
+| Save failure | Alert `Could not save` / `Please try again.`, form left open |
+| Delete | confirm `Delete this equipment?` / `This permanently removes it from your garage.` / `Keep` / `Delete`; failure is an Alert `Could not delete this equipment` |
+
+The keyboard must not cover the field being typed in (`Nickname` is the one at risk): the
+scroll view uses `automaticallyAdjustKeyboardInsets`.
+
+### Share card (58:457, with photo 60:553; leaf cleanup 62:516 and 62:582)
+
+1080 x 1080, captured at that size whatever the preview scale. All numbers in this section are
+canvas pixels, taken from the frames. The base card stays free. Side padding 80.
+
+Card type scale, local to the card: `shareEyebrow` 28 regular uppercase letterSpacing 2;
+`shareHero` 156 bold; `shareHeroUnit` 64 semibold; `shareStatValue` 60 semibold;
+`shareStatLabel` 28 regular; `shareMeta` 28 (tools, URL); `shareDate` 32 medium.
+
+**No photo** (58:457). `surface` card. Top to bottom:
+
+1. Top row at 68: the gradient wordmark (mark only, no tagline) 318 wide at the left; the date
+   `Nov 28, 2026` in `shareDate` `textSecondary` at the right, centered on the wordmark.
+2. LawnArt of the zones this session covered, centered in a 920 x 375 slot at 155. No lawn
+   drawn: the slot is removed and everything below moves up by its height plus 30; nothing
+   stands in for it.
+3. Hero at 560, left aligned: `MOW TIME` in `shareEyebrow` `textSecondary`, then the duration
+   in `shareHero` `ink` (`42:18`, `1:02:18`).
+4. A 2 px `hairlineOnSurface` rule 30 under the hero.
+5. StatRow 30 under the rule, 109 tall: up to 3 equal cells with 1 px vertical rules 90 tall,
+   value over label, centered: sq ft (`6,200`), sq ft/min (`147`), temp (`58F`). A cell with
+   no data is omitted and the rest share the width. With no cells, the rule goes too.
+6. Footer row 30 under the stats (64 above the bottom edge): the tools at the left in
+   `shareMeta` `textSecondary`, joined with commas (`Mower, Trimmer, Edger`), one line,
+   ellipsis at 600 wide; `getklippa.com` in `shareMeta` semibold `primary` at the right. With
+   no tools the URL stays at the right.
+
+**With an After photo** (60:553). The photo fills the card (cover, center crop) under
+`photoScrim`. All text is `onPhoto`; stat labels are `onPhotoSecondary`. The date sits alone at
+the top right at 76 (the `After photo fills the card` chip in the frame is a note to the
+reader, not part of the card). Everything else is one column, 920 wide, pinned 72 above the
+bottom edge and laid out in flow, top to bottom: eyebrow and hero; 28; a 2 px rule in `onPhoto`
+at 35 percent; 28; the stats as three equal left-aligned cells, no vertical rules; 28; the
+footer row, 60 tall, with the white wordmark 269 wide at the left and `getklippa.com` in
+`shareMeta` semibold at the right. No LawnArt and no tools line on the photo card: the photo
+is the picture, and the tools are on Mow detail.
+
+The footer row is part of the column, never absolutely positioned, and the tools line is gone
+from this variant. That is the fix for the bug Kent saw on 2026-12-06 (the wordmark drawn over
+the Tools row): the old card centered a 520 wide wordmark at the bottom with `space-between`
+and let three stat lines grow into it. The new column is 478 tall at its tallest and cannot
+reach the date.
+
+**Leaf cleanup** (D-096, D-100; no photo 62:516, After photo 62:582). Bags are the hero when
+bags were logged:
+
+| | Mow | Leaf cleanup with bags | Leaf cleanup, no bags |
+|---|---|---|---|
+| Eyebrow | `MOW TIME` | `LEAVES BAGGED` | `LEAF CLEANUP TIME` |
+| Hero | duration | the count in `shareHero`, then `bags` or `bag` in `shareHeroUnit` on the same baseline, one space apart | duration |
+| Stat cells | sq ft, sq ft/min, temp | time, miles, temp | sq ft, miles, temp |
+| Footer left (no photo card) | tools | methods (`Blower, Mulching mower`) | methods |
+
+A leaf cleanup card never shows sq ft/min (it has no mowing pace, D-096), and shows sq ft only
+as the fallback when no bags were logged, the same rule as the Log card. LawnArt still shows
+on the no-photo card, since it is the lawn the work was done on. Miles is distance
+walked from the activity source, two decimals (`1.62`), as on Mow detail; the cell is omitted
+without it. D-100 says "the hero ring carries bags"; the redesigned card has no ring, so the
+hero number is where that decision lands.
+
+**Share sheet** (`ShareCardModal`). The shared Sheet: `surface`, top radius 24, grabber, padding
+24. Title `Share mow` or `Share leaf cleanup` in `sheetTitle`. The preview is the card scaled
+to fit, inside a `background` panel with 16 padding and radius 12, so a white card reads
+against the white sheet without a border. Then `Share` (primary, full width; `Sharing...`
+while busy, disabled) and `Close` (text). A capture or share failure is an Alert `Could not
+share` / `Please try again.` with the sheet left open; today it fails silently, which the
+conventions rule out. Cancelling the iOS share sheet is not a failure and shows nothing.
+
+What goes away with this card: `StatRing` and the efficiency ring (the pace against your best
+is the `Best pace yet` pill on Mow saved now), the `Time` / `Temp` / `Tools` lines, the 520
+wide centered wordmark, the centered date headline, and the card's private `compact()` (the
+card shows full numbers with thousands separators; it has the room).
+
+## Corrections to built screens
+
+Small changes to screens that have shipped, found while bringing this file up to date. They
+are queued on the app track as one item.
+
+1. LawnArt name tags: anchor, clamp, and collide rules (Shared components, LawnArt).
+2. Mow saved for a leaf cleanup: bags in the middle cell when logged, per D-100 (Mow saved).
+3. Mow edit: confirm before a job change that removes height of cut and tools (Mow edit).
+4. Statistics with no sessions: omit `Longest 0 weeks` (Statistics).
+5. Tab bar: solid `surface` under Reduce Transparency if iOS does not do it (TabBar).
 
 ## Build phases for the app track
 
@@ -279,7 +624,9 @@ JS only.
 2. Record and save: Mow record states, first-mow sheet, Save mow, Mow saved.
 3. Log and Mow detail read view, edit form restyle.
 4. Statistics with the chart, Profile, location sheet, Lawn with LawnArt.
-5. Share card, Garage, equipment form, lawn drawing chrome.
+5. Share card (with the leaf cleanup variants and the share sheet), Garage, equipment form,
+   lawn drawing chrome. `StatRing`, the `border` token, and the two private `compact()`
+   helpers lose their last consumers here: delete them.
 6. Native batch (one build): `expo-blur` for the tab bar, `expo-application` for the build number
    in feedback, app icon wiring, splash to `#F4F4F5`, and analytics if it is ready.
 
@@ -294,3 +641,8 @@ omitted when data is missing; gates show hints, never nulls; the duration helper
 - The tab bar and in-progress banner together on a small phone.
 - LawnArt for an odd-shaped or very thin lawn.
 - The After photo share card with a bright photo (white text contrast).
+- Lawn drawing: the white pills and the white ring line over a pale roof, concrete, or dormant
+  Bermuda (the line was green before); the bottom bar against the home indicator; dragging a
+  handle near the bottom bar.
+- The share card footer on a photo card with four tools and a time over an hour.
+- LawnArt name tags on an L-shaped zone and on two small zones side by side.

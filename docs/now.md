@@ -34,12 +34,14 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    - Log card: the third stat is activity-aware. Mow keeps time, sq ft, miles. Leaf cleanup shows
      time, bags, miles. No bags logged: fall back to sq ft (omit, never dash).
    - Steps stay on Mow detail only. Do not add a steps stat to the card (same signal as miles).
-   - Share card (lands with phase 5, item 2): for a leaf cleanup with bags, the hero ring carries
-     bags instead of sq ft. Mows follow the phase 5 spec (duration in the hero).
+   - Share card (lands with phase 5, item 2): for a leaf cleanup with bags, bags are the hero
+     (`LEAVES BAGGED`, `4 bags`); the redesigned card has no ring. Layout, cells, and the
+     no-bags case are in `docs/design/redesign.md`, Share card (frames 62:516, 62:582).
    - Bug: `clippingBags` is stored and shown on Mow detail (`mowDetailModel.ts`) but the Log card
      and `shareCardModel.ts` never read it. Test that a leaf cleanup with bags renders them.
    - Bug: on the photo share card the KLIPPA wordmark overlaps the last stats row (Tools). Seen on
      device, 2026-12-06. Fix in phase 5 if it reaches the share card first; flag as a device check.
+     The spec's photo card fixes it by layout: one in-flow column, no tools line (Share card).
 1. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
    streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
@@ -51,6 +53,17 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    here (share card, Garage, equipment form, lawn drawing), delete both when they do; Home and
    `shareCardModel.ts` each keep a private `compact()`, switch them to `formatCompact` in
    `src/mow/format.ts`; `Stats.runnerUpTool` has no screen now (see phase 4 below).
+   The spec for this phase was filled in on 2026-12-07 (`docs/design/redesign.md`: Share card
+   with the share sheet, Garage, Equipment form, Lawn drawing; each has a state table and exact
+   copy). Changes of behaviour to know before starting: `Remove` leaves the drawing screen
+   (delete lives on the zone card); the address search shows only while there are 0 points;
+   the ring line turns white; the `Draw` / `Edit points` toggles lose `: ON` / `: OFF`; a
+   share failure and a missing zone in edit mode now say so; `Add equipment` moves to the
+   bottom of Garage; `Drive type` can be cleared by tapping the chosen segment.
+   Also in this item or as its own small PR, the spec's "Corrections to built screens" (five
+   small fixes to phases 1 to 4: LawnArt name tag placement, which answers the L-shaped zone
+   question; bags on Mow saved for a leaf cleanup; a confirm before a job change drops height
+   of cut and tools; `Longest 0 weeks`; the tab bar under Reduce Transparency).
 3. Automated UI smoke flows so screenshots can go in the digest.
 4. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
@@ -334,46 +347,17 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
-1. Redesign follow-ups. The redesign is drawn and specified: `docs/design/redesign.md` and the
-   Figma file https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY (pages `00 Components`,
-   `03 Home states`, `04 App screens`). Kent approved all of it on 2026-12-02, including the two
-   additions (the `Mow saved` step and the `Best pace yet` callout). Remaining design work, as
-   the app track reaches each phase: draw the Mow detail edit form and the lawn drawing
-   in-progress state if the build needs them, and answer spec questions in the spec, not in PRs.
-   From the app track (PR #107): the tab bar blur shipped (`TAB_BAR_BLUR_INTENSITY` 60 as a
-   starting value); the TabBar paragraph in the spec still describes the 96 percent phase 1
-   pill. Update it.
-   From the app track (PR #103): Save mow now has a `Mow` / `Leaf cleanup` chip pair in the
-   summary card under the coverage line, and a leaf cleanup swaps `Height of cut` and `Tools`
-   for a `Method` chip row. Neither is in the spec or the Figma file. Add them to
-   `docs/design/redesign.md` (Save mow, Mow detail, Log card), or move them if the summary card
-   is the wrong home.
-   From the app track (phase 3): built to frames 55:156, 55:81, 58:345. Choices the spec does
-   not cover, add them or correct them in `docs/design/redesign.md`: a leaf cleanup is labelled
-   by an eyebrow `LEAF CLEANUP` at the right of the Log card's day line, and `LEAF CLEANUP TIME`
-   / `Method` on Mow detail; a mow with only one photo shows it under a white `Before` or
-   `After` tag instead of the toggle; the toggle trough is a new token `photoControl` (ink at
-   60 percent); the month count reads `3 mows - 1 leaf cleanup`; the edit form (no frame drawn)
-   is three cards, the first an eyebrow `WHEN` over Date, Start time, Duration, Job rows; the
-   Log empty state hides `Start mow` while a mow is running, as Home does.
-   From the app track (phase 4, D-099): built to frames 56:145, 56:225, 56:284, 56:378, 56:449,
-   60:510. Choices the spec does not cover, add them or correct them in
-   `docs/design/redesign.md`: the chart is flex views, not `react-native-svg` (the spec names
-   SVG; views keep the 4 px tops at any width with no measuring pass); earlier-week bars are a
-   new token `chartBarPast` `#B0C2B8` (`primary` at 38 percent flattened over white); the chart
-   counts every session, leaf cleanups included; the first HABITS gate uses the spec's hint
-   text, not frame 56:225's longer line, and average HOC and most-used tool each get their own
-   gate once it clears (`1 of 3 mows with a height of cut`, `0 of 3 mows with a tool`); the
-   location sheet keeps a `Clear` link beside Country and State (the frame has none, but
-   without it a country cannot be unset) and the zone row opens scrolled to the saved zone; a
-   zone with no grass type shows the text `Add grass type` where the pill goes; the zone
-   editor is a `NAME` field and `GRASS TYPE (OPTIONAL)` chips under a hairline in the card; the
-   empty Lawn outlines are a new token `placeholderStroke` `#8B888F`; new type sizes
-   `chartHeadline` 26, `profileName` 26, `chartSideValue` 17, `zoneName` 17, `lawnTotal` 32; the
-   Profile list rows and the Lawn garage row are one `ListRow` with a drawn chevron. Open
-   question for the spec: where a zone's name tag goes on an L-shaped zone.
-   The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma note: a paint bound to a
-   color variable ignores paint opacity, so every tint is its own variable.
+1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-07: it matches what
+   phases 1 to 4 shipped (every "From the app track" note that sat here is folded in), covers
+   leaf cleanup on every screen, and specifies phase 5 state by state. Figma file
+   https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY, page `04 App screens`; new section
+   62:439 holds three lawn drawing states and the two leaf cleanup share cards. Standing work:
+   answer spec questions in the spec, not in PRs. When the app track leaves a note here after a
+   phase, fold it in and delete the note. Not drawn, and not needed unless a build asks: Mow
+   edit, the Garage empty state, the share sheet (all specified in text).
+   The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
+   a color variable ignores paint opacity, so every tint is its own variable; the screen frames
+   are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
    run the app to capture it: needs the UI smoke flows (App track item 3) or screenshots from
    Kent's phone. Blocked until one of those exists.

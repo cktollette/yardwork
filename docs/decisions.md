@@ -87,3 +87,12 @@ One line per decision: number, date, the call, reversibility. History before D-0
 - **D-101** (2026-12-07, Kent): Marketplace and Remote consulting move from v3 to Never. Both
   need payments between users, which the guardrails rule out. Shown in the 2026-12-07 digest and
   cut the same day. Alternative rejected: keeping them parked at v3. Reversible: cheap.
+- **D-102** (2026-12-07): Phase 5 spec, four choices the frames left open. (1) Lawn drawing:
+  `Remove` leaves the screen, since zone delete already lives on the Lawn card and the top right
+  belongs to the status pill. Alternative rejected: a fourth control on the map. (2) The `Draw`
+  and `Edit points` toggles show state with the active-tab capsule, not a second filled button
+  or an `: ON` suffix. (3) The photo share card has no tools line and its footer is in flow,
+  which is what fixes the wordmark overlap. Alternative rejected: keeping tools and shrinking
+  the wordmark. (4) LawnArt name tags anchor on the point farthest from the zone's edges and a
+  tag that would overlap a larger zone's tag is dropped. Alternative rejected: bounding-box
+  middle, which lands off the grass on an L. Reversible: cheap, all four.
