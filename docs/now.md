@@ -75,7 +75,13 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
 
-Latest TestFlight build: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 and 2. Build 16
+Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
+analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
+confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
+18 and 19 (`Application Opened` 8, `$screen` 23, `mow_saved` 1, one install, no `$ip` or
+`$geoip_*` on any event, no `$exception`). The PostHog check asked for below is done; person
+profiles were not checked. Nothing in app files has merged since build 19.
+Earlier: 1.0.0 (17), queued 2026-12-03 with redesign phases 1 and 2. Build 16
 (phase 1 only) was queued an hour earlier. Whether either landed is unverified from here:
 https://expo.dev/accounts/cktollettes-team/projects/yardwork/submissions/601bc97a-41ff-4844-b56b-b8ddb747902a
 Build 15 (2026-12-02) was confirmed in TestFlight by Kent; build 14 never landed.
@@ -363,38 +369,40 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 ## Recommended adds (for the digest)
 
 - Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1, S.
-  Leaf cleanup covers about six weeks; this covers the rest of winter.
+  Leaf cleanup covers about six weeks; this covers the rest of winter. Shown 2026-12-07.
 
 - Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar: it
   is a trust setting, not a mow feature, so it is listed here on purpose rather than slipped in.
   v1, S. Why: the new policy has to say deleting the app is the only way to stop collection, which
-  is the weakest line in it for an audience that picks Klippa over store-owned apps.
+  is the weakest line in it for an audience that picks Klippa over store-owned apps. Shown 2026-12-07.
 
 - Crash symbolication: upload the Hermes source map for each build to PostHog so crash reports
   show file and line instead of a position in the minified bundle. No pillar (tooling). v1, S.
   Needs a PostHog personal API key stored as an EAS secret, which is a credential, so it needs
-  Kent: it is listed here once and moves to Needs your call if he wants it.
+  Kent: it is listed here once and moves to Needs your call if he wants it. Shown 2026-12-07.
 
 - Local-time weeks for the streak and the chart. Prove, v1, S. Why: weeks are cut at Monday
   00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening mow counts toward next
   week and Statistics can read `0 min this week` on a Sunday night after a Saturday mow. It
   changes how existing streaks are counted (a streak could gain or lose a week on the day it
-  ships), so it is listed here and not slipped in.
+  ships), so it is listed here and not slipped in. Shown 2026-12-07.
 
 ## Proposed cuts (for the digest)
 
 - Marketplace (v3) and Remote consulting (v3): both need payments between users, which the
-  guardrails rule out. Move to Never.
+  guardrails rule out. Move to Never. Shown 2026-12-07.
 
 ## Needs your call
 
 - (empty)
 
+Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedback` mail yet.
+
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
-  take a few days to process it.
+  take a few days to process it. Shown 2026-12-07.
 - App Privacy answers in App Store Connect, when the analytics build ships (not before, the label
   must match the binary). Approved 2026-12-02 (D-093). Steps: App Store Connect > Klippa > App
   Privacy > Edit. Data types: Usage Data > Product Interaction, and Diagnostics > Crash Data. For
@@ -405,12 +413,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   Apple's label counts an app-generated install ID as a device-level ID. Do NOT tick Location
   (GeoIP is off and no coordinate is sent), Contact Info, User Content, or Health and Fitness.
   When: after build 18 (Saturday 2026-12-05) is in TestFlight. TestFlight does not show the
-  label, so this blocks nothing until App Store submission.
+  label, so this blocks nothing until App Store submission. Shown 2026-12-07.
+  Due now: builds 18 and 19 are on Kent's phone (see Latest TestFlight build).
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0. EAS builds this month: 4 of 15 included iOS builds (build 14, 2026-12-01;
-  builds 15 and 16, 2026-12-02; build 17, 2026-12-03). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+- December 2026: $0. EAS builds this month: 6 of 15 included iOS builds (build 14, 2026-12-01;
+  builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here.
