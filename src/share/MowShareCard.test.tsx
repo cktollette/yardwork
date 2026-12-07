@@ -1,16 +1,31 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import StatRing from '../components/StatRing';
+import { Image } from 'react-native';
+import LawnArt from '../lawn/LawnArt';
 import MowShareCard from './MowShareCard';
 import Wordmark from './Wordmark';
-import type { ShareCardModel } from './shareCardModel';
+import { buildShareCardModel, type ShareCardModel } from './shareCardModel';
+import type { Mow, Zone } from '../mow/models';
 
-const FULL: ShareCardModel = {
-  dateLabel: 'Jul 22, 2026',
-  durationLabel: '30:00',
-  tempLabel: '72F',
-  toolsLabel: 'Mower, Trimmer',
-  areaRing: { value: '5.0k', label: 'sq ft' },
-  efficiencyRing: { value: '167', label: 'sq ft/min', progress: 0.5 },
+const SQUARE = [
+  [-96.8, 32.8],
+  [-96.7999, 32.8],
+  [-96.7999, 32.8001],
+  [-96.8, 32.8001],
+] as Zone['vertices'];
+
+const MOW: ShareCardModel = {
+  sheetTitle: 'Share mow',
+  dateLabel: 'Nov 28, 2026',
+  eyebrow: 'MOW TIME',
+  heroValue: '42:18',
+  heroUnit: null,
+  stats: [
+    { value: '6,200', label: 'sq ft' },
+    { value: '147', label: 'sq ft/min' },
+    { value: '58F', label: 'temp' },
+  ],
+  footerLabel: 'Mower, Trimmer, Edger',
+  artZones: [{ id: 'z1', vertices: SQUARE }],
   backgroundPhotoUri: null,
 };
 
@@ -22,111 +37,115 @@ function render(model: ShareCardModel): ReactTestRenderer {
   return tree;
 }
 
-const rings = (tree: ReactTestRenderer) => tree.root.findAllByType(StatRing);
-const text = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
-// The wordmark is now the Wordmark SVG component, not literal "Klippa" text, so
-// assert on the component + its variant rather than a rendered string.
-const wordmarks = (tree: ReactTestRenderer) => tree.root.findAllByType(Wordmark);
+const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
+const byTestId = (tree: ReactTestRenderer, id: string) =>
+  tree.root.findAll((n) => n.props.testID === id && typeof n.type === 'string');
 
-describe('MowShareCard', () => {
-  it('renders the wordmark, date, and all present fields', () => {
-    const tree = render(FULL);
-    const marks = wordmarks(tree);
+describe('MowShareCard, no photo', () => {
+  it('draws the gradient mark, date, art, hero, rule, three stats, tools, and URL', () => {
+    const tree = render(MOW);
+    const marks = tree.root.findAllByType(Wordmark);
     expect(marks).toHaveLength(1);
-    // White (no-photo) card uses the gradient wordmark.
     expect(marks[0].props.variant).toBe('gradient');
-    const json = text(tree);
-    expect(json).toContain('getklippa.com');
-    expect(json).toContain('Jul 22, 2026');
-    expect(json).toContain('30:00');
-    expect(json).toContain('72F');
-    expect(json).toContain('Mower, Trimmer');
-  });
+    expect(marks[0].props.tagline).toBe(false);
+    expect(marks[0].props.width).toBe(318);
 
-  it('area as a full ring, efficiency as a progress ring, both at card-scale sizing', () => {
-    const found = rings(render(FULL));
-    expect(found).toHaveLength(2);
-    // Area ring: no progress prop (full ring).
-    expect(found[0].props.value).toBe('5.0k');
-    expect(found[0].props.progress).toBeUndefined();
-    // Efficiency ring: carries the progress prop.
-    expect(found[1].props.value).toBe('167');
-    expect(found[1].props.progress).toBe(0.5);
-    // Both rings are sized for the 1080 canvas (finding 1: app defaults were tiny).
-    for (const r of found) {
-      expect(r.props.size).toBe(360);
-      expect(r.props.valueFontSize).toBe(120);
-      expect(r.props.labelFontSize).toBe(42);
-      expect(r.props.strokeWidth).toBe(18);
-      expect(r.props.gap).toBe(16);
+    const out = json(tree);
+    for (const s of ['Nov 28, 2026', 'MOW TIME', '42:18', '6,200', 'sq ft/min', '58F',
+      'Mower, Trimmer, Edger', 'getklippa.com']) {
+      expect(out).toContain(s);
     }
+    expect(tree.root.findAllByType(LawnArt)).toHaveLength(1);
+    expect(byTestId(tree, 'share-card-stat')).toHaveLength(3);
+    // Vertical rules sit between cells only.
+    expect(byTestId(tree, 'share-card-stat-rule')).toHaveLength(2);
+    expect(byTestId(tree, 'share-card-rule')).toHaveLength(1);
+    expect(tree.root.findAllByType(Image)).toHaveLength(0);
   });
 
-  it('omits the tools line when toolsLabel is null', () => {
-    const json = text(render({ ...FULL, toolsLabel: null }));
-    expect(json).not.toContain('Tools');
-    expect(json).toContain('Time'); // other stats remain
+  it('no lawn drawn: no art slot, nothing stands in for it', () => {
+    const tree = render({ ...MOW, artZones: [] });
+    expect(tree.root.findAllByType(LawnArt)).toHaveLength(0);
+    expect(byTestId(tree, 'share-card-art')).toHaveLength(0);
   });
 
-  it('omits the temperature line when tempLabel is null', () => {
-    const json = text(render({ ...FULL, tempLabel: null }));
-    expect(json).not.toContain('Temp');
+  it('fewer cells share the width; with no cells the rule goes too', () => {
+    const one = render({ ...MOW, stats: [{ value: '58F', label: 'temp' }] });
+    expect(byTestId(one, 'share-card-stat')).toHaveLength(1);
+    expect(byTestId(one, 'share-card-stat-rule')).toHaveLength(0);
+
+    const none = render({ ...MOW, stats: [] });
+    expect(byTestId(none, 'share-card-stat')).toHaveLength(0);
+    expect(byTestId(none, 'share-card-rule')).toHaveLength(0);
+    expect(json(none)).toContain('getklippa.com');
   });
 
-  it('renders zero rings when both are absent (no area)', () => {
-    const tree = render({ ...FULL, areaRing: null, efficiencyRing: null });
-    expect(rings(tree)).toHaveLength(0);
-    // The card still renders date + duration.
-    expect(text(tree)).toContain('Jul 22, 2026');
-    expect(text(tree)).toContain('30:00');
+  it('a leaf cleanup with bags puts the count and unit in the hero', () => {
+    const tree = render({ ...MOW, eyebrow: 'LEAVES BAGGED', heroValue: '4', heroUnit: 'bags' });
+    const out = json(tree);
+    expect(out).toContain('LEAVES BAGGED');
+    expect(out).toContain('" bags"');
   });
 
-  it('renders a single ring when only the area ring is present', () => {
-    const tree = render({ ...FULL, efficiencyRing: null });
-    const found = rings(tree);
-    expect(found).toHaveLength(1);
-    expect(found[0].props.progress).toBeUndefined();
+  it('copy on the card is ASCII only, and there is no ring', () => {
+    const out = json(render(MOW));
+    expect(/[^\x00-\x7F]/.test(out)).toBe(false);
+    expect(out).not.toContain('Tools');
+    expect(out).not.toContain('Time');
   });
 });
 
-const PHOTO_URI = 'file:///app/mow-photos/after-abc.jpg';
-const byTestId = (tree: ReactTestRenderer, id: string) =>
-  tree.root.findAll((n) => !!n.props && n.props.testID === id);
+describe('MowShareCard, After photo', () => {
+  const PHOTO: ShareCardModel = { ...MOW, backgroundPhotoUri: 'file:///after.jpg' };
 
-describe('MowShareCard — after-photo background variant', () => {
-  it('renders the after photo full-bleed (cover) under a scrim, with light stats and the wordmark', () => {
-    const tree = render({ ...FULL, backgroundPhotoUri: PHOTO_URI });
-
+  it('fills the card with the photo under the scrim, white mark in the column footer', () => {
+    const tree = render(PHOTO);
     const img = tree.root.findByProps({ testID: 'share-card-photo' });
-    // The stored (downscaled, EXIF-stripped) after slot — never a camera-roll original.
-    expect(img.props.source).toEqual({ uri: PHOTO_URI });
-    // cover center-crops a non-square source onto the square canvas.
+    expect(img.props.source).toEqual({ uri: 'file:///after.jpg' });
     expect(img.props.resizeMode).toBe('cover');
-    expect(byTestId(tree, 'share-card-scrim').length).toBeGreaterThan(0);
+    expect(byTestId(tree, 'share-card-scrim')).toHaveLength(1);
 
-    // Wordmark still present, bottom-anchored, and switched to the white
-    // variant over the photo scrim (D-082).
-    const marks = wordmarks(tree);
+    const marks = tree.root.findAllByType(Wordmark);
     expect(marks).toHaveLength(1);
     expect(marks[0].props.variant).toBe('white');
-    const json = text(tree);
-    expect(json).toContain('167'); // stats still render
-    // Rings switch to light text over the photo.
-    expect(rings(tree)[0].props.valueColor).toBe('#FFFFFF');
+    expect(marks[0].props.width).toBe(269);
+    // The wordmark is IN the in-flow column with the stats (the overlap fix):
+    // never absolutely positioned against them.
+    const column = tree.root.findByProps({ testID: 'share-card-column' });
+    expect(column.findAllByType(Wordmark)).toHaveLength(1);
+    expect(column.findAll((n) => n.props.testID === 'share-card-stats')).not.toHaveLength(0);
   });
 
-  it('renders no photo/scrim and the default dark layout when there is no after photo', () => {
-    const tree = render(FULL); // backgroundPhotoUri: null
+  it('has no LawnArt, no tools line, and no vertical rules', () => {
+    const tree = render(PHOTO);
+    expect(tree.root.findAllByType(LawnArt)).toHaveLength(0);
+    expect(json(tree)).not.toContain('Mower, Trimmer, Edger');
+    expect(byTestId(tree, 'share-card-stat-rule')).toHaveLength(0);
+    expect(byTestId(tree, 'share-card-stat')).toHaveLength(3);
+  });
+});
 
-    expect(byTestId(tree, 'share-card-photo')).toHaveLength(0);
-    expect(byTestId(tree, 'share-card-scrim')).toHaveLength(0);
-    // Default rings keep the dark default (no light override).
-    expect(rings(tree)[0].props.valueColor).toBeUndefined();
-    // Current content intact; wordmark keeps the gradient variant with no photo.
-    const marks = wordmarks(tree);
-    expect(marks).toHaveLength(1);
-    expect(marks[0].props.variant).toBe('gradient');
-    const json = text(tree);
-    expect(json).toContain('Jul 22, 2026');
+describe('MowShareCard from the builder (D-100)', () => {
+  it('a leaf cleanup with bags renders the bags, its methods, and no steps', () => {
+    const mow = {
+      id: 'm1',
+      startedAt: Date.parse('2026-12-06T16:00:00Z'),
+      endedAt: Date.parse('2026-12-06T17:00:00Z'),
+      durationSeconds: 3600,
+      job: 'leaf_cleanup',
+      clippingBags: 4,
+      leafMethods: ['blower'],
+      activity: { steps: 5000, distanceMi: 2.1, source: 'healthkit' },
+      zoneIds: ['z1'],
+    } as unknown as Mow;
+    const zones = [{ id: 'z1', areaSqFt: 6200, vertices: SQUARE }] as Zone[];
+    const out = json(render(buildShareCardModel(mow, zones)));
+    expect(out).toContain('LEAVES BAGGED');
+    expect(out).toContain('"4"');
+    expect(out).toContain('" bags"');
+    expect(out).toContain('Blower');
+    expect(out).toContain('2.10');
+    expect(out).not.toContain('5,000');
+    expect(out).not.toContain('steps');
   });
 });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import Card from '../components/Card';
@@ -152,16 +152,10 @@ export default function MowDetailScreen({ navigation, route }: Props) {
     });
   }, [navigation, title, noun, openEdit]);
 
-  // The share card compares this mow with the whole log (its pace against
-  // your best), so the log is read when Share is tapped.
-  const onShare = useCallback(async () => {
+  // The share card reads only this session and the lawn, both already loaded.
+  const onShare = useCallback(() => {
     if (!mow || !data) return;
-    try {
-      const allMows = await mowRepository.listMows();
-      setShareModel(buildShareCardModel(mow, data.zones, allMows));
-    } catch {
-      Alert.alert('Could not open the share card', 'Please try again.');
-    }
+    setShareModel(buildShareCardModel(mow, data.zones));
   }, [mow, data]);
 
   const markFailed = useCallback(

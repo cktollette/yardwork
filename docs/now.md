@@ -19,34 +19,23 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
-2. Redesign phase 5: share card, Garage, equipment form, lawn drawing chrome.
-   Left over from phase 4, fold in: `ChipRow` already draws the shared `Chip`, so the equipment
-   form's brand chips are restyled; `StatRing` and the `border` token lose their last consumers
-   here (share card, Garage, equipment form, lawn drawing), delete both when they do; Home and
-   `shareCardModel.ts` each keep a private `compact()`, switch them to `formatCompact` in
-   `src/mow/format.ts`; `Stats.runnerUpTool` has no screen now (see phase 4 below).
-   The spec for this phase was filled in on 2026-12-07 (`docs/design/redesign.md`: Share card
-   with the share sheet, Garage, Equipment form, Lawn drawing; each has a state table and exact
-   copy). Changes of behaviour to know before starting: `Remove` leaves the drawing screen
-   (delete lives on the zone card); the address search shows only while there are 0 points;
-   the ring line turns white; the `Draw` / `Edit points` toggles lose `: ON` / `: OFF`; a
-   share failure and a missing zone in edit mode now say so; `Add equipment` moves to the
-   bottom of Garage; `Drive type` can be cleared by tapping the chosen segment.
+2. Redesign phase 5, the rest: Garage, equipment form, lawn drawing chrome (the share card
+   and share sheet merged 2026-12-07, see below). Spec: `docs/design/redesign.md` (Garage,
+   Equipment form, Lawn drawing; each has a state table and exact copy). Left over, fold in:
+   `ChipRow` already draws the shared `Chip`, so the equipment form's brand chips are
+   restyled; the `border` token loses its last consumers here (Garage, equipment form, lawn
+   drawing), delete it when it does (`StatRing` is already gone); Home keeps a private
+   `compact()`, switch it to `formatCompact` in `src/mow/format.ts`; `Stats.runnerUpTool` has
+   no screen now (see phase 4 below). Changes of behaviour to know before starting: `Remove`
+   leaves the drawing screen (delete lives on the zone card); the address search shows only
+   while there are 0 points; the ring line turns white; the `Draw` / `Edit points` toggles
+   lose `: ON` / `: OFF`; a missing zone in edit mode now says so; `Add equipment` moves to
+   the bottom of Garage; `Drive type` can be cleared by tapping the chosen segment.
    Also in this item or as its own small PR, the spec's "Corrections to built screens" (five
    small fixes to phases 1 to 4: LawnArt name tag placement, which answers the L-shaped zone
    question; bags on Mow saved for a leaf cleanup; a confirm before a job change drops height
    of cut and tools; `Longest 0 weeks`; the tab bar under Reduce Transparency).
-   Also lands here, the share card half of D-100 (Kent, 2026-12-06; the Log card half merged
-   2026-12-07):
-   - For a leaf cleanup with bags, bags are the hero (`LEAVES BAGGED`, `4 bags`); the redesigned
-     card has no ring. Layout, cells, and the no-bags case are in `docs/design/redesign.md`,
-     Share card (frames 62:516, 62:582). `shareCardModel.ts` still never reads `clippingBags`:
-     read it through `bagsFilled` in `src/mow/bags.ts` (at least one bag counts as bags, the
-     Log card's rule, D-100) unless the spec's no-bags case says otherwise, and test that a
-     leaf cleanup with bags renders them. No steps on the card.
-   - Bug: on the photo share card the KLIPPA wordmark overlaps the last stats row (Tools). Seen
-     on device, 2026-12-06. The spec's photo card fixes it by layout: one in-flow column, no
-     tools line (Share card). Flag it as a device check.
+   The Season Recap card (item 1) can now build on the redesigned share card.
 3. Automated UI smoke flows so screenshots can go in the digest.
 4. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
@@ -98,6 +87,31 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Redesign phase 5, share card and share sheet, with the share card half of D-100 and the
+  wordmark overlap fix. RISKY UI CHANGE, look at this first. The card (1080 x 1080) is rebuilt
+  to the spec: no rings. No photo: the gradient wordmark and the date on top, your striped
+  lawn (the zones that session covered), `MOW TIME` over the time in big type, a rule, up to
+  three cells (sq ft, sq ft/min, temp; full numbers like `6,200`), and tools at the left of the
+  footer with `getklippa.com` at the right. With an After photo: the photo under a dim, the
+  date top right, and one column at the bottom (hero, rule, cells, then the white wordmark and
+  the URL in the same row); no lawn and no tools line. A leaf cleanup with bags shows
+  `LEAVES BAGGED` over `4 bags` with time, miles, temp; without bags it shows `LEAF CLEANUP
+  TIME` with sq ft, miles, temp; its methods replace the tools. The share sheet is the white
+  sheet with a grabber, titled `Share mow` or `Share leaf cleanup`, the preview on a grey
+  panel, `Share` then `Close`. A capture or share failure now says `Could not share` and
+  leaves the sheet open (it failed silently before); cancelling the iOS sheet shows nothing.
+  Verified by types, 1234 unit tests, CI, and an independent review (its findings fixed before
+  merge: malformed stored tools, the white wordmark on its token). Never run on a phone.
+  Check on device, most risky first: (1) the wordmark overlap Kent saw on 2026-12-06: share a
+  mow with an After photo, a time over an hour, and three cells; the wordmark must sit in its
+  own row under the stats; (2) white text over a bright After photo; (3) the lawn drawing on
+  the no-photo card (scaled up from the app's art, so stripes are wide); (4) the 156 px hero
+  and `4 bags` on one baseline; (5) the sheet's bottom edge and the preview size on a small
+  phone; (6) the 2026-12-06 leaf cleanup's card reads `LEAVES BAGGED` / `4 bags`.
+  Known limits: Mow detail's Share no longer re-reads the log (the card does not compare
+  against your other mows any more); the efficiency ring is gone for good (the pace against
+  your best is the `Best pace yet` pill on Mow saved).
 
 - Leaf bags on the Log card (D-100, Kent's ask of 2026-12-06). SMALL UI CHANGE. A leaf cleanup's
   card now reads time, bags, miles (`4 bags`, `1 bag`) where it used to read time, sq ft, miles.

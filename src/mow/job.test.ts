@@ -1,7 +1,6 @@
 import {
   isLeafCleanup,
   leafCleanupBadgeLabels,
-  leafCleanupSummary,
   leafMethodsOf,
   normalizeLeafMethods,
   sessionJob,
@@ -47,27 +46,25 @@ describe('leafMethodsOf / labels', () => {
   it('a mow has no methods, even if a malformed record carries some', () => {
     expect(leafMethodsOf({ leafMethods: ['blower'] })).toEqual([]);
     expect(leafCleanupBadgeLabels({ leafMethods: ['blower'] })).toEqual([]);
-    expect(leafCleanupSummary({ leafMethods: ['blower'] })).toBeNull();
   });
 
   it('a leaf cleanup lists the job, then its methods in canonical order', () => {
     const record = { job: 'leaf_cleanup', leafMethods: ['mulching_mower', 'sweeper'] };
     expect(leafCleanupBadgeLabels(record)).toEqual(['Leaf cleanup', 'Sweeper', 'Mulching mower']);
-    expect(leafCleanupSummary(record)).toBe('Leaf cleanup - Sweeper, Mulching mower');
   });
 
   it('a leaf cleanup with no method is still labelled', () => {
     expect(leafCleanupBadgeLabels({ job: 'leaf_cleanup' })).toEqual(['Leaf cleanup']);
-    expect(leafCleanupSummary({ job: 'leaf_cleanup', leafMethods: 'garbage' })).toBe(
+    expect(leafCleanupBadgeLabels({ job: 'leaf_cleanup', leafMethods: 'garbage' })).toEqual([
       'Leaf cleanup',
-    );
+    ]);
   });
 
   it('copy is ASCII only', () => {
-    const s = leafCleanupSummary({
+    const s = leafCleanupBadgeLabels({
       job: 'leaf_cleanup',
       leafMethods: ['sweeper', 'blower', 'mulching_mower'],
-    });
-    expect(/[^\x00-\x7F]/.test(s ?? '')).toBe(false);
+    }).join(' ');
+    expect(/[^\x00-\x7F]/.test(s)).toBe(false);
   });
 });

@@ -205,9 +205,7 @@ export default function HomeScreen({ navigation }: Props) {
             label={lastIsLeaf ? 'Share leaf cleanup' : 'Share last mow'}
             variant="primary"
             fullWidth
-            onPress={() =>
-              setShareModel(buildShareCardModel(lastMow, property.zones, mows))
-            }
+            onPress={() => setShareModel(buildShareCardModel(lastMow, property.zones))}
           />
         )}
         {(homeStatus === 'streakAtRisk' || homeStatus === 'streakLapsed') && (

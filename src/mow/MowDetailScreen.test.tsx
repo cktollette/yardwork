@@ -24,8 +24,8 @@ jest.mock('../share/ShareCardModal', () => {
   const { Text: MockText } = require('react-native');
   return {
     __esModule: true,
-    default: ({ model }: { model: { durationLabel: string } }) => (
-      <MockText>{`SHARE_MODAL ${model.durationLabel}`}</MockText>
+    default: ({ model }: { model: { heroValue: string } }) => (
+      <MockText>{`SHARE_MODAL ${model.heroValue}`}</MockText>
     ),
   };
 });
@@ -315,17 +315,16 @@ describe('MowDetailScreen - share', () => {
     expect(json(tree)).toContain('SHARE_MODAL 42:18');
   });
 
-  it('alerts instead of failing silently when the log read for the card rejects', async () => {
-    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  it('opens from the session on screen, without reading the whole log', async () => {
     mowRepository.getMowById.mockResolvedValue(FULL);
     mowRepository.listMows.mockRejectedValue(new Error('read failed'));
     const tree = await renderDetail();
+    mowRepository.listMows.mockClear();
     await act(async () => {
       tree.root.findByProps({ label: 'Share mow' }).props.onPress();
     });
-    expect(alert).toHaveBeenCalledWith('Could not open the share card', 'Please try again.');
-    expect(json(tree)).not.toContain('SHARE_MODAL');
-    alert.mockRestore();
+    expect(mowRepository.listMows).not.toHaveBeenCalled();
+    expect(json(tree)).toContain('SHARE_MODAL 42:18');
   });
 });
 

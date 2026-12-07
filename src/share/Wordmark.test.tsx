@@ -41,10 +41,10 @@ describe('Wordmark', () => {
 
     expect(tree.root.findAllByType(LinearGradient)).toHaveLength(0);
     for (const p of tree.root.findAllByType(Polygon)) {
-      expect(p.props.fill).toBe('#fff');
+      expect(p.props.fill).toBe('#FFFFFF');
     }
     for (const p of tree.root.findAllByType(Path)) {
-      expect(p.props.fill).toBe('#fff');
+      expect(p.props.fill).toBe('#FFFFFF');
     }
   });
 
@@ -84,5 +84,14 @@ describe('Wordmark', () => {
     const tree = render(<Wordmark variant="white" />);
     expect(tree.root.findByType(Svg).props.viewBox).toBe('0 0 1080 258');
     expect(tree.root.findAllByType(G)).toHaveLength(1);
+  });
+
+  it('tagline={false} crops a full variant to the letterforms and keeps its fill', () => {
+    const tree = render(<Wordmark variant="gradient" tagline={false} width={318} />);
+    const svg = tree.root.findByType(Svg);
+    expect(svg.props.viewBox).toBe('0 0 1080 194');
+    expect(svg.props.height).toBeCloseTo((318 * 194) / 1080, 5);
+    expect(tree.root.findAllByType(G)).toHaveLength(0);
+    expect(tree.root.findAllByType(LinearGradient)).toHaveLength(6);
   });
 });

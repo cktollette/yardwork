@@ -39,8 +39,8 @@ jest.mock('../share/ShareCardModal', () => {
   const { Text: MockText } = require('react-native');
   return {
     __esModule: true,
-    default: ({ model }: { model: { durationLabel: string; tempLabel: string | null } }) => (
-      <MockText>{`SHARE_MODAL ${model.durationLabel}${model.tempLabel ? ` ${model.tempLabel}` : ''}`}</MockText>
+    default: ({ model }: { model: { heroValue: string; stats: { value: string; label: string }[] } }) => (
+      <MockText>{`SHARE_MODAL ${model.heroValue}${model.stats.filter((c) => c.label === 'temp').map((c) => ` ${c.value}`).join('')}`}</MockText>
     ),
   };
 });
