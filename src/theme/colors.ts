@@ -24,13 +24,12 @@ export const colors = {
                              // percent over a white card, flattened so it is its own value)
   tabBarSurface: 'rgba(255, 255, 255, 0.72)', // floating tab bar: white wash over the blur
   photoControl: 'rgba(45, 42, 50, 0.6)', // trough of a control laid over a photo (Before / After)
+  mapChrome: '#FFFFFF',      // floating controls and the ring line over the satellite map (Lawn drawing)
   onPhoto: '#FFFFFF',        // text and the wordmark on the photo share card
   onPhotoSecondary: 'rgba(255, 255, 255, 0.85)', // labels on the photo share card
   photoScrim: 'rgba(0, 0, 0, 0.35)', // the dim over the After photo on the share card
   textSecondary: '#57545C',  // ink-derived ~70%, replaces #6b7280 #4b5563 #374151
   textMuted: '#8B888F',      // ink-derived ~45%, replaces #9ca3af
-  border: '#E2DDD5',         // legacy warm hairline. Loses consumers as screens migrate to the
-                             // hairline/outline tokens above; delete with the last one.
   destructive: '#B4534B',    // warmed red, replaces #dc2626 and #fca5a5
   warning: '#C08A3E',        // caution amber, replaces #f59e0b
   textOnColor: '#FFFFFF',    // text on primary/destructive fills

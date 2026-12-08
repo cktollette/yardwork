@@ -26,7 +26,13 @@ import type { Position } from '../mow/models';
 import type { RootStackParamList } from '../mow/navigation';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import { MIN_BOUNDARY_VERTICES } from '../mow/repositories';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, radii, shadows, spacing, typography } from '../theme';
+import {
+  TAB_BAR_BOTTOM_GAP,
+  TAB_BAR_HEIGHT,
+  TAB_BAR_INSET,
+} from '../navigation/tabBarMetrics';
+import { drawChrome, type ChromeSlot, type SlotAction } from './drawChrome';
 import { computeAreaSqFt } from './area';
 import { polygonCentroid } from './centroid';
 import { poolZoneVertices } from './zones';
@@ -62,15 +68,11 @@ const GEOCODE_FLY_MS = 600;
 // Below this (after trimming) an address search is too vague to fire.
 const MIN_QUERY_LEN = 3;
 const ACCENT = colors.primary;
-const WARN = colors.warning;
+// The closed ring's fill: `primary` at 45 percent.
+const CLOSED_FILL_OPACITY = 0.45;
 // Past this the boundary is almost certainly over-tapped, not genuinely complex.
 // A soft warning only — drawing is never blocked.
 const SOFT_VERTEX_WARN = 40;
-
-function formatArea(sqft: number): string {
-  const rounded = Math.round(sqft);
-  return `${rounded.toLocaleString('en-US')} sq ft`;
-}
 
 export default function LawnDrawScreen({ route, navigation }: Props) {
   const { propertyId, mode, zoneId } = route.params;
@@ -180,22 +182,35 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   useEffect(() => {
     if (mode !== 'edit') return;
     let active = true;
+    const gone = () => {
+      Alert.alert('This zone is no longer on your lawn.', undefined, [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
+    };
     (async () => {
-      const property = await propertyRepository.getById(propertyId);
+      let zone;
+      try {
+        const property = await propertyRepository.getById(propertyId);
+        zone = property?.zones.find((z) => z.id === zoneId);
+      } catch (e) {
+        if (__DEV__) console.warn(`[lawn-draw] zone read failed: ${String(e)}`);
+      }
       if (!active) return;
-      const zone = property?.zones.find((z) => z.id === zoneId);
       if (zone && zone.vertices.length >= MIN_BOUNDARY_VERTICES) {
         setVertices(zone.vertices);
         setClosed(true);
-        // Same controlled camera state create mode uses — center on the zone.
+        // Same controlled camera state create mode uses: center on the zone.
         setCameraCenter(zone.vertices[0]);
+        setLoading(false);
+      } else {
+        // Unreadable or deleted: say so and leave, never an empty edit screen.
+        gone();
       }
-      setLoading(false);
     })();
     return () => {
       active = false;
     };
-  }, [mode, propertyId, zoneId]);
+  }, [mode, propertyId, zoneId, navigation]);
 
   // Create mode: center the camera on the user's location. This is the impure
   // shell around ./location's pure helpers — it calls expo-location and feeds
@@ -363,6 +378,11 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       } else {
         setSearchResults(results);
       }
+    } catch (e) {
+      // A network failure reads the same as not found: the next move is the same.
+      if (controller.signal.aborted) return;
+      if (__DEV__) console.warn(`[lawn-draw] address search failed: ${String(e)}`);
+      setSearchFailed(true);
     } finally {
       if (!controller.signal.aborted) setSearching(false);
     }
@@ -392,8 +412,10 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   const beginVertexDrag = useCallback(() => setMapScrollEnabled(false), []);
   const endVertexDrag = useCallback(() => setMapScrollEnabled(true), []);
 
+  // Closing the ring lands on Closed with Edit points off (spec state table).
   const close = useCallback(() => {
     setClosed(true);
+    setDrawMode(false);
   }, []);
 
   const tapVertex = useCallback((index: number) => {
@@ -425,10 +447,8 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       navigation.goBack();
     } catch (err) {
       setSaving(false);
-      Alert.alert(
-        "Couldn't save your lawn",
-        err instanceof Error ? err.message : 'Please try again.',
-      );
+      if (__DEV__) console.warn(`[lawn-draw] save failed: ${String(err)}`);
+      Alert.alert('Could not save your lawn', 'Please try again.');
     }
   }, [vertices, propertyId, mode, zoneId, navigation]);
 
@@ -442,37 +462,6 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       { text: 'Discard', style: 'destructive', onPress: () => navigation.goBack() },
     ]);
   }, [vertices.length, saving, navigation]);
-
-  const removeLawn = useCallback(() => {
-    Alert.alert(
-      'Remove this zone?',
-      'This deletes the zone. If it is your last zone, area and efficiency stats will lock again until you draw a new one.',
-      [
-        { text: 'Keep zone', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: async () => {
-            if (!zoneId) {
-              navigation.goBack();
-              return;
-            }
-            setSaving(true);
-            try {
-              await propertyRepository.deleteZone(propertyId, zoneId);
-              navigation.goBack();
-            } catch (err) {
-              setSaving(false);
-              Alert.alert(
-                "Couldn't remove this zone",
-                err instanceof Error ? err.message : 'Please try again.',
-              );
-            }
-          },
-        },
-      ],
-    );
-  }, [propertyId, zoneId, navigation]);
 
   const lineShape = useMemo<GeoJSON.Feature<GeoJSON.LineString>>(
     () => ({
@@ -496,11 +485,28 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   );
 
   const overWarn = vertices.length > SOFT_VERTEX_WARN;
+  const chrome = drawChrome({
+    vertexCount: vertices.length,
+    closed,
+    editing: drawMode,
+    saving,
+    areaSqFt,
+  });
+  const toggleMode = () => setDrawMode((d) => !d);
+  const slotActions: Record<SlotAction, () => void> = {
+    toggleDraw: toggleMode,
+    toggleEdit: toggleMode,
+    undo,
+    done: close,
+    redraw,
+    save,
+  };
 
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color={colors.textOnColor} />
+        <ActivityIndicator color={colors.mapChrome} />
+        <CancelPill top={insets.top + 8} onPress={cancel} />
       </View>
     );
   }
@@ -541,9 +547,12 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
           <ShapeSource id="draw" shape={closed ? polygonShape : lineShape}>
             <FillLayer
               id="polygon-fill"
-              style={{ fillColor: colors.primary, fillOpacity: closed ? 0.35 : 0 }}
+              style={{ fillColor: colors.primary, fillOpacity: closed ? CLOSED_FILL_OPACITY : 0 }}
             />
-            <LineLayer id="polygon-outline" style={{ lineColor: ACCENT, lineWidth: 3 }} />
+            <LineLayer
+              id="polygon-outline"
+              style={{ lineColor: colors.mapChrome, lineWidth: 3 }}
+            />
           </ShapeSource>
         )}
 
@@ -562,36 +571,29 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
         ))}
       </MapView>
 
-      <View style={[styles.topBar, { top: insets.top + 8 }]}>
-        <Pressable onPress={cancel} style={styles.cancel} hitSlop={8}>
-          <Text style={styles.cancelText}>Cancel</Text>
-        </Pressable>
-        <Text style={styles.status}>
-          {closed
-            ? `${formatArea(areaSqFt)} · ${vertices.length} points`
-            : drawMode
-              ? `Tap to place  ·  ${vertices.length} points`
-              : `Pan to frame your lawn  ·  ${vertices.length} points`}
+      <CancelPill top={insets.top + 8} onPress={cancel} />
+      <View
+        style={[styles.statusPill, { top: insets.top + 8 }]}
+        accessible
+        accessibilityRole="text"
+        accessibilityLiveRegion="polite"
+        testID="draw-status"
+      >
+        <Text style={styles.statusLead} numberOfLines={1}>
+          {chrome.statusLead}
         </Text>
-        {mode === 'edit' ? (
-          <Pressable
-            onPress={removeLawn}
-            disabled={saving}
-            style={styles.cancel}
-            hitSlop={8}
-          >
-            <Text style={styles.removeText}>Remove</Text>
-          </Pressable>
-        ) : (
-          <View style={styles.cancel} />
+        {chrome.statusDetail !== null && (
+          <Text style={styles.statusDetail} numberOfLines={1}>
+            {chrome.statusDetail}
+          </Text>
         )}
       </View>
 
-      {/* Assistive address search: create mode, before the ring is closed. The
-          at-home user with location permission never needs it. Submit-only. */}
-      {mode === 'create' && !closed && (
-        <View style={[styles.searchWrap, { top: insets.top + 52 }]}>
-          <View style={styles.searchRow}>
+      {/* Assistive address search: create mode, only while there are 0 points
+          (it comes back if Undo removes the last one). Submit-only. */}
+      {mode === 'create' && !closed && vertices.length === 0 && (
+        <View style={[styles.searchWrap, { top: insets.top + 8 + PILL_HEIGHT + 8 }]}>
+          <View style={styles.searchField}>
             <TextInput
               style={styles.searchInput}
               value={searchQuery}
@@ -610,15 +612,15 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
               autoCapitalize="words"
               testID="address-search-input"
             />
-            {searching && (
-              <ActivityIndicator style={styles.searchSpinner} color={colors.primary} />
-            )}
+            {searching && <ActivityIndicator color={colors.primary} />}
           </View>
 
           {searchFailed && (
-            <Text style={styles.searchError}>
-              Couldn't find that address. Pan the map to find your lawn.
-            </Text>
+            <View style={styles.noteCard}>
+              <Text style={styles.noteText}>
+                Could not find that address. Pan the map to find your lawn.
+              </Text>
+            </View>
           )}
 
           {searchResults.length > 0 && (
@@ -627,7 +629,7 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
                 <Pressable
                   key={`${r.center[0]},${r.center[1]},${i}`}
                   onPress={() => selectResult(r)}
-                  style={styles.resultRow}
+                  style={[styles.resultRow, i > 0 && styles.resultDivided]}
                   testID={`address-result-${i}`}
                 >
                   <Text style={styles.resultText} numberOfLines={2}>
@@ -640,76 +642,78 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
         </View>
       )}
 
+      {/* Too many points, in the search slot (the search is gone by then). */}
       {overWarn && !closed && (
-        <View style={[styles.warnBar, { top: insets.top + 52 }]} pointerEvents="none">
-          <Text style={styles.warnText}>
-            That's a lot of points — you can keep going, but most lawns need fewer.
-          </Text>
+        <View
+          style={[styles.searchWrap, { top: insets.top + 8 + PILL_HEIGHT + 8 }]}
+          pointerEvents="none"
+        >
+          <View style={styles.noteCard}>
+            <Text style={styles.noteText}>That is a lot of points. Most lawns need fewer.</Text>
+          </View>
         </View>
       )}
 
-      <View style={[styles.controls, { paddingBottom: insets.bottom + 16 }]}>
-        {closed ? (
-          <>
-            <Pressable
-              onPress={() => setDrawMode((d) => !d)}
-              style={[styles.btn, drawMode ? styles.btnOn : styles.btnIdle]}
-            >
-              <Text style={[styles.btnText, drawMode && styles.btnTextOn]}>
-                {drawMode ? 'Edit: ON' : 'Edit: OFF'}
-              </Text>
-            </Pressable>
-            <Pressable onPress={redraw} style={[styles.btn, styles.btnIdle]}>
-              <Text style={styles.btnText}>Redraw</Text>
-            </Pressable>
-            <Pressable
-              onPress={save}
-              disabled={saving}
-              testID="save-lawn"
-              style={[styles.btn, styles.btnPrimary, saving && styles.btnDisabled]}
-            >
-              <Text style={[styles.btnText, styles.btnTextOn]}>
-                {saving ? 'Saving…' : 'Save lawn'}
-              </Text>
-            </Pressable>
-          </>
-        ) : (
-          <>
-            <Pressable
-              onPress={() => setDrawMode((d) => !d)}
-              style={[styles.btn, drawMode ? styles.btnOn : styles.btnIdle]}
-            >
-              <Text style={[styles.btnText, drawMode && styles.btnTextOn]}>
-                {drawMode ? 'Draw: ON' : 'Draw: OFF'}
-              </Text>
-            </Pressable>
-            <Pressable
-              onPress={undo}
-              disabled={vertices.length === 0}
-              style={[
-                styles.btn,
-                styles.btnIdle,
-                vertices.length === 0 && styles.btnDisabled,
-              ]}
-            >
-              <Text style={styles.btnText}>Undo</Text>
-            </Pressable>
-            <Pressable
-              onPress={close}
-              disabled={!canClose}
-              testID="done-lawn"
-              style={[
-                styles.btn,
-                canClose ? styles.btnPrimary : styles.btnIdle,
-                !canClose && styles.btnDisabled,
-              ]}
-            >
-              <Text style={[styles.btnText, canClose && styles.btnTextOn]}>Done</Text>
-            </Pressable>
-          </>
-        )}
+      <View
+        style={[styles.bar, chrome.dimmed && styles.barDimmed]}
+        testID="draw-bar"
+      >
+        {chrome.slots.map((slotSpec) => (
+          <BarSlot key={slotSpec.action} slot={slotSpec} onPress={slotActions[slotSpec.action]} />
+        ))}
       </View>
     </View>
+  );
+}
+
+const PILL_HEIGHT = 38;
+
+/** The white Cancel pill, top left. */
+function CancelPill({ top, onPress }: { top: number; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      style={({ pressed }) => [styles.cancelPill, { top }, pressed && styles.pressed]}
+    >
+      <Text style={styles.cancelText}>Cancel</Text>
+    </Pressable>
+  );
+}
+
+/** One capsule in the bottom bar, styled by its slot (drawChrome). */
+function BarSlot({ slot, onPress }: { slot: ChromeSlot; onPress: () => void }) {
+  const primary = slot.style === 'primary';
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={slot.disabled}
+      accessibilityRole={slot.toggle ? 'switch' : 'button'}
+      accessibilityState={
+        slot.toggle ? { checked: slot.checked, disabled: slot.disabled } : { disabled: slot.disabled }
+      }
+      accessibilityLabel={slot.label}
+      testID={slot.action === 'done' ? 'done-lawn' : slot.action === 'save' ? 'save-lawn' : `draw-${slot.action}`}
+      style={({ pressed }) => [
+        styles.slot,
+        primary && styles.slotPrimary,
+        slot.style === 'on' && styles.slotOn,
+        pressed && !slot.disabled && styles.pressed,
+      ]}
+    >
+      <Text
+        style={[
+          styles.slotText,
+          primary && styles.slotTextPrimary,
+          slot.style === 'on' && styles.slotTextOn,
+          slot.disabled && !primary && styles.slotTextDisabled,
+        ]}
+        numberOfLines={1}
+      >
+        {slot.label}
+      </Text>
+    </Pressable>
   );
 }
 
@@ -802,124 +806,120 @@ const styles = StyleSheet.create({
     backgroundColor: ACCENT,
     borderColor: colors.surface,
   },
-  topBar: {
+  pressed: { opacity: 0.7 },
+  cancelPill: {
     position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
+    left: 12,
+    height: PILL_HEIGHT,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
+    justifyContent: 'center',
+    backgroundColor: colors.mapChrome,
+    ...shadows.tabBar,
+  },
+  cancelText: { color: colors.ink, fontSize: typography.bodySmall, fontWeight: '600' },
+  statusPill: {
+    position: 'absolute',
+    right: 12,
+    maxWidth: 240,
+    height: PILL_HEIGHT,
+    paddingHorizontal: spacing.lg,
+    borderRadius: radii.pill,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.sm,
+    backgroundColor: colors.mapChrome,
+    ...shadows.tabBar,
   },
-  cancel: { minWidth: 60 },
-  cancelText: { color: colors.textOnColor, fontSize: typography.bodySmall, fontWeight: '600' },
-  removeText: {
-    color: colors.destructive,
-    fontSize: typography.bodySmall,
-    fontWeight: '600',
-    textAlign: 'right',
-  },
-  status: {
-    flex: 1,
-    textAlign: 'center',
-    backgroundColor: 'rgba(0,0,0,0.6)', // map-chrome scrim, no token
-    color: colors.textOnColor,
-    fontSize: typography.bodySmall,
-    fontWeight: '600',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.pill,
-    overflow: 'hidden',
-  },
-  warnBar: {
-    position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
-    alignItems: 'center',
-  },
-  warnText: {
-    backgroundColor: WARN,
+  statusLead: {
+    flexShrink: 0,
     color: colors.ink,
-    fontSize: typography.caption,
-    fontWeight: '600',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
-    textAlign: 'center',
+    fontSize: typography.bodySmall,
+    fontWeight: '700',
+  },
+  statusDetail: {
+    flexShrink: 1,
+    color: colors.textSecondary,
+    fontSize: typography.drawStatusDetail,
   },
   searchWrap: {
     position: 'absolute',
-    left: spacing.md,
-    right: spacing.md,
+    left: 12,
+    right: 12,
+    gap: spacing.sm,
   },
-  searchRow: {
+  searchField: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: colors.surface,
+    height: 48,
+    paddingHorizontal: spacing.lg,
+    gap: spacing.sm,
     borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    paddingHorizontal: spacing.md,
+    backgroundColor: colors.mapChrome,
+    ...shadows.tabBar,
   },
   searchInput: {
     flex: 1,
-    paddingVertical: spacing.sm,
+    height: '100%',
     fontSize: typography.bodySmall,
     color: colors.ink,
   },
-  searchSpinner: { marginLeft: spacing.sm },
-  searchError: {
-    marginTop: spacing.sm,
-    backgroundColor: 'rgba(0,0,0,0.6)', // map-chrome scrim, no token
-    color: colors.textOnColor,
-    fontSize: typography.caption,
-    fontWeight: '600',
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+  noteCard: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.md,
     borderRadius: radii.lg,
-    overflow: 'hidden',
+    backgroundColor: colors.mapChrome,
+    ...shadows.tabBar,
+  },
+  noteText: {
+    fontSize: typography.eyebrow,
+    color: colors.ink,
     textAlign: 'center',
   },
   resultsCard: {
-    marginTop: spacing.sm,
-    backgroundColor: colors.surface,
     borderRadius: radii.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    backgroundColor: colors.mapChrome,
     overflow: 'hidden',
   },
   resultRow: {
-    paddingHorizontal: spacing.md,
+    minHeight: 48,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
   },
+  resultDivided: { borderTopWidth: 1, borderTopColor: colors.hairlineOnSurface },
   resultText: {
     fontSize: typography.bodySmall,
     color: colors.ink,
   },
-  controls: {
+  // The tab bar's box, from the same constants, so the bar sits exactly where
+  // the tab bar sat on the Lawn tab the user came from.
+  bar: {
     position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
+    left: TAB_BAR_INSET,
+    right: TAB_BAR_INSET,
+    bottom: TAB_BAR_BOTTOM_GAP,
+    height: TAB_BAR_HEIGHT,
+    borderRadius: TAB_BAR_HEIGHT / 2,
+    padding: spacing.sm,
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: spacing.md,
-    paddingHorizontal: spacing.lg,
-  },
-  btn: {
-    paddingVertical: spacing.md,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.pill,
-    minWidth: 84,
     alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: colors.mapChrome,
+    ...shadows.tabBar,
   },
-  btnIdle: { backgroundColor: 'rgba(255,255,255,0.92)' }, // map-chrome scrim, no token
-  btnOn: { backgroundColor: ACCENT },
-  btnPrimary: { backgroundColor: ACCENT },
-  btnDisabled: { opacity: 0.4 },
-  btnText: { fontSize: typography.bodySmall, fontWeight: '700', color: colors.ink },
-  btnTextOn: { color: colors.textOnColor },
+  barDimmed: { opacity: 0.6 },
+  slot: {
+    height: 44,
+    paddingHorizontal: 18,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  slotPrimary: { height: 46, paddingHorizontal: spacing.xl, backgroundColor: colors.primary },
+  slotOn: { backgroundColor: colors.primaryTint },
+  slotText: { fontSize: typography.bodySmall, fontWeight: '600', color: colors.ink },
+  slotTextPrimary: { color: colors.textOnColor },
+  slotTextOn: { color: colors.primary },
+  slotTextDisabled: { color: colors.textMuted },
 });

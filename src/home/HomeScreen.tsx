@@ -11,7 +11,7 @@ import StreakRing from '../components/StreakRing';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
-import { formatDuration, formatMowDay } from '../mow/format';
+import { formatCompact, formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
 import { isLeafCleanup } from '../mow/job';
 import type { RootTabScreenProps } from '../mow/navigation';
@@ -29,14 +29,6 @@ type Props = RootTabScreenProps<'Home'>;
 
 const RING_SIZE = 68;
 const RING_BAND = 6;
-
-/** Compact number for a stat cell (e.g. 52,340 sq ft -> "52k"). */
-function compact(n: number): string {
-  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
-  if (n >= 10_000) return `${Math.round(n / 1_000)}k`;
-  if (n >= 1_000) return `${(n / 1_000).toFixed(1)}k`;
-  return String(Math.round(n));
-}
 
 /** The four hero states of a Home that has at least one mow. */
 type HomeStatus = 'inProgress' | 'mowedThisWeek' | 'streakAtRisk' | 'streakLapsed';
@@ -179,7 +171,7 @@ export default function HomeScreen({ navigation }: Props) {
     { value: stats.lifetimeHours.toFixed(1), label: 'hours' },
     areaLocked
       ? { value: '--', label: 'sq ft', muted: true }
-      : { value: compact(stats.lifetimeAreaSqFt ?? 0), label: 'sq ft' },
+      : { value: formatCompact(stats.lifetimeAreaSqFt ?? 0), label: 'sq ft' },
   ];
 
   return (
