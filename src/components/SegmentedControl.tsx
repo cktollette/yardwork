@@ -1,35 +1,47 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, radii, typography } from '../theme';
 
-export type SegmentOption<T extends string> = { value: T; label: string };
+export type SegmentOption<T extends string> = {
+  value: T;
+  /** The full label: read by VoiceOver, and drawn unless `segmentLabel` is set. */
+  label: string;
+  /** A shorter label drawn in the segment when the full one does not fit. */
+  segmentLabel?: string;
+};
 
 type Props<T extends string> = {
   options: readonly SegmentOption<T>[];
   /** The selected value, or undefined when nothing is selected yet. */
   value: T | undefined;
-  onChange: (value: T) => void;
+  /** Called with the pressed value, or undefined when a `clearable` choice is tapped again. */
+  onChange: (value: T | undefined) => void;
+  /** Tapping the chosen segment clears it (an optional field). Default false. */
+  clearable?: boolean;
   disabled?: boolean;
   /** Labels the group for assistive tech, e.g. "Power source". */
   accessibilityLabel?: string;
 };
 
+const HEIGHT = 40;
+const TROUGH_PADDING = 3;
+
 /**
- * A row of selectable pill buttons — one choice at a time. Wraps to multiple
- * lines when the options don't fit. The selected pill fills with the brand
- * green; the rest are bordered surfaces. All values come from theme tokens.
- *
- * Used for the equipment type row, power source, and drive type.
+ * Segmented control (docs/design/redesign.md, Shared components): a `background`
+ * trough, radius 10, padding 3, 40 tall; equal-width segments on one line,
+ * never wrapping; the selected segment is `surface`, radius 8, semibold.
+ * Used for equipment type, power source, and drive type.
  */
 export default function SegmentedControl<T extends string>({
   options,
   value,
   onChange,
+  clearable = false,
   disabled = false,
   accessibilityLabel,
 }: Props<T>) {
   return (
     <View
-      style={styles.row}
+      style={[styles.trough, disabled && styles.disabled]}
       accessibilityRole="radiogroup"
       accessibilityLabel={accessibilityLabel}
     >
@@ -38,20 +50,25 @@ export default function SegmentedControl<T extends string>({
         return (
           <Pressable
             key={option.value}
-            onPress={() => onChange(option.value)}
+            onPress={() => onChange(selected && clearable ? undefined : option.value)}
             disabled={disabled}
             accessibilityRole="radio"
             accessibilityState={{ selected, disabled }}
             accessibilityLabel={option.label}
+            accessibilityHint={selected && clearable ? 'Double tap to clear the choice' : undefined}
             style={({ pressed }) => [
               styles.segment,
               selected && styles.segmentSelected,
               pressed && styles.pressed,
-              disabled && styles.disabled,
             ]}
           >
-            <Text style={[styles.label, selected && styles.labelSelected]}>
-              {option.label}
+            <Text
+              style={[styles.label, selected && styles.labelSelected]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.85}
+            >
+              {option.segmentLabel ?? option.label}
             </Text>
           </Pressable>
         );
@@ -61,31 +78,27 @@ export default function SegmentedControl<T extends string>({
 }
 
 const styles = StyleSheet.create({
-  row: {
+  trough: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+    height: HEIGHT,
+    padding: TROUGH_PADDING,
+    borderRadius: radii.md,
+    backgroundColor: colors.background,
   },
   segment: {
-    paddingVertical: spacing.sm,
-    paddingHorizontal: spacing.lg,
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 4,
+    borderRadius: 8,
   },
-  segmentSelected: {
-    backgroundColor: colors.primary,
-    borderColor: colors.primary,
-  },
+  segmentSelected: { backgroundColor: colors.surface },
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
   label: {
-    fontSize: typography.bodySmall,
+    fontSize: typography.segmentLabel,
+    fontWeight: '500',
     color: colors.ink,
-    fontWeight: '600',
   },
-  labelSelected: {
-    color: colors.textOnColor,
-  },
+  labelSelected: { fontWeight: '600' },
 });
