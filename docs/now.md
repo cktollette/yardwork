@@ -14,17 +14,7 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Season Recap card: one share card from stats we already derive (mows, hours, sq ft, longest
-   streak), a slim slice of Year in Review. Prove, v1, M. Approved by Kent 2026-12-01, same
-   priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
-   Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
-   card (phase 5 can come first if January is not at risk).
-   Spec ready 2026-12-08: `docs/design/redesign.md`, "Season Recap card". It is the existing
-   `MowShareCard` fed by a new `buildSeasonRecapModel` (no new layout or tokens), a pure
-   `deriveSeasonRecap` over the calendar year in local time, a season card first on
-   Statistics and a row on Home, shown Dec 1 to the end of Feb only. Ships free with no gate
-   (Pro does not exist yet, D-103). Size is closer to S than M now.
-2. Redesign phase 5, the rest: Garage, equipment form, lawn drawing chrome (the share card
+1. Redesign phase 5, the rest: Garage, equipment form, lawn drawing chrome (the share card
    and share sheet merged 2026-12-07, see below). Spec: `docs/design/redesign.md` (Garage,
    Equipment form, Lawn drawing; each has a state table and exact copy). Left over, fold in:
    `ChipRow` already draws the shared `Chip`, so the equipment form's brand chips are
@@ -40,13 +30,12 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    small fixes to phases 1 to 4: LawnArt name tag placement, which answers the L-shaped zone
    question; bags on Mow saved for a leaf cleanup; a confirm before a job change drops height
    of cut and tools; `Longest 0 weeks`; the tab bar under Reduce Transparency).
-   The Season Recap card (item 1) can now build on the redesigned share card.
-3. Automated UI smoke flows so screenshots can go in the digest.
-4. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+2. Automated UI smoke flows so screenshots can go in the digest.
+3. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
    above are done. Entry point follows the redesigned Home; propose its placement in
    the PR.
-5. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+4. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -64,19 +53,19 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
      permission prompt in the digest as a device-only check.
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
-6. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
+5. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
    Weeks are cut at Monday 00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening
    mow counts toward next week. It changes how existing streaks are counted (a streak could gain
    or lose a week on the day it ships): test that, and say so in the digest when it ships.
-7. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
+6. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
    S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
    winter, so it is worth little if it lands after green-up. The rule itself is not designed:
-   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 6, on
+   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 5, on
    the local-time week.
-8. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
+7. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
-9. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
+8. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
    (tooling). v1, S. Approved by Kent 2026-12-07. Blocked until the key under "Blocked on Kent"
    exists.
 
@@ -92,6 +81,24 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Season Recap card (D-103, approved 2026-12-01). RISKY UI CHANGE (new card content and two
+  new entry points). From Dec 1 to the end of February, when the season has at least one mow,
+  Statistics opens on a `2026 SEASON` card (`18 mows - 42.5 hours`, then `Share your season`,
+  the screen's only filled button) and Home shows a `Your 2026 season` row under ALL TIME
+  (hidden while a mow is running). Both open the share sheet with the no-photo card: `2026
+  SEASON` top right, your whole lawn, `MOWS IN 2026` over `18 mows`, then hours (minutes
+  under an hour), sq ft mowed (`186,000`; `1.2M` from a million), and longest weeks in a row,
+  with `Mar 14 - Nov 30` in the footer. A season is the calendar year in local time; January
+  and February show last year; nothing shows Mar 1 to Nov 30. Leaf cleanups count toward
+  hours and the streak, not the mow count, sq ft, or the dates. Free, no gate (Pro does not
+  exist yet). Verified by types, 1259 unit tests, CI, and an independent review (its one bug,
+  a malformed stored session reading `NaN hours`, was fixed before merge). Never run on a
+  phone. Check on device: (1) Statistics and Home both show the season entry now (it is
+  December); (2) the share preview on a small phone: three cells with `186,000`-wide numbers
+  in the middle, and `18` / `mows` on one baseline; (3) the Home row's spacing under ALL TIME.
+  One choice to know about: a drawn lawn whose zones were all deleted after mowing drops the
+  sq ft cell instead of showing `0`, like any cell with no data.
 
 - Redesign phase 5, share card and share sheet, with the share card half of D-100 and the
   wordmark overlap fix. RISKY UI CHANGE, look at this first. The card (1080 x 1080) is rebuilt
@@ -378,14 +385,14 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
-   run the app to capture it: needs the UI smoke flows (App track item 3) or screenshots from
+   run the app to capture it: needs the UI smoke flows (App track item 2) or screenshots from
    Kent's phone. Blocked until one of those exists.
-3. Spec Pre-emergent application + Season Opener (App track item 5, hard date: TestFlight by
+3. Spec Pre-emergent application + Season Opener (App track item 4, hard date: TestFlight by
    mid-February). Job type fields on Save mow, Mow detail, the Log card and the share card;
    the window-open notification copy and the permission ask; the season open celebration on
    Mow saved; the `2027 season open` share card (reuse `MowShareCard`, as the recap does).
 4. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
-   point on Home (item 4) and the `Share anonymous usage data` switch on Profile (item 8).
+   point on Home (item 3) and the `Share anonymous usage data` switch on Profile (item 7).
 5. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
@@ -393,7 +400,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 ## Recommended adds (for the digest)
 
 - (empty) Kent approved all four from the 2026-12-07 digest the same day; they are App track
-  items 6 to 9.
+  items 5 to 8.
 
 ## Proposed cuts (for the digest)
 
@@ -410,7 +417,7 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
   take a few days to process it. Shown 2026-12-07.
-- PostHog key for crash symbolication (App track item 9), approved 2026-12-07. Not handed to
+- PostHog key for crash symbolication (App track item 8), approved 2026-12-07. Not handed to
   Kent yet: goes in the next digest. Steps: (1) PostHog > Settings > Personal API keys > Create
   personal API key, label `klippa-sourcemaps`, scoped to the Klippa project only, scope Error
   tracking: Write and nothing else (the app track session confirms the exact scope name against

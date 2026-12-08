@@ -71,6 +71,15 @@ describe('buildSeasonRecapModel', () => {
     );
   });
 
+  it('leaves zones without usable vertices out of the art', () => {
+    const broken = [
+      ...ZONES,
+      { id: 'z3', vertices: undefined },
+      { id: 'z4', vertices: [] },
+    ] as unknown as Zone[];
+    expect(buildSeasonRecapModel(RECAP, broken).artZones.map((z) => z.id)).toEqual(['z1', 'z2']);
+  });
+
   it('renders on the share card', () => {
     let tree!: ReturnType<typeof create>;
     act(() => {

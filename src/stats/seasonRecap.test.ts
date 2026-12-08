@@ -97,6 +97,21 @@ describe('deriveSeasonRecap', () => {
     expect(deriveSeasonRecap(log, ZONES, DEC)?.longestStreakWeeks).toBe(2);
   });
 
+  it('drops malformed stored sessions instead of reading NaN', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const log = [
+      session(at(2026, 5, 1), { durationSeconds: 1800 }),
+      session(at(2026, 5, 8), { durationSeconds: undefined as unknown as number }),
+      session(Number.NaN),
+      session('soon' as unknown as number),
+    ];
+    const recap = deriveSeasonRecap(log, ZONES, DEC)!;
+    expect(recap.mows).toBe(1);
+    expect(recap.hours).toBeCloseTo(0.5, 6);
+    expect(Number.isFinite(recap.hours)).toBe(true);
+    warn.mockRestore();
+  });
+
   it('sq ft is null without a lawn drawn', () => {
     expect(deriveSeasonRecap([session(at(2026, 5, 1))], [], DEC)?.sqFtMowed).toBeNull();
   });

@@ -50,9 +50,15 @@ export function deriveSeasonRecap(
   if (year === null) return null;
   const start = new Date(year, 0, 1).getTime();
   const end = new Date(year + 1, 0, 1).getTime();
-  const season = sessions.filter(
-    (s) => Number.isFinite(s.startedAt) && s.startedAt >= start && s.startedAt < end,
-  );
+  const season = sessions.filter((s) => {
+    if (!Number.isFinite(s.startedAt) || !Number.isFinite(s.durationSeconds)) {
+      // A malformed stored session would read NaN hours on a card that leaves
+      // the app: drop it and say so in dev.
+      if (__DEV__) console.warn(`[season-recap] dropped a malformed session: ${String(s?.id)}`);
+      return false;
+    }
+    return s.startedAt >= start && s.startedAt < end;
+  });
   const mowStarts = season.filter((s) => !isLeafCleanup(s)).map((s) => s.startedAt);
   if (mowStarts.length === 0) return null;
 
