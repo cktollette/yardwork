@@ -10,7 +10,10 @@ jest.mock('@rnmapbox/maps', () => {
     React.createElement(name, props, props.children as never);
   return {
     __esModule: true,
-    default: { setAccessToken: jest.fn(), StyleURL: { Satellite: 'satellite' } },
+    default: {
+      setAccessToken: jest.fn(),
+      StyleURL: { Satellite: 'satellite' },
+    },
     MapView: passthrough('MapView'),
     Camera: passthrough('Camera'),
     ShapeSource: passthrough('ShapeSource'),
@@ -29,6 +32,10 @@ jest.mock('expo-location', () => ({
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
 }));
+// tabBarMetrics (the bar's box constants) pulls in the timer store.
+jest.mock('@react-native-async-storage/async-storage', () =>
+  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+);
 jest.mock('../mow/asyncStorageRepositories', () => ({
   propertyRepository: {
     getById: jest.fn(),
@@ -106,7 +113,9 @@ describe('LawnDrawScreen — late-GPS-fix camera guard (create mode, first zone)
   beforeEach(() => {
     // First-ever zone: no property/zones → the effect falls through to GPS.
     propertyRepository.getById.mockResolvedValue(null);
-    Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
+    Location.getForegroundPermissionsAsync.mockResolvedValue({
+      status: 'granted',
+    });
     Location.getLastKnownPositionAsync.mockResolvedValue(null);
     Location.getCurrentPositionAsync.mockReturnValue(
       new Promise((res) => {
@@ -159,7 +168,12 @@ describe('LawnDrawScreen — late-GPS-fix camera guard (create mode, first zone)
 
 describe('LawnDrawScreen — per-zone I/O seam', () => {
   it('edit mode loads the targeted zone and Save writes back to THAT zone only', async () => {
-    const zone: Zone = { id: 'z2', name: 'Back', vertices: SQUARE, areaSqFt: 500 };
+    const zone: Zone = {
+      id: 'z2',
+      name: 'Back',
+      vertices: SQUARE,
+      areaSqFt: 500,
+    };
     propertyRepository.getById.mockResolvedValue(
       property([{ id: 'z1', name: 'Front', vertices: [], areaSqFt: 100 }, zone]),
     );
@@ -171,7 +185,9 @@ describe('LawnDrawScreen — per-zone I/O seam', () => {
     });
 
     // Wrote the loaded zone's vertices back to z2 — not addZone, not z1.
-    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z2', { vertices: SQUARE });
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z2', {
+      vertices: SQUARE,
+    });
     expect(propertyRepository.addZone).not.toHaveBeenCalled();
     expect(navigation.goBack).toHaveBeenCalled();
   });
@@ -275,7 +291,9 @@ describe('LawnDrawScreen — address search (create mode)', () => {
   beforeEach(() => {
     // Create mode, first zone, denied location => falls through to DEFAULT_CENTER.
     propertyRepository.getById.mockResolvedValue(null);
-    Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' });
+    Location.getForegroundPermissionsAsync.mockResolvedValue({
+      status: 'denied',
+    });
   });
 
   async function submit(tree: ReactTestRenderer, text: string) {
@@ -339,7 +357,9 @@ describe('LawnDrawScreen — address search (create mode)', () => {
 
     // Camera unmoved — degrades silently to manual pan.
     expect(cameraCenter(tree)).toEqual(DEFAULT_CENTER);
-    expect(JSON.stringify(tree.toJSON())).toContain("Couldn't find that address");
+    expect(JSON.stringify(tree.toJSON())).toContain(
+      'Could not find that address. Pan the map to find your lawn.',
+    );
 
     // Drawing still works: a map tap places a vertex.
     const map = tree.root.findByProps({ styleURL: 'satellite' });
@@ -350,6 +370,158 @@ describe('LawnDrawScreen — address search (create mode)', () => {
         geometry: { type: 'Point', coordinates: [0, 0] },
       });
     });
-    expect(JSON.stringify(tree.toJSON())).toContain('1 points');
+    expect(JSON.stringify(tree.toJSON())).toContain('"1 point"');
+    // With a point placed, the address search goes away.
+    expect(tree.root.findAllByProps({ testID: 'address-search-input' })).toHaveLength(0);
+  });
+
+  it('placing the first point ends a search still in flight (no late fly-away)', async () => {
+    const HIT: Position = [-97.5, 32.5];
+    let resolve: (r: { label: string; center: Position }[]) => void = () => {};
+    geocodingService.forwardGeocode.mockImplementation(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+
+    const tree = await renderDraw('create');
+    await act(async () => {
+      searchInput(tree).props.onChangeText('1 Main Street');
+    });
+    await act(async () => {
+      searchInput(tree).props.onSubmitEditing();
+    });
+    const map = tree.root.findByProps({ styleURL: 'satellite' });
+    await act(async () => {
+      map.props.onPress({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Point', coordinates: [0, 0] },
+      });
+    });
+    await act(async () => {
+      resolve([{ label: '1 Main St', center: HIT }]);
+    });
+    await flush();
+
+    expect(cameraCenter(tree)).toEqual(DEFAULT_CENTER);
+    expect(JSON.stringify(tree.toJSON())).toContain('"1 point"');
+  });
+});
+
+describe('LawnDrawScreen - phase 5 chrome', () => {
+  const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
+  const tapMap = (tree: ReactTestRenderer, coordinates: Position) =>
+    act(async () => {
+      tree.root.findByProps({ styleURL: 'satellite' }).props.onPress({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Point', coordinates },
+      });
+    });
+  const byTestId = (tree: ReactTestRenderer, id: string) =>
+    tree.root.find((n) => n.props.testID === id && typeof n.props.onPress === 'function');
+
+  beforeEach(() => {
+    propertyRepository.getById.mockResolvedValue(null);
+    Location.getForegroundPermissionsAsync.mockResolvedValue({
+      status: 'denied',
+    });
+  });
+
+  it('create mode opens Ready to draw; toggles have no ON/OFF suffix and are switches', async () => {
+    const tree = await renderDraw('create');
+    expect(json(tree)).toContain('"Tap to place points"');
+    const draw = byTestId(tree, 'draw-toggleDraw');
+    expect(draw.props.accessibilityRole).toBe('switch');
+    expect(draw.props.accessibilityState.checked).toBe(true);
+    expect(json(tree)).not.toMatch(/: ON|: OFF/);
+    await act(async () => draw.props.onPress());
+    expect(json(tree)).toContain('"Pan to frame your lawn"');
+  });
+
+  it('the search comes back when Undo removes the last point', async () => {
+    const tree = await renderDraw('create');
+    await tapMap(tree, [0, 0]);
+    expect(tree.root.findAllByProps({ testID: 'address-search-input' })).toHaveLength(0);
+    await act(async () => byTestId(tree, 'draw-undo').props.onPress());
+    expect(tree.root.findAllByProps({ testID: 'address-search-input' })).not.toHaveLength(0);
+  });
+
+  it('Done closes onto Closed with Edit points off: area, points, white ring, 45 percent fill', async () => {
+    const tree = await renderDraw('create');
+    await tapMap(tree, [0, 0]);
+    await tapMap(tree, [0.001, 0]);
+    await tapMap(tree, [0.001, 0.001]);
+    expect(json(tree)).toContain('"3 points"');
+    await act(async () => byTestId(tree, 'done-lawn').props.onPress());
+    expect(json(tree)).toMatch(/"[\d,]+ sq ft"/);
+    expect(json(tree)).toContain('"3 points"');
+    expect(byTestId(tree, 'draw-toggleEdit').props.accessibilityState.checked).toBe(false);
+    const layer = (id: string) =>
+      tree.root.findAll((n) => typeof n.type === 'string' && n.props?.id === id)[0];
+    expect(layer('polygon-outline').props.style.lineColor).toBe('#FFFFFF');
+    expect(layer('polygon-fill').props.style.fillOpacity).toBe(0.45);
+  });
+
+  it('edit mode has no Remove; a missing zone says so and goes back', async () => {
+    const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+    propertyRepository.getById.mockResolvedValue(property([]));
+    const tree = await renderDraw('edit', 'gone');
+    expect(json(tree)).not.toContain('Remove');
+    expect(alert).toHaveBeenCalledWith('This zone is no longer on your lawn.', undefined, [
+      expect.objectContaining({ text: 'OK' }),
+    ]);
+    (alert.mock.calls[0][2] as { onPress: () => void }[])[0].onPress();
+    expect(navigation.goBack).toHaveBeenCalled();
+    alert.mockRestore();
+  });
+
+  it('a failed zone read also says so instead of opening empty', async () => {
+    const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    propertyRepository.getById.mockRejectedValue(new Error('read failed'));
+    await renderDraw('edit', 'z1');
+    expect(alert).toHaveBeenCalledWith(
+      'This zone is no longer on your lawn.',
+      undefined,
+      expect.any(Array),
+    );
+    alert.mockRestore();
+    warn.mockRestore();
+  });
+
+  it('a save failure alerts and re-enables the bar', async () => {
+    const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    propertyRepository.getById.mockResolvedValue(
+      property([{ id: 'z1', name: 'Front', vertices: SQUARE, areaSqFt: 100 }]),
+    );
+    propertyRepository.updateZone.mockRejectedValue(new Error('disk full'));
+    const tree = await renderDraw('edit', 'z1');
+    await act(async () => byTestId(tree, 'save-lawn').props.onPress());
+    expect(alert).toHaveBeenCalledWith('Could not save your lawn', 'Please try again.');
+    expect(byTestId(tree, 'save-lawn').props.disabled).toBe(false);
+    expect(json(tree)).toContain('"Save lawn"');
+    alert.mockRestore();
+    warn.mockRestore();
+  });
+
+  it('more than 40 points shows the ASCII warning; the bar uses the tab bar box', async () => {
+    const tree = await renderDraw('create');
+    for (let i = 0; i < 41; i++) await tapMap(tree, [i * 0.0001, (i % 7) * 0.0001]);
+    expect(json(tree)).toContain('That is a lot of points. Most lawns need fewer.');
+    const bar = tree.root.find((n) => n.props.testID === 'draw-bar' && typeof n.type === 'string');
+    const flat = Object.assign({}, ...[bar.props.style].flat());
+    expect(flat).toMatchObject({
+      left: 12,
+      right: 12,
+      bottom: 16,
+      height: 64,
+      borderRadius: 32,
+    });
+    // eslint-disable-next-line no-control-regex
+    expect(json(tree)).toMatch(/^[\x00-\x7F]*$/);
   });
 });
