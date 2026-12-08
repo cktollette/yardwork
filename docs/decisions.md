@@ -99,3 +99,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   the wordmark. (4) LawnArt name tags anchor on the point farthest from the zone's edges and a
   tag that would overlap a larger zone's tag is dropped. Alternative rejected: bounding-box
   middle, which lands off the grass on an L. Reversible: cheap, all four.
+- **D-103** (2026-12-08): Season Recap card. (1) The season is the calendar year in local time,
+  offered Dec 1 to the end of Feb only. Alternative rejected: a rolling 12 months, which has no
+  name to put on the card and never ends. (2) It ships to everyone with no gate while Pro does
+  not exist, and is listed as a Pro feature for when Pro is designed. Alternative rejected:
+  holding it until Pro, which misses January. (3) It reuses `MowShareCard` and its model, no
+  photo variant. Reversible: cheap, all three.

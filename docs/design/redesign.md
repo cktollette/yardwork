@@ -4,6 +4,9 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-08 (design track): adds the Season Recap card (App track item 1), which reuses
+the share card layout, with an entry card on Statistics and a row on Home.
+
 Amended 2026-12-07 (design track): the spec now matches what phases 1 to 4 shipped, covers leaf
 cleanup (D-096, D-100) on every screen that shows a session, and specifies phase 5 (share card,
 Garage, equipment form, lawn drawing) state by state. Where a built screen and this file
@@ -171,6 +174,8 @@ label `wk streak` on the right. The whole card opens Mow detail for the newest m
 | Error | | | ErrorState centered, tab bar stays |
 
 `Start mow` switches to the Mow tab. `Share last mow` opens the share sheet for the newest mow.
+From Dec 1 to the end of Feb a `Your 2026 season` row can sit under `ALL TIME` (see Season
+Recap card).
 `ALL TIME` cells: mows, hours (1 decimal), sq ft (compact). The in-progress banner is an ink
 capsule floating 10 above the tab bar: `greenLight` pip, `MOWING` or `PAUSED`, elapsed time,
 `Finish` pill in `greenLight` with `ink` text. Tapping the bar opens the Mow tab.
@@ -324,6 +329,9 @@ Home. Error: ErrorState centered, tab bar stays.
 ### Statistics (56:145, new user 56:225)
 
 Header/Title `Statistics`.
+
+From Dec 1 to the end of Feb a season card can come first, above the chart (see Season Recap
+card).
 
 1. Chart card, eyebrow `LAST 12 WEEKS`: headline `4 week streak` 26 bold with `Longest 12 weeks`
    under it; on the right `42 min` over `this week`. Twelve bars of minutes mowed per ISO week
@@ -601,6 +609,100 @@ What goes away with this card: `StatRing` and the efficiency ring (the pace agai
 is the `Best pace yet` pill on Mow saved now), the `Time` / `Temp` / `Tools` lines, the 520
 wide centered wordmark, the centered date headline, and the card's private `compact()` (the
 card shows full numbers with thousands separators; it has the room).
+
+### Season Recap card (no new frame; it is frame 58:457 with season content)
+
+Specified 2026-12-08 (design track) for App track item 1, approved by Kent 2026-12-01: one
+share card for the season from stats the app already derives, a slim slice of Year in Review.
+Prove pillar. It is the January card, while turf is dormant.
+
+**The season** is a calendar year in the phone's local time: sessions whose `startedAt` falls
+on or after Jan 1 00:00 and before the next Jan 1 00:00. The recap on offer is:
+
+| Today's date (local) | Recap shown | Why |
+|---|---|---|
+| Dec 1 to Dec 31 | this year (`2026`) | warm-season turf is dormant; the season is effectively done |
+| Jan 1 to the last day of Feb | last year (`2026` until Feb 28, 2027) | the dormant months the card is for |
+| Mar 1 to Nov 30 | none | the season is live; the card would be a partial count |
+
+The recap exists only when that season has at least one mow. A season of leaf cleanups only
+has no recap (there is nothing in the hero). Outside the window or without a mow, no entry
+point shows anywhere: no empty state, no teaser.
+
+**Stats**, one pure function `deriveSeasonRecap(sessions, zones, now)` in `src/stats`, which
+returns null when there is no recap and otherwise `{ year, mows, hours, sqFtMowed,
+longestStreakWeeks, firstMowAt, lastMowAt }`. Build it by filtering the log to the season and
+handing it to `deriveStats` (same rules, nothing re-derived): `mows` is `lifetimeMows`,
+`hours` is `lifetimeHours` (every session, leaf cleanups included, as on Statistics),
+`sqFtMowed` is `lifetimeAreaSqFt` (mows only; null without a lawn), `longestStreakWeeks` is
+`longestStreakWeeks` over the season's sessions (the streak's own week rule, so it follows App
+track item 6 when local weeks land; a run that started in the previous December counts only
+its in-season weeks). `firstMowAt` and `lastMowAt` are the first and last mow, not leaf cleanup.
+
+**The card** is `MowShareCard` fed by a new `buildSeasonRecapModel(recap, zones)` that returns
+a `ShareCardModel`. No new layout and no new tokens: it is the no-photo card (58:457) with
+these values.
+
+| Model field | Value | Example |
+|---|---|---|
+| `sheetTitle` | `Share your season` | |
+| `dateLabel` (top right) | `{year} SEASON` | `2026 SEASON` |
+| `eyebrow` | `MOWS IN {year}` | `MOWS IN 2026` |
+| `heroValue`, `heroUnit` | the mow count, then `mows` (`mow` for 1) on the same baseline, as the bags hero | `18` `mows` |
+| `stats` (0 to 3 cells, in order) | hours; sq ft mowed; longest streak | see below |
+| `footerLabel` (footer left) | first and last mow day, `formatMowDate` without the year, joined by ` - `; one day alone for a single mow | `Mar 14 - Nov 30` |
+| `artZones` | every drawn zone (the whole lawn, not one session's coverage) | |
+| `backgroundPhotoUri` | always null: the season card has no photo variant | |
+
+Cells:
+
+1. Hours: one decimal, label `hours` (`42.5` `hours`; `1.0` `hours`). Under one hour in total,
+   whole minutes, label `minutes` (`48` `minutes`), never `0.8 hours`.
+2. Sq ft mowed: `formatThousands`, label `sq ft mowed` (`186,000`). From 1,000,000 up,
+   `formatCompact` (`1.2M`), because a seven digit number does not fit a third of 920 px at
+   60 px. Omitted without a lawn; the other cells share the width.
+3. Longest streak: the week count, label `weeks in a row` (`1` takes `week in a row`). Always
+   present when there is a recap (a mow means at least one week).
+
+Strings are ASCII. A season of one 36 minute mow on a 6,200 sq ft lawn reads `1` `mow`, then
+`36` `minutes`, `6,200` `sq ft mowed`, `1` `week in a row`, and the footer `Jun 2`.
+
+**Entry points.** Both open `ShareCardModal` with the recap model. No new route and no new
+analytics event (the sheet is not a screen, so `$screen` does not change).
+
+- Statistics: while a recap exists, a Card goes first, above `LAST 12 WEEKS`. Eyebrow
+  `2026 SEASON`; one line in `statValue` semibold `ink`, `18 mows - 42.5 hours` (the hours
+  part follows cell 1's rule: `48 minutes`); 16 below it, Button/Primary full width `Share
+  your season`. It is the screen's only filled button; the no-lawn `Draw your lawn` in
+  LIFETIME stays Secondary.
+- Home: while a recap exists, a ListRow card under the `ALL TIME` row, 16 above it: title `Your
+  2026 season`, subtitle `18 mows - 42.5 hours`, the drawn chevron. The whole row opens the
+  sheet. Not shown in Home's empty state (no mows means no recap) and not while a mow is in
+  progress (the banner owns the bottom of Home then).
+
+**States.**
+
+| State | Statistics | Home |
+|---|---|---|
+| Recap exists | season card first | season row under `ALL TIME` |
+| Mar 1 to Nov 30, or no mow in the season | no card; the screen is as today | no row |
+| Log failed to load | the screen's ErrorState; no card | the screen's ErrorState; no row |
+| Mow in progress | card shows | no row |
+| Capture or share fails | the sheet's Alert `Could not share` / `Please try again.`, sheet stays open (as the mow card) | same |
+
+**Tier.** The guardrail puts celebration in Pro, and this card is celebration. Pro does not
+exist yet (no purchase, no entitlement, nothing paywalled anywhere), so the recap ships to
+everyone and is listed as a Pro feature for the day Pro is designed. Do not build a gate, a
+lock icon, or a `Pro` badge for it now. The base share card stays free either way.
+
+**Tests.** The season window at Nov 30 23:59, Dec 1 00:00, Feb 28 and Feb 29 23:59, and Mar 1
+00:00 local; a season with leaf cleanups only returns null; leaf cleanups count toward hours
+and the streak but not the hero, sq ft, or the footer dates; `mow` / `mows` and `week` /
+`weeks`; the minutes fallback under an hour; the 1,000,000 switch to compact; no lawn drops the
+sq ft cell and the art; both entry points absent outside the window and in the ErrorState.
+
+Look at it on a real phone first: the three cells with `186,000` in the middle, and the
+`18` / `mows` baseline, on the share sheet preview at a small phone's width.
 
 ## Corrections to built screens
 
