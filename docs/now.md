@@ -19,6 +19,11 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    priority rule. It is meant for January while turf is dormant, so do not let it slip past then.
    Tier follows the guardrail (celebration is Pro; base share card stays free). Build it on the redesigned share
    card (phase 5 can come first if January is not at risk).
+   Spec ready 2026-12-08: `docs/design/redesign.md`, "Season Recap card". It is the existing
+   `MowShareCard` fed by a new `buildSeasonRecapModel` (no new layout or tokens), a pure
+   `deriveSeasonRecap` over the calendar year in local time, a season card first on
+   Statistics and a row on Home, shown Dec 1 to the end of Feb only. Ships free with no gate
+   (Pro does not exist yet, D-103). Size is closer to S than M now.
 2. Redesign phase 5, the rest: Garage, equipment form, lawn drawing chrome (the share card
    and share sheet merged 2026-12-07, see below). Spec: `docs/design/redesign.md` (Garage,
    Equipment form, Lawn drawing; each has a state table and exact copy). Left over, fold in:
@@ -375,7 +380,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
    run the app to capture it: needs the UI smoke flows (App track item 3) or screenshots from
    Kent's phone. Blocked until one of those exists.
-3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
+3. Spec Pre-emergent application + Season Opener (App track item 5, hard date: TestFlight by
+   mid-February). Job type fields on Save mow, Mow detail, the Log card and the share card;
+   the window-open notification copy and the permission ask; the season open celebration on
+   Mow saved; the `2027 season open` share card (reuse `MowShareCard`, as the recap does).
+4. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
+   point on Home (item 4) and the `Share anonymous usage data` switch on Profile (item 8).
+5. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
