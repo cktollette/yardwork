@@ -10,6 +10,8 @@ import type { DriveType, EquipmentType, PowerSource } from './models';
 export interface Option<T extends string> {
   value: T;
   label: string;
+  /** Shorter label for a segment too narrow for `label` (the form's drive type). */
+  segmentLabel?: string;
 }
 
 export const EQUIPMENT_TYPES: readonly Option<EquipmentType>[] = [
@@ -28,7 +30,7 @@ export const POWER_SOURCES: readonly Option<PowerSource>[] = [
 
 export const DRIVE_TYPES: readonly Option<DriveType>[] = [
   { value: 'push', label: 'Push' },
-  { value: 'self_propelled', label: 'Self-propelled' },
+  { value: 'self_propelled', label: 'Self-propelled', segmentLabel: 'Self-prop.' },
   { value: 'ride', label: 'Ride-on' },
   { value: 'zero_turn', label: 'Zero-turn' },
 ];

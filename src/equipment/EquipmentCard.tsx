@@ -1,7 +1,9 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Card from '../components/Card';
-import { colors, radii, spacing, typography } from '../theme';
-import { driveTypeLabel, equipmentTypeLabel, powerSourceLabel } from './catalog';
+import Chevron from '../components/Chevron';
+import Pill from '../components/Pill';
+import { colors, spacing, typography } from '../theme';
+import { driveTypeLabel, powerSourceLabel } from './catalog';
 import { displayName } from './equipment';
 import type { Equipment } from './models';
 
@@ -10,31 +12,34 @@ type Props = {
   onPress?: () => void;
 };
 
-/** A small pill badge for one equipment attribute. */
-function Badge({ text }: { text: string }) {
-  return (
-    <View style={styles.badge}>
-      <Text style={styles.badgeText}>{text}</Text>
-    </View>
-  );
-}
-
 /**
- * One equipment item: its display name (nickname, else brand+model), the type,
- * and attribute badges (power source always; drive type when set — mowers only).
- * Wrapped in the shared Card; pressable when an onPress is provided.
+ * One piece of equipment in the Garage (docs/design/redesign.md, Garage): the
+ * name (nickname, else `Brand Model`), `Brand Model` under it only when a
+ * nickname is set, then outline Pills (power source always, drive type when
+ * set). The type is not repeated: the group's eyebrow says it. Pressable cards
+ * carry a drawn chevron and open the form.
  */
 export default function EquipmentCard({ equipment, onPress }: Props) {
+  const name = displayName(equipment);
+  const hasNickname = Boolean(equipment.nickname?.trim());
+  const brandModel = displayName({ brand: equipment.brand, model: equipment.model });
+  const pills = [powerSourceLabel(equipment.powerSource)];
+  if (equipment.driveType != null) pills.push(driveTypeLabel(equipment.driveType));
+
   const body = (
-    <Card>
-      <Text style={styles.name}>{displayName(equipment)}</Text>
-      <Text style={styles.type}>{equipmentTypeLabel(equipment.type)}</Text>
-      <View style={styles.badges}>
-        <Badge text={powerSourceLabel(equipment.powerSource)} />
-        {equipment.driveType != null ? (
-          <Badge text={driveTypeLabel(equipment.driveType)} />
+    <Card style={styles.card}>
+      <View style={styles.main}>
+        <Text style={styles.name}>{name}</Text>
+        {hasNickname && brandModel.length > 0 ? (
+          <Text style={styles.brandModel}>{brandModel}</Text>
         ) : null}
+        <View style={styles.pills}>
+          {pills.map((label) => (
+            <Pill key={label} label={label} />
+          ))}
+        </View>
       </View>
+      {onPress ? <Chevron color={colors.textMuted} /> : null}
     </Card>
   );
 
@@ -44,7 +49,10 @@ export default function EquipmentCard({ equipment, onPress }: Props) {
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={displayName(equipment)}
+      accessibilityLabel={[name, hasNickname ? brandModel : null, ...pills]
+        .filter(Boolean)
+        .join(', ')}
+      accessibilityHint="Opens the equipment form"
       style={({ pressed }) => (pressed ? styles.pressed : undefined)}
     >
       {body}
@@ -53,36 +61,23 @@ export default function EquipmentCard({ equipment, onPress }: Props) {
 }
 
 const styles = StyleSheet.create({
+  card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
+  main: { flex: 1 },
   name: {
-    fontSize: typography.title,
+    fontSize: typography.headerTitle,
     fontWeight: '600',
     color: colors.ink,
   },
-  type: {
-    fontSize: typography.caption,
+  brandModel: {
+    fontSize: typography.chip,
     color: colors.textSecondary,
-    textTransform: 'uppercase',
-    letterSpacing: 1,
-    marginTop: spacing.xs,
+    marginTop: 2,
   },
-  badges: {
+  pills: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.sm,
-    marginTop: spacing.md,
-  },
-  badge: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.pill,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-  },
-  badgeText: {
-    fontSize: typography.caption,
-    color: colors.ink,
-    fontWeight: '600',
+    gap: 6,
+    marginTop: spacing.sm,
   },
   pressed: { opacity: 0.7 },
 });
