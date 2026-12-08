@@ -11,6 +11,9 @@ import EquipmentCard from './EquipmentCard';
 
 type Props = RootStackScreenProps<'Garage'>;
 
+/** Between a group's last card and the next group's eyebrow. */
+const GROUP_GAP = 10;
+
 /**
  * The equipment garage (docs/design/redesign.md, Garage): one group per type
  * that has a piece, in the fixed order Mower, Trimmer, Edger, Blower, each an
@@ -84,11 +87,11 @@ const styles = StyleSheet.create({
   content: {
     padding: spacing.lg,
     paddingBottom: spacing.xxl,
-    // 10 between a group's last card and the next group's eyebrow.
-    gap: 10,
+    gap: GROUP_GAP,
   },
   group: { gap: spacing.sm },
-  addAction: { marginTop: spacing.lg - 10 },
+  // 16 between the last card and the button.
+  addAction: { marginTop: spacing.lg - GROUP_GAP },
   emptyScreen: { justifyContent: 'center', padding: spacing.lg },
   empty: { alignItems: 'center', gap: spacing.sm },
   emptyTitle: {

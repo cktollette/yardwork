@@ -14,18 +14,15 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Redesign phase 5, the rest: Garage, equipment form, lawn drawing chrome (the share card
-   and share sheet merged 2026-12-07, see below). Spec: `docs/design/redesign.md` (Garage,
-   Equipment form, Lawn drawing; each has a state table and exact copy). Left over, fold in:
-   `ChipRow` already draws the shared `Chip`, so the equipment form's brand chips are
-   restyled; the `border` token loses its last consumers here (Garage, equipment form, lawn
-   drawing), delete it when it does (`StatRing` is already gone); Home keeps a private
-   `compact()`, switch it to `formatCompact` in `src/mow/format.ts`; `Stats.runnerUpTool` has
-   no screen now (see phase 4 below). Changes of behaviour to know before starting: `Remove`
-   leaves the drawing screen (delete lives on the zone card); the address search shows only
-   while there are 0 points; the ring line turns white; the `Draw` / `Edit points` toggles
-   lose `: ON` / `: OFF`; a missing zone in edit mode now says so; `Add equipment` moves to
-   the bottom of Garage; `Drive type` can be cleared by tapping the chosen segment.
+1. Redesign phase 5, the rest: lawn drawing chrome (the share card, Garage, and the equipment
+   form have merged, see below). Spec: `docs/design/redesign.md`, Lawn drawing (state table
+   and exact copy). Fold in: the `border` token's last consumers are in `LawnDrawScreen.tsx`,
+   delete the token with them; Home keeps a private `compact()`, switch it to `formatCompact`
+   in `src/mow/format.ts`; `Stats.runnerUpTool` has no screen now (see phase 4 below).
+   Changes of behaviour to know before starting: `Remove` leaves the drawing screen (delete
+   lives on the zone card); the address search shows only while there are 0 points; the ring
+   line turns white; the `Draw` / `Edit points` toggles lose `: ON` / `: OFF`; a missing zone
+   in edit mode now says so.
    Also in this item or as its own small PR, the spec's "Corrections to built screens" (five
    small fixes to phases 1 to 4: LawnArt name tag placement, which answers the L-shaped zone
    question; bags on Mow saved for a leaf cleanup; a confirm before a job change drops height
@@ -81,6 +78,25 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Redesign phase 5, Garage and equipment form. RISKY UI CHANGE (the form's controls are new).
+  Garage: one group per type under a singular eyebrow (`MOWER`), each piece a white card with
+  its name, `Brand Model` under it only when it has a nickname, outline pills (power source;
+  drive type when set), and a chevron; the type line inside the card is gone; `Add equipment`
+  moved from the top to the bottom. The empty state is centered. The form is one white card
+  with sentence-case labels, grey filled text fields, and new segmented controls (a grey
+  trough with the chosen segment raised in white, one line, never wrapping; the drive type
+  segment reads `Self-prop.`, VoiceOver and the Garage pill keep `Self-propelled`).
+  `Save equipment` sits under the card, `Delete equipment` in red under it in edit mode.
+  Behaviour changes: tapping the chosen drive type clears it; a failed read of a piece now
+  shows the error state with Retry (it hung on a blank screen before); `Couldn't save` now
+  reads `Could not save`; `Saving...` replaces a non-ASCII ellipsis; the scroll view moves
+  out of the keyboard's way. Verified by types, 1275 unit tests, CI, and an independent
+  review (its findings fixed before merge: Save read `Saving...` during a delete, tokens split
+  per job). Never run on a phone. Check on device: (1) the segmented controls at 40 pt: does
+  `Self-prop.` fit its segment, and does a selected segment read clearly against the trough;
+  (2) the Nickname field above the keyboard; (3) Garage with three groups and the button at
+  the bottom; (4) the empty Garage at a large text size.
 
 - Season Recap card (D-103, approved 2026-12-01). RISKY UI CHANGE (new card content and two
   new entry points). From Dec 1 to the end of February, when the season has at least one mow,

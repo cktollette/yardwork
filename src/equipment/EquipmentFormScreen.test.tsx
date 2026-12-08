@@ -215,7 +215,7 @@ describe('EquipmentFormScreen redesign (phase 5)', () => {
     expect(json(tree)).toContain('Retry');
     equipmentRepository.getById.mockResolvedValue(SAVED);
     await act(async () => {
-      tree.root.find((n) => n.props.onPress && JSON.stringify(n.props).length > 0 && n.findAll((c) => c.props.children === 'Retry').length > 0).props.onPress();
+      tree.root.findByProps({ label: 'Retry' }).props.onPress();
     });
     await flush();
     expect(json(tree)).toContain('Toro');
@@ -229,5 +229,20 @@ describe('EquipmentFormScreen redesign (phase 5)', () => {
     // eslint-disable-next-line no-control-regex
     expect(json(tree)).toMatch(/^[\x00-\x7F]*$/);
   });
+});
+
+it('a running delete does not relabel Save as Saving...', async () => {
+  equipmentRepository.getById.mockResolvedValue(SAVED);
+  equipmentRepository.delete.mockReturnValue(new Promise(() => {}));
+  const tree = renderEditForm();
+  await flush();
+  act(() => tree.root.findByProps({ accessibilityLabel: 'Delete equipment' }).props.onPress());
+  const buttons = (Alert.alert as jest.Mock).mock.calls[0][2];
+  await act(async () => {
+    buttons[1].onPress();
+  });
+  const save = tree.root.findByProps({ label: 'Save equipment' });
+  expect(save.props.disabled).toBe(true);
+  expect(tree.root.findByProps({ accessibilityLabel: 'Brand' }).props.editable).toBe(false);
 });
 

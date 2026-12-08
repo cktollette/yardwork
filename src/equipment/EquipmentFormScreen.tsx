@@ -48,7 +48,8 @@ export default function EquipmentFormScreen({ navigation, route }: Props) {
   const [nickname, setNickname] = useState('');
   const [powerSource, setPowerSource] = useState<PowerSource | undefined>(undefined);
   const [driveType, setDriveType] = useState<DriveType | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
+  const [busyAction, setBusyAction] = useState<'save' | 'delete' | null>(null);
+  const busy = busyAction !== null;
 
   useEffect(() => {
     navigation.setOptions({ title: isEdit ? 'Edit equipment' : 'Add equipment' });
@@ -104,7 +105,7 @@ export default function EquipmentFormScreen({ navigation, route }: Props) {
       return;
     }
 
-    setBusy(true);
+    setBusyAction('save');
     try {
       const driveForType = type === 'mower' ? driveType : undefined;
       if (isEdit) {
@@ -128,7 +129,7 @@ export default function EquipmentFormScreen({ navigation, route }: Props) {
       }
       navigation.goBack();
     } catch {
-      setBusy(false);
+      setBusyAction(null);
       Alert.alert('Could not save', 'Please try again.');
     }
   }, [busy, brand, model, nickname, powerSource, type, driveType, isEdit, editId, navigation]);
@@ -141,12 +142,12 @@ export default function EquipmentFormScreen({ navigation, route }: Props) {
         text: 'Delete',
         style: 'destructive',
         onPress: async () => {
-          setBusy(true);
+          setBusyAction('delete');
           try {
             await equipmentRepository.delete(editId);
             navigation.goBack();
           } catch {
-            setBusy(false);
+            setBusyAction(null);
             Alert.alert('Could not delete this equipment', 'Please try again.');
           }
         },
@@ -273,7 +274,7 @@ export default function EquipmentFormScreen({ navigation, route }: Props) {
 
       <View style={styles.actions}>
         <Button
-          label={busy ? 'Saving...' : 'Save equipment'}
+          label={busyAction === 'save' ? 'Saving...' : 'Save equipment'}
           variant="primary"
           fullWidth
           disabled={busy}
@@ -313,7 +314,7 @@ const styles = StyleSheet.create({
   gone: { fontSize: typography.body, color: colors.textSecondary, textAlign: 'center' },
   field: { gap: spacing.sm },
   label: {
-    fontSize: typography.chip,
+    fontSize: typography.fieldLabel,
     fontWeight: '500',
     color: colors.textSecondary,
   },

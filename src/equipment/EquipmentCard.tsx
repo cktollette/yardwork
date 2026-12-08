@@ -64,12 +64,12 @@ const styles = StyleSheet.create({
   card: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   main: { flex: 1 },
   name: {
-    fontSize: typography.headerTitle,
+    fontSize: typography.equipmentName,
     fontWeight: '600',
     color: colors.ink,
   },
   brandModel: {
-    fontSize: typography.chip,
+    fontSize: typography.equipmentDetail,
     color: colors.textSecondary,
     marginTop: 2,
   },

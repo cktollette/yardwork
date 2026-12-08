@@ -55,7 +55,7 @@ export default function SegmentedControl<T extends string>({
             accessibilityRole="radio"
             accessibilityState={{ selected, disabled }}
             accessibilityLabel={option.label}
-            accessibilityHint={selected && clearable ? 'Tap again to clear' : undefined}
+            accessibilityHint={selected && clearable ? 'Double tap to clear the choice' : undefined}
             style={({ pressed }) => [
               styles.segment,
               selected && styles.segmentSelected,
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
   pressed: { opacity: 0.7 },
   disabled: { opacity: 0.5 },
   label: {
-    fontSize: typography.chip,
+    fontSize: typography.segmentLabel,
     fontWeight: '500',
     color: colors.ink,
   },
