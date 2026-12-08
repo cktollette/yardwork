@@ -20,6 +20,15 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('../share/ShareCardModal', () => {
+  const { Text: MockText } = require('react-native');
+  return {
+    __esModule: true,
+    default: ({ model }: { model: { sheetTitle: string; heroValue: string } }) => (
+      <MockText>{`SHARE_MODAL ${model.sheetTitle} ${model.heroValue}`}</MockText>
+    ),
+  };
+});
 jest.mock('../mow/asyncStorageRepositories', () => ({
   mowRepository: { listMows: jest.fn() },
   propertyRepository: { getOrCreateDefault: jest.fn() },
@@ -279,3 +288,43 @@ describe('StatsScreen - states', () => {
     expect(json(tree)).toContain('Retry');
   });
 });
+
+describe('StatsScreen - season recap card (D-103)', () => {
+  const primaries = (tree: ReactTestRenderer) =>
+    tree.root.findAllByType(Button).filter((b) => b.props.variant === 'primary');
+
+  it('in December, the season card goes first with the only filled button', async () => {
+    const tree = await renderStats(weekly(3), WITH_LAWN);
+    const out = json(tree);
+    expect(out).toContain('2026 SEASON');
+    expect(out).toContain('3 mows - 1.5 hours');
+    expect(out.indexOf('2026 SEASON')).toBeLessThan(out.indexOf('LAST 12 WEEKS'));
+    expect(primaries(tree).map((b) => b.props.label)).toEqual(['Share your season']);
+    act(() => primaries(tree)[0].props.onPress());
+    expect(json(tree)).toContain('SHARE_MODAL Share your season 3');
+  });
+
+  it('under an hour the line reads minutes', async () => {
+    expect(json(await renderStats([mow()]))).toContain('1 mow - 30 minutes');
+  });
+
+  it('no card in season, or with leaf cleanups only', async () => {
+    const JULY = Date.parse('2026-07-15T12:00:00Z');
+    jest.spyOn(Date, 'now').mockImplementation(() => JULY);
+    expect(json(await renderStats([mow({ startedAt: JULY })]))).not.toContain('SEASON');
+    jest.spyOn(Date, 'now').mockImplementation(() => NOW);
+    expect(json(await renderStats([mow({ job: 'leaf_cleanup' })]))).not.toContain('SEASON');
+  });
+
+  it('no card when the log fails to load', async () => {
+    mowRepository.listMows.mockRejectedValue(new Error('read failed'));
+    propertyRepository.getOrCreateDefault.mockResolvedValue(PROPERTY);
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(<StatsScreen navigation={navigation as never} route={{} as never} />);
+    });
+    await act(async () => {});
+    expect(json(tree)).not.toContain('SEASON');
+  });
+});
+
