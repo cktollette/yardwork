@@ -1,9 +1,10 @@
 import { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
-import Card from '../components/Card';
+import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
 import Eyebrow from '../components/Eyebrow';
+import ListRow from '../components/ListRow';
 import Pill, { type PillTone } from '../components/Pill';
 import StatRow, { type StatCell } from '../components/StatRow';
 import StreakRing from '../components/StreakRing';
@@ -18,8 +19,10 @@ import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import ShareCardModal from '../share/ShareCardModal';
+import { buildSeasonRecapModel } from '../share/seasonRecapModel';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
 import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
+import { deriveSeasonRecap, recapSummary } from '../stats/seasonRecap';
 import { colors, spacing, typography } from '../theme';
 
 type Props = RootTabScreenProps<'Home'>;
@@ -166,6 +169,10 @@ export default function HomeScreen({ navigation }: Props) {
   const lastIsLeaf = isLeafCleanup(lastMow);
   const heroLabel = `${lastIsLeaf ? 'Last leaf cleanup' : 'Last mow'} ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
 
+  // The season row (D-103): Dec 1 to the end of Feb, when the season has a
+  // mow, and not while a mow is running (the banner owns the bottom then).
+  const recap = mowInProgress ? null : deriveSeasonRecap(mows, property.zones, now);
+
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const allTime: StatCell[] = [
     { value: stats.lifetimeMows, label: 'mows' },
@@ -229,6 +236,16 @@ export default function HomeScreen({ navigation }: Props) {
             </Pressable>
           )}
         </View>
+
+        {recap !== null && (
+          <Card style={styles.seasonCard}>
+            <ListRow
+              title={`Your ${recap.year} season`}
+              subtitle={recapSummary(recap)}
+              onPress={() => setShareModel(buildSeasonRecapModel(recap, property.zones))}
+            />
+          </Card>
+        )}
       </ScrollView>
       {shareModel && (
         <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
@@ -246,6 +263,7 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
   },
+  seasonCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
   hero: {
     flexDirection: 'row',
     alignItems: 'center',

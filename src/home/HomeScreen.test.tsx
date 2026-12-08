@@ -357,7 +357,8 @@ describe('HomeScreen - state table', () => {
     listMows.mockResolvedValue([makeMow({})]);
     const t = await renderHome();
 
-    expect(text(t)).not.toContain(' - '); // date only, no area segment
+    expect(text(t)).toContain('"Dec 1"'); // date only, no area segment
+    expect(text(t)).not.toContain('Dec 1 - ');
     expect(text(t)).toContain('"--"');
     expect(textStyle(t, '--').color).toBe(colors.textMuted);
     expect(text(t)).not.toContain('"null"'); // never a bare null
@@ -466,3 +467,46 @@ describe('HomeScreen - ALL TIME', () => {
     }
   });
 });
+
+describe('HomeScreen - season recap row (D-103)', () => {
+  const seasonRow = (t: ReactTestRenderer) =>
+    t.root.findAll((n) => n.props.accessibilityLabel === 'Your 2026 season' && n.props.onPress);
+
+  it('in December, a row under ALL TIME opens the season card', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', startedAt: THIS_WEEK }),
+      makeMow({ id: 'b', startedAt: LAST_WEEK }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Your 2026 season');
+    expect(seasonRow(t)).toHaveLength(1);
+    // The share button for the last mow is still the only filled button.
+    expect(buttons(t)).toEqual(['Share last mow']);
+    await act(async () => {
+      seasonRow(t)[0].props.onPress();
+    });
+    expect(text(t)).toContain('SHARE_MODAL 2');
+  });
+
+  it('is not shown while a mow is in progress', async () => {
+    setTimer(start(NOW - 60_000));
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
+    expect(seasonRow(await renderHome())).toHaveLength(0);
+  });
+
+  it('is not shown in season (Mar 1 to Nov 30)', async () => {
+    const JULY = Date.UTC(2026, 6, 15, 12);
+    jest.spyOn(Date, 'now').mockImplementation(() => JULY);
+    listMows.mockResolvedValue([makeMow({ startedAt: JULY - DAY })]);
+    const t = await renderHome();
+    expect(text(t)).not.toContain('season');
+  });
+
+  it('is not shown on the empty state or when the read fails', async () => {
+    listMows.mockResolvedValue([]);
+    expect(text(await renderHome())).not.toContain('season');
+    listMows.mockRejectedValue(new Error('read failed'));
+    expect(text(await renderHome())).not.toContain('season');
+  });
+});
+

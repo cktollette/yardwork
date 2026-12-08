@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
@@ -12,6 +13,9 @@ import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositori
 import { formatCompact, formatThousands } from '../mow/format';
 import { formatHoc } from '../mow/hoc';
 import type { RootStackScreenProps } from '../mow/navigation';
+import ShareCardModal from '../share/ShareCardModal';
+import { buildSeasonRecapModel } from '../share/seasonRecapModel';
+import type { ShareCardModel } from '../share/shareCardModel';
 import { colors, spacing, typography } from '../theme';
 import {
   deriveStats,
@@ -20,6 +24,7 @@ import {
   MIN_MOWS_FOR_MOST_USED_TOOL,
 } from './deriveStats';
 import ProgressGate from './ProgressGate';
+import { deriveSeasonRecap, recapSummary } from './seasonRecap';
 import WeekChart from './WeekChart';
 import { formatWeekMinutes, weeklyMinutes } from './weeklyChart';
 
@@ -40,6 +45,7 @@ function Rule() {
  */
 export default function StatsScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
+  const [shareModel, setShareModel] = useState<ShareCardModel | null>(null);
   const { status, data, reload } = useAsyncResource(() =>
     Promise.all([
       mowRepository.listMows(),
@@ -58,6 +64,8 @@ export default function StatsScreen({ navigation }: Props) {
           { areaSqFt: totalAreaSqFt(prop.zones), now },
         ),
         weeks: weeklyMinutes(mows, now),
+        // Offered Dec 1 to the end of Feb, when the season has a mow (D-103).
+        recap: deriveSeasonRecap(mows, prop.zones, now),
       };
     }),
   );
@@ -66,7 +74,7 @@ export default function StatsScreen({ navigation }: Props) {
   if (status === 'error') return <ErrorState onRetry={reload} />;
   // First read in flight: render nothing rather than a flash of empty stats.
   if (data === null) return <View style={styles.container} />;
-  const { stats, property, weeks } = data;
+  const { stats, property, weeks, recap } = data;
 
   const totalArea = totalAreaSqFt(property.zones);
   const thisWeek = weeks[weeks.length - 1];
@@ -107,138 +115,158 @@ export default function StatsScreen({ navigation }: Props) {
   }
 
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom }]}
-    >
-      <Card style={styles.card}>
-        <Eyebrow>LAST 12 WEEKS</Eyebrow>
-        <View style={styles.chartHead}>
-          <View style={styles.chartHeadMain}>
-            <Text style={styles.headline} numberOfLines={1} adjustsFontSizeToFit>
-              {`${stats.currentStreakWeeks} week streak`}
-            </Text>
-            <Text style={styles.sub}>
-              {`Longest ${stats.longestStreakWeeks} ${plural(
-                stats.longestStreakWeeks,
-                'week',
-                'weeks',
-              )}`}
-            </Text>
-          </View>
-          <View style={styles.chartHeadSide}>
-            <Text style={styles.weekValue}>{formatWeekMinutes(thisWeek.minutes)}</Text>
-            <Text style={styles.sub}>this week</Text>
-          </View>
-        </View>
-        <WeekChart weeks={weeks} />
-      </Card>
+    <>
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom }]}
+      >
+        {recap !== null && (
+          <Card>
+            <Eyebrow>{`${recap.year} SEASON`}</Eyebrow>
+            <Text style={styles.seasonLine}>{recapSummary(recap)}</Text>
+            <View style={styles.seasonAction}>
+              <Button
+                label="Share your season"
+                variant="primary"
+                fullWidth
+                onPress={() => setShareModel(buildSeasonRecapModel(recap, property.zones))}
+              />
+            </View>
+          </Card>
+        )}
 
-      <Card style={styles.card}>
-        <Eyebrow>LIFETIME</Eyebrow>
-        <StatRow cells={lifetime} />
-        {areaLocked ? (
-          <>
-            <Rule />
-            <Text style={styles.hint}>Draw your lawn to unlock area and efficiency.</Text>
-            <Button
-              label="Draw your lawn"
-              variant="secondary"
-              fullWidth
-              onPress={() =>
-                navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
-              }
-            />
-          </>
-        ) : (
-          area.length > 0 && (
+        <Card style={styles.card}>
+          <Eyebrow>LAST 12 WEEKS</Eyebrow>
+          <View style={styles.chartHead}>
+            <View style={styles.chartHeadMain}>
+              <Text style={styles.headline} numberOfLines={1} adjustsFontSizeToFit>
+                {`${stats.currentStreakWeeks} week streak`}
+              </Text>
+              <Text style={styles.sub}>
+                {`Longest ${stats.longestStreakWeeks} ${plural(
+                  stats.longestStreakWeeks,
+                  'week',
+                  'weeks',
+                )}`}
+              </Text>
+            </View>
+            <View style={styles.chartHeadSide}>
+              <Text style={styles.weekValue}>{formatWeekMinutes(thisWeek.minutes)}</Text>
+              <Text style={styles.sub}>this week</Text>
+            </View>
+          </View>
+          <WeekChart weeks={weeks} />
+        </Card>
+
+        <Card style={styles.card}>
+          <Eyebrow>LIFETIME</Eyebrow>
+          <StatRow cells={lifetime} />
+          {areaLocked ? (
             <>
               <Rule />
-              <StatRow cells={area} />
+              <Text style={styles.hint}>Draw your lawn to unlock area and efficiency.</Text>
+              <Button
+                label="Draw your lawn"
+                variant="secondary"
+                fullWidth
+                onPress={() =>
+                  navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
+                }
+              />
             </>
-          )
-        )}
-      </Card>
-
-      <Card style={styles.card}>
-        <Eyebrow>HABITS</Eyebrow>
-        {averagesLocked ? (
-          <ProgressGate
-            done={stats.lifetimeMows}
-            total={MIN_MOWS_FOR_AVERAGES}
-            label={`${Math.min(stats.lifetimeMows, MIN_MOWS_FOR_AVERAGES)} of ${MIN_MOWS_FOR_AVERAGES} mows`}
-            hint={`Log ${remainingForAverages} more ${plural(
-              remainingForAverages,
-              'mow',
-              'mows',
-            )} to unlock averages.`}
-          />
-        ) : (
-          <>
-            <StatRow
-              cells={[
-                {
-                  value: (stats.avgDaysBetweenMows as number).toFixed(1),
-                  label: 'days between mows',
-                },
-                {
-                  value: (stats.avgMowsPerWeek30d as number).toFixed(1),
-                  label: 'mows / week (30d)',
-                },
-              ]}
-            />
-            {tagged.length > 0 && (
+          ) : (
+            area.length > 0 && (
               <>
                 <Rule />
-                <StatRow cells={tagged} />
+                <StatRow cells={area} />
               </>
-            )}
-            {stats.averageHocInches === null && (
-              <>
-                <Rule />
-                <ProgressGate
-                  done={stats.mowsWithHoc}
-                  total={MIN_MOWS_FOR_AVG_HOC}
-                  label={`${Math.min(stats.mowsWithHoc, MIN_MOWS_FOR_AVG_HOC)} of ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut`}
-                  hint={`Log ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut to unlock average HOC.`}
-                />
-              </>
-            )}
-            {stats.mostUsedTool === null && (
-              <>
-                <Rule />
-                <ProgressGate
-                  done={stats.mowsWithTool}
-                  total={MIN_MOWS_FOR_MOST_USED_TOOL}
-                  label={`${Math.min(stats.mowsWithTool, MIN_MOWS_FOR_MOST_USED_TOOL)} of ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool`}
-                  hint={`Log ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool to unlock your most-used tool.`}
-                />
-              </>
-            )}
-          </>
-        )}
-      </Card>
-
-      {totalArea > 0 && (
-        <Card style={styles.lawnRow}>
-          <View style={styles.lawnText}>
-            <Eyebrow>LAWN AREA</Eyebrow>
-            <Text style={styles.lawnValue}>{`${formatThousands(totalArea)} sq ft`}</Text>
-          </View>
-          <Pressable
-            // A lawn has multiple zones; edit them on the Lawn tab. This screen
-            // is pushed on the root stack, so pop back to the EXISTING Tabs
-            // route (navigate would push a second one on top).
-            onPress={() => navigation.popTo('Tabs', { screen: 'Lawn' })}
-            accessibilityRole="button"
-            hitSlop={12}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <Text style={styles.lawnLink}>Manage zones</Text>
-          </Pressable>
+            )
+          )}
         </Card>
+
+        <Card style={styles.card}>
+          <Eyebrow>HABITS</Eyebrow>
+          {averagesLocked ? (
+            <ProgressGate
+              done={stats.lifetimeMows}
+              total={MIN_MOWS_FOR_AVERAGES}
+              label={`${Math.min(stats.lifetimeMows, MIN_MOWS_FOR_AVERAGES)} of ${MIN_MOWS_FOR_AVERAGES} mows`}
+              hint={`Log ${remainingForAverages} more ${plural(
+                remainingForAverages,
+                'mow',
+                'mows',
+              )} to unlock averages.`}
+            />
+          ) : (
+            <>
+              <StatRow
+                cells={[
+                  {
+                    value: (stats.avgDaysBetweenMows as number).toFixed(1),
+                    label: 'days between mows',
+                  },
+                  {
+                    value: (stats.avgMowsPerWeek30d as number).toFixed(1),
+                    label: 'mows / week (30d)',
+                  },
+                ]}
+              />
+              {tagged.length > 0 && (
+                <>
+                  <Rule />
+                  <StatRow cells={tagged} />
+                </>
+              )}
+              {stats.averageHocInches === null && (
+                <>
+                  <Rule />
+                  <ProgressGate
+                    done={stats.mowsWithHoc}
+                    total={MIN_MOWS_FOR_AVG_HOC}
+                    label={`${Math.min(stats.mowsWithHoc, MIN_MOWS_FOR_AVG_HOC)} of ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut`}
+                    hint={`Log ${MIN_MOWS_FOR_AVG_HOC} mows with a height of cut to unlock average HOC.`}
+                  />
+                </>
+              )}
+              {stats.mostUsedTool === null && (
+                <>
+                  <Rule />
+                  <ProgressGate
+                    done={stats.mowsWithTool}
+                    total={MIN_MOWS_FOR_MOST_USED_TOOL}
+                    label={`${Math.min(stats.mowsWithTool, MIN_MOWS_FOR_MOST_USED_TOOL)} of ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool`}
+                    hint={`Log ${MIN_MOWS_FOR_MOST_USED_TOOL} mows with a tool to unlock your most-used tool.`}
+                  />
+                </>
+              )}
+            </>
+          )}
+        </Card>
+
+        {totalArea > 0 && (
+          <Card style={styles.lawnRow}>
+            <View style={styles.lawnText}>
+              <Eyebrow>LAWN AREA</Eyebrow>
+              <Text style={styles.lawnValue}>{`${formatThousands(totalArea)} sq ft`}</Text>
+            </View>
+            <Pressable
+              // A lawn has multiple zones; edit them on the Lawn tab. This screen
+              // is pushed on the root stack, so pop back to the EXISTING Tabs
+              // route (navigate would push a second one on top).
+              onPress={() => navigation.popTo('Tabs', { screen: 'Lawn' })}
+              accessibilityRole="button"
+              hitSlop={12}
+              style={({ pressed }) => pressed && styles.pressed}
+            >
+              <Text style={styles.lawnLink}>Manage zones</Text>
+            </Pressable>
+          </Card>
+        )}
+      </ScrollView>
+      {shareModel && (
+        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
       )}
-    </ScrollView>
+    </>
   );
 }
 
@@ -252,6 +280,13 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
   },
   card: { gap: spacing.lg },
+  seasonLine: {
+    marginTop: spacing.xs,
+    fontSize: typography.statValue,
+    fontWeight: '600',
+    color: colors.ink,
+  },
+  seasonAction: { marginTop: spacing.lg },
   rule: {
     height: 1,
     backgroundColor: colors.hairlineOnSurface,
