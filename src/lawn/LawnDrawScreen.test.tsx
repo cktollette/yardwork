@@ -10,7 +10,10 @@ jest.mock('@rnmapbox/maps', () => {
     React.createElement(name, props, props.children as never);
   return {
     __esModule: true,
-    default: { setAccessToken: jest.fn(), StyleURL: { Satellite: 'satellite' } },
+    default: {
+      setAccessToken: jest.fn(),
+      StyleURL: { Satellite: 'satellite' },
+    },
     MapView: passthrough('MapView'),
     Camera: passthrough('Camera'),
     ShapeSource: passthrough('ShapeSource'),
@@ -110,7 +113,9 @@ describe('LawnDrawScreen — late-GPS-fix camera guard (create mode, first zone)
   beforeEach(() => {
     // First-ever zone: no property/zones → the effect falls through to GPS.
     propertyRepository.getById.mockResolvedValue(null);
-    Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'granted' });
+    Location.getForegroundPermissionsAsync.mockResolvedValue({
+      status: 'granted',
+    });
     Location.getLastKnownPositionAsync.mockResolvedValue(null);
     Location.getCurrentPositionAsync.mockReturnValue(
       new Promise((res) => {
@@ -163,7 +168,12 @@ describe('LawnDrawScreen — late-GPS-fix camera guard (create mode, first zone)
 
 describe('LawnDrawScreen — per-zone I/O seam', () => {
   it('edit mode loads the targeted zone and Save writes back to THAT zone only', async () => {
-    const zone: Zone = { id: 'z2', name: 'Back', vertices: SQUARE, areaSqFt: 500 };
+    const zone: Zone = {
+      id: 'z2',
+      name: 'Back',
+      vertices: SQUARE,
+      areaSqFt: 500,
+    };
     propertyRepository.getById.mockResolvedValue(
       property([{ id: 'z1', name: 'Front', vertices: [], areaSqFt: 100 }, zone]),
     );
@@ -175,7 +185,9 @@ describe('LawnDrawScreen — per-zone I/O seam', () => {
     });
 
     // Wrote the loaded zone's vertices back to z2 — not addZone, not z1.
-    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z2', { vertices: SQUARE });
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z2', {
+      vertices: SQUARE,
+    });
     expect(propertyRepository.addZone).not.toHaveBeenCalled();
     expect(navigation.goBack).toHaveBeenCalled();
   });
@@ -279,7 +291,9 @@ describe('LawnDrawScreen — address search (create mode)', () => {
   beforeEach(() => {
     // Create mode, first zone, denied location => falls through to DEFAULT_CENTER.
     propertyRepository.getById.mockResolvedValue(null);
-    Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' });
+    Location.getForegroundPermissionsAsync.mockResolvedValue({
+      status: 'denied',
+    });
   });
 
   async function submit(tree: ReactTestRenderer, text: string) {
@@ -360,6 +374,40 @@ describe('LawnDrawScreen — address search (create mode)', () => {
     // With a point placed, the address search goes away.
     expect(tree.root.findAllByProps({ testID: 'address-search-input' })).toHaveLength(0);
   });
+
+  it('placing the first point ends a search still in flight (no late fly-away)', async () => {
+    const HIT: Position = [-97.5, 32.5];
+    let resolve: (r: { label: string; center: Position }[]) => void = () => {};
+    geocodingService.forwardGeocode.mockImplementation(
+      () =>
+        new Promise((r) => {
+          resolve = r;
+        }),
+    );
+
+    const tree = await renderDraw('create');
+    await act(async () => {
+      searchInput(tree).props.onChangeText('1 Main Street');
+    });
+    await act(async () => {
+      searchInput(tree).props.onSubmitEditing();
+    });
+    const map = tree.root.findByProps({ styleURL: 'satellite' });
+    await act(async () => {
+      map.props.onPress({
+        type: 'Feature',
+        properties: {},
+        geometry: { type: 'Point', coordinates: [0, 0] },
+      });
+    });
+    await act(async () => {
+      resolve([{ label: '1 Main St', center: HIT }]);
+    });
+    await flush();
+
+    expect(cameraCenter(tree)).toEqual(DEFAULT_CENTER);
+    expect(JSON.stringify(tree.toJSON())).toContain('"1 point"');
+  });
 });
 
 describe('LawnDrawScreen - phase 5 chrome', () => {
@@ -377,7 +425,9 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
 
   beforeEach(() => {
     propertyRepository.getById.mockResolvedValue(null);
-    Location.getForegroundPermissionsAsync.mockResolvedValue({ status: 'denied' });
+    Location.getForegroundPermissionsAsync.mockResolvedValue({
+      status: 'denied',
+    });
   });
 
   it('create mode opens Ready to draw; toggles have no ON/OFF suffix and are switches', async () => {
@@ -433,7 +483,11 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
     const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
     propertyRepository.getById.mockRejectedValue(new Error('read failed'));
     await renderDraw('edit', 'z1');
-    expect(alert).toHaveBeenCalledWith('This zone is no longer on your lawn.', undefined, expect.any(Array));
+    expect(alert).toHaveBeenCalledWith(
+      'This zone is no longer on your lawn.',
+      undefined,
+      expect.any(Array),
+    );
     alert.mockRestore();
     warn.mockRestore();
   });
@@ -460,9 +514,14 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
     expect(json(tree)).toContain('That is a lot of points. Most lawns need fewer.');
     const bar = tree.root.find((n) => n.props.testID === 'draw-bar' && typeof n.type === 'string');
     const flat = Object.assign({}, ...[bar.props.style].flat());
-    expect(flat).toMatchObject({ left: 12, right: 12, bottom: 16, height: 64, borderRadius: 32 });
+    expect(flat).toMatchObject({
+      left: 12,
+      right: 12,
+      bottom: 16,
+      height: 64,
+      borderRadius: 32,
+    });
     // eslint-disable-next-line no-control-regex
     expect(json(tree)).toMatch(/^[\x00-\x7F]*$/);
   });
 });
-

@@ -14,19 +14,14 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Redesign phase 5, the rest: lawn drawing chrome (the share card, Garage, and the equipment
-   form have merged, see below). Spec: `docs/design/redesign.md`, Lawn drawing (state table
-   and exact copy). Fold in: the `border` token's last consumers are in `LawnDrawScreen.tsx`,
-   delete the token with them; Home keeps a private `compact()`, switch it to `formatCompact`
-   in `src/mow/format.ts`; `Stats.runnerUpTool` has no screen now (see phase 4 below).
-   Changes of behaviour to know before starting: `Remove` leaves the drawing screen (delete
-   lives on the zone card); the address search shows only while there are 0 points; the ring
-   line turns white; the `Draw` / `Edit points` toggles lose `: ON` / `: OFF`; a missing zone
-   in edit mode now says so.
-   Also in this item or as its own small PR, the spec's "Corrections to built screens" (five
-   small fixes to phases 1 to 4: LawnArt name tag placement, which answers the L-shaped zone
-   question; bags on Mow saved for a leaf cleanup; a confirm before a job change drops height
-   of cut and tools; `Longest 0 weeks`; the tab bar under Reduce Transparency).
+1. The spec's "Corrections to built screens" (`docs/design/redesign.md`): five small fixes to
+   phases 1 to 4 (LawnArt name tag placement, which answers the L-shaped zone question; bags on
+   Mow saved for a leaf cleanup; a confirm before a job change drops height of cut and tools;
+   `Longest 0 weeks`; the tab bar under Reduce Transparency). Phase 5 is fully merged with
+   this item's predecessor. Fold in: `Stats.runnerUpTool` has no screen now (see phase 4
+   below); the lawn drawing results card has no shadow because `overflow: hidden` clips it on
+   iOS (wrap it in a shadowed view if it matters on device); VoiceOver does not announce the
+   drawing status pill (`accessibilityLiveRegion` is Android-only).
 2. Automated UI smoke flows so screenshots can go in the digest.
 3. Log a past mow: a timer-free entry point on Home that reuses the manual path from
    unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
@@ -78,6 +73,25 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Redesign phase 5, lawn drawing chrome. RISKY UI CHANGE (gestures over the map). Built to
+  the spec's state table: a white `Cancel` pill top left and a white status pill top right
+  (`Tap to place points`, `3 points - Tap to place`, `4,820 sq ft - 6 points`), the address
+  search under them only while there are 0 points, and a white bottom bar in the tab bar's box
+  with three slots (`Draw` / `Undo` / `Done`, then `Edit points` / `Redraw` / `Save lawn`).
+  Done turns filled from 3 points. The ring line and handles are white, the closed fill 45
+  percent. Behaviour changes: `Remove` is gone from this screen (delete lives on the zone
+  card); `Done` lands on the closed lawn with Edit points off; the toggles lose `: ON` /
+  `: OFF`; a missing or unreadable zone in edit mode says `This zone is no longer on your
+  lawn.` and goes back; a failed save alerts and leaves the drawing as it was; placing the
+  first point cancels a search still running; copy is ASCII. The `border` color token is
+  deleted, and Home's lifetime sq ft uses the shared `formatCompact` (9,960 now reads `10k`,
+  not `10.0k`). Verified by types, 1292 unit tests, CI, and an independent review (its
+  should-fixes done before merge: the search race, a note-card type token, handle and
+  spinner tokens). Never run on a phone. Check on device: (1) the white pills, ring and
+  handles over a pale roof or dormant Bermuda; (2) the bottom bar against the home
+  indicator; (3) dragging a handle near the bar and near the status pill; (4) tapping the
+  map right after submitting an address.
 
 - Redesign phase 5, Garage and equipment form. RISKY UI CHANGE (the form's controls are new).
   Garage: one group per type under a singular eyebrow (`MOWER`), each piece a white card with

@@ -13,6 +13,7 @@ export const typography = {
   equipmentName: 17, // a piece's name on its Garage card
   equipmentDetail: 14, // `Brand Model` under a nickname on a Garage card
   fieldLabel: 14, // the label over a form field (equipment form)
+  mapNote: 13, // the note card over the map on lawn drawing (not found, too many points)
   drawStatusDetail: 14, // the regular second part of the lawn drawing status pill
   segmentLabel: 14, // a Segmented control's segment text
   chartSideValue: 17, // this week's minutes beside the Statistics chart headline

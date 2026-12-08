@@ -27,11 +27,7 @@ import type { RootStackParamList } from '../mow/navigation';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import { MIN_BOUNDARY_VERTICES } from '../mow/repositories';
 import { colors, radii, shadows, spacing, typography } from '../theme';
-import {
-  TAB_BAR_BOTTOM_GAP,
-  TAB_BAR_HEIGHT,
-  TAB_BAR_INSET,
-} from '../navigation/tabBarMetrics';
+import { TAB_BAR_BOTTOM_GAP, TAB_BAR_HEIGHT, TAB_BAR_INSET } from '../navigation/tabBarMetrics';
 import { drawChrome, type ChromeSlot, type SlotAction } from './drawChrome';
 import { computeAreaSqFt } from './area';
 import { polygonCentroid } from './centroid';
@@ -228,9 +224,7 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       // location-resolve flow below.
       const property = await propertyRepository.getById(propertyId);
       if (!active) return;
-      const existingCentroid = property
-        ? polygonCentroid(poolZoneVertices(property.zones))
-        : null;
+      const existingCentroid = property ? polygonCentroid(poolZoneVertices(property.zones)) : null;
       if (existingCentroid) {
         setCameraCenter(existingCentroid);
         return;
@@ -263,7 +257,9 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       // Refine with a fresh fix, bounded by a timeout so we never hang.
       try {
         const current = await withTimeout(
-          Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+          Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          }),
           CURRENT_POSITION_TIMEOUT_MS,
         );
         // Discard the late fix once the user has taken over the camera — whether
@@ -321,6 +317,14 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       if (!drawMode || closed) return;
       if (feature.geometry?.type !== 'Point') return;
       const coord = feature.geometry.coordinates as Position;
+      // The first point hides the search field, so end any search still in
+      // flight: a late single hit must not fly the camera off the lawn being
+      // drawn, and a stale not-found note must not come back after Undo.
+      searchAbortRef.current?.abort();
+      searchAbortRef.current = null;
+      setSearching(false);
+      setSearchResults([]);
+      setSearchFailed(false);
       setVertices((v) => [...v, coord]);
     },
     [drawMode, closed],
@@ -368,7 +372,9 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
     setSearchFailed(false);
     setSearchResults([]);
     try {
-      const results = await geocodingService.forwardGeocode(q, { signal: controller.signal });
+      const results = await geocodingService.forwardGeocode(q, {
+        signal: controller.signal,
+      });
       if (controller.signal.aborted) return; // superseded or unmounted
       if (results.length === 0) {
         setSearchFailed(true);
@@ -418,10 +424,13 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
     setDrawMode(false);
   }, []);
 
-  const tapVertex = useCallback((index: number) => {
-    // Tapping the first vertex closes the ring, once it's a polygon.
-    if (index === 0 && canCloseRef.current) close();
-  }, [close]);
+  const tapVertex = useCallback(
+    (index: number) => {
+      // Tapping the first vertex closes the ring, once it's a polygon.
+      if (index === 0 && canCloseRef.current) close();
+    },
+    [close],
+  );
 
   const undo = useCallback(() => {
     if (closed) return;
@@ -459,7 +468,11 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
     }
     Alert.alert('Discard this lawn?', 'Your drawing will not be saved.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: () => navigation.goBack() },
+      {
+        text: 'Discard',
+        style: 'destructive',
+        onPress: () => navigation.goBack(),
+      },
     ]);
   }, [vertices.length, saving, navigation]);
 
@@ -505,7 +518,7 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   if (loading) {
     return (
       <View style={[styles.container, styles.center]}>
-        <ActivityIndicator color={colors.mapChrome} />
+        <ActivityIndicator color={colors.textOnColor} />
         <CancelPill top={insets.top + 8} onPress={cancel} />
       </View>
     );
@@ -547,12 +560,12 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
           <ShapeSource id="draw" shape={closed ? polygonShape : lineShape}>
             <FillLayer
               id="polygon-fill"
-              style={{ fillColor: colors.primary, fillOpacity: closed ? CLOSED_FILL_OPACITY : 0 }}
+              style={{
+                fillColor: colors.primary,
+                fillOpacity: closed ? CLOSED_FILL_OPACITY : 0,
+              }}
             />
-            <LineLayer
-              id="polygon-outline"
-              style={{ lineColor: colors.mapChrome, lineWidth: 3 }}
-            />
+            <LineLayer id="polygon-outline" style={{ lineColor: colors.mapChrome, lineWidth: 3 }} />
           </ShapeSource>
         )}
 
@@ -654,12 +667,14 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
         </View>
       )}
 
-      <View
-        style={[styles.bar, chrome.dimmed && styles.barDimmed]}
-        testID="draw-bar"
-      >
+      <View style={[styles.bar, chrome.dimmed && styles.barDimmed]} testID="draw-bar">
         {chrome.slots.map((slotSpec) => (
-          <BarSlot key={slotSpec.action} slot={slotSpec} onPress={slotActions[slotSpec.action]} />
+          <BarSlot
+            key={slotSpec.action}
+            slot={slotSpec}
+            dimmed={chrome.dimmed}
+            onPress={slotActions[slotSpec.action]}
+          />
         ))}
       </View>
     </View>
@@ -683,7 +698,15 @@ function CancelPill({ top, onPress }: { top: number; onPress: () => void }) {
 }
 
 /** One capsule in the bottom bar, styled by its slot (drawChrome). */
-function BarSlot({ slot, onPress }: { slot: ChromeSlot; onPress: () => void }) {
+function BarSlot({
+  slot,
+  dimmed,
+  onPress,
+}: {
+  slot: ChromeSlot;
+  dimmed: boolean;
+  onPress: () => void;
+}) {
   const primary = slot.style === 'primary';
   return (
     <Pressable
@@ -691,10 +714,18 @@ function BarSlot({ slot, onPress }: { slot: ChromeSlot; onPress: () => void }) {
       disabled={slot.disabled}
       accessibilityRole={slot.toggle ? 'switch' : 'button'}
       accessibilityState={
-        slot.toggle ? { checked: slot.checked, disabled: slot.disabled } : { disabled: slot.disabled }
+        slot.toggle
+          ? { checked: slot.checked, disabled: slot.disabled }
+          : { disabled: slot.disabled }
       }
       accessibilityLabel={slot.label}
-      testID={slot.action === 'done' ? 'done-lawn' : slot.action === 'save' ? 'save-lawn' : `draw-${slot.action}`}
+      testID={
+        slot.action === 'done'
+          ? 'done-lawn'
+          : slot.action === 'save'
+            ? 'save-lawn'
+            : `draw-${slot.action}`
+      }
       style={({ pressed }) => [
         styles.slot,
         primary && styles.slotPrimary,
@@ -707,7 +738,7 @@ function BarSlot({ slot, onPress }: { slot: ChromeSlot; onPress: () => void }) {
           styles.slotText,
           primary && styles.slotTextPrimary,
           slot.style === 'on' && styles.slotTextOn,
-          slot.disabled && !primary && styles.slotTextDisabled,
+          slot.disabled && !dimmed && slot.style === 'plain' && styles.slotTextDisabled,
         ]}
         numberOfLines={1}
       >
@@ -795,7 +826,7 @@ const styles = StyleSheet.create({
     width: 18,
     height: 18,
     borderRadius: 9,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.mapChrome,
     borderWidth: 3,
     borderColor: ACCENT,
   },
@@ -804,7 +835,7 @@ const styles = StyleSheet.create({
     height: 22,
     borderRadius: 11,
     backgroundColor: ACCENT,
-    borderColor: colors.surface,
+    borderColor: colors.mapChrome,
   },
   pressed: { opacity: 0.7 },
   cancelPill: {
@@ -817,7 +848,11 @@ const styles = StyleSheet.create({
     backgroundColor: colors.mapChrome,
     ...shadows.tabBar,
   },
-  cancelText: { color: colors.ink, fontSize: typography.bodySmall, fontWeight: '600' },
+  cancelText: {
+    color: colors.ink,
+    fontSize: typography.bodySmall,
+    fontWeight: '600',
+  },
   statusPill: {
     position: 'absolute',
     right: 12,
@@ -872,7 +907,7 @@ const styles = StyleSheet.create({
     ...shadows.tabBar,
   },
   noteText: {
-    fontSize: typography.eyebrow,
+    fontSize: typography.mapNote,
     color: colors.ink,
     textAlign: 'center',
   },
@@ -887,7 +922,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.sm,
   },
-  resultDivided: { borderTopWidth: 1, borderTopColor: colors.hairlineOnSurface },
+  resultDivided: {
+    borderTopWidth: 1,
+    borderTopColor: colors.hairlineOnSurface,
+  },
   resultText: {
     fontSize: typography.bodySmall,
     color: colors.ink,
@@ -916,9 +954,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  slotPrimary: { height: 46, paddingHorizontal: spacing.xl, backgroundColor: colors.primary },
+  slotPrimary: {
+    height: 46,
+    paddingHorizontal: spacing.xl,
+    backgroundColor: colors.primary,
+  },
   slotOn: { backgroundColor: colors.primaryTint },
-  slotText: { fontSize: typography.bodySmall, fontWeight: '600', color: colors.ink },
+  slotText: {
+    fontSize: typography.bodySmall,
+    fontWeight: '600',
+    color: colors.ink,
+  },
   slotTextPrimary: { color: colors.textOnColor },
   slotTextOn: { color: colors.primary },
   slotTextDisabled: { color: colors.textMuted },
