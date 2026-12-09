@@ -7,7 +7,10 @@ appId: com.ktollette.yardwork
 ---
 # The dev client loads the bundle from Metro on the runner (URL-encoded).
 - openLink: exp+yardwork://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081
-# iOS may confirm a custom-scheme link.
+# iOS asks to confirm a custom-scheme link, sometimes a few seconds later.
+- extendedWaitUntil:
+    visible: "(Open|Home tab|Toggle element inspector)"
+    timeout: 30000
 - runFlow:
     when:
       visible: Open
