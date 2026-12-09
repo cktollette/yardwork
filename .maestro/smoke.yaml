@@ -13,17 +13,26 @@ appId: com.ktollette.yardwork
       visible: Open
     commands:
       - tapOn: Open
+# The bundle loads, then the dev client may open its developer menu over
+# the app on first launch. Wait for either, then close the menu.
 - extendedWaitUntil:
-    visible: Home tab
+    visible: "(Home tab|Toggle element inspector)"
     timeout: 180000
-# The developer menu intro is turned off by the workflow; dismiss it if it
-# shows anyway (it appears after the bundle loads).
 - waitForAnimationToEnd
+- runFlow:
+    when:
+      visible: Toggle element inspector
+    commands:
+      - tapOn: Close
+      - waitForAnimationToEnd
 - runFlow:
     when:
       visible: Continue
     commands:
       - tapOn: Continue
+- extendedWaitUntil:
+    visible: Home tab
+    timeout: 30000
 - assertVisible: Home tab
 - takeScreenshot: 01-home
 - scrollUntilVisible:
