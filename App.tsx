@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { analytics, createScreenTracker, initAnalytics } from './src/analytics';
+import { useSmokeSeed } from './src/dev/useSmokeSeed';
 import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
 import GarageScreen from './src/equipment/GarageScreen';
 import LawnDrawScreen from './src/lawn/LawnDrawScreen';
@@ -43,7 +44,9 @@ export default function App() {
   // read is a fast AsyncStorage hit; until it lands we render a bare themed
   // background rather than the navigator.
   const timer = useInProgressTimer();
-  if (!timer.loaded) {
+  // Development smoke runs only: write the demo data before any screen reads.
+  const seeded = useSmokeSeed();
+  if (!timer.loaded || !seeded) {
     return (
       <SafeAreaProvider>
         <View style={{ flex: 1, backgroundColor: colors.background }} />

@@ -1,0 +1,73 @@
+# UI smoke flow for the weekly digest screenshots. Run by
+# .github/workflows/smoke.yml on an iOS simulator with a development build,
+# against a Metro bundle started with EXPO_PUBLIC_SMOKE_SEED=1, so the app
+# opens on demo data (src/dev/smokeSeed.ts). Each screen is a screenshot; a
+# screen that fails to show its expected text fails the run.
+appId: com.ktollette.yardwork
+env:
+  METRO_URL: http%3A%2F%2Flocalhost%3A8081
+---
+- openLink: exp+yardwork://expo-development-client/?url=${METRO_URL}
+# First launch of a dev build shows the developer menu intro.
+- runFlow:
+    when:
+      visible: Continue
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Home tab
+    timeout: 180000
+- waitForAnimationToEnd
+- assertVisible: ALL TIME
+- takeScreenshot: 01-home
+
+- tapOn: Log tab
+- assertVisible: Leaf cleanup
+- waitForAnimationToEnd
+- takeScreenshot: 02-log
+- tapOn:
+    id: log-card
+    index: 1
+- assertVisible: MOW TIME
+- waitForAnimationToEnd
+- takeScreenshot: 03-mow-detail
+- swipe:
+    start: 2%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: Lawn tab
+    timeout: 10000
+
+- tapOn: Lawn tab
+- assertVisible: Front
+- waitForAnimationToEnd
+- takeScreenshot: 04-lawn
+
+- tapOn: Profile tab
+- assertVisible: Garage
+- waitForAnimationToEnd
+- takeScreenshot: 05-profile
+- tapOn: Statistics
+- assertVisible: LAST 12 WEEKS
+- waitForAnimationToEnd
+- takeScreenshot: 06-statistics
+- swipe:
+    start: 2%, 50%
+    end: 90%, 50%
+- extendedWaitUntil:
+    visible: Garage
+    timeout: 10000
+- tapOn: Garage
+- assertVisible: MOWER
+- waitForAnimationToEnd
+- takeScreenshot: 07-garage
+- swipe:
+    start: 2%, 50%
+    end: 90%, 50%
+
+- extendedWaitUntil:
+    visible: Mow tab
+    timeout: 10000
+- tapOn: Mow tab
+- waitForAnimationToEnd
+- takeScreenshot: 08-mow
