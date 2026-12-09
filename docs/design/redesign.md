@@ -4,6 +4,10 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-09 (design track): `docs/design/pre-emergent.md` specifies the third job
+(`Pre-emergent`), the Season Opener, and the reminder. It amends Save mow, Mow edit, Mow saved,
+Mow detail, Log, Home (the season row), and the share card here; read it with this file.
+
 Amended 2026-12-08 (design track): adds the Season Recap card (App track item 1), which reuses
 the share card layout, with an entry card on Statistics and a row on Home.
 
@@ -174,8 +178,8 @@ label `wk streak` on the right. The whole card opens Mow detail for the newest m
 | Error | | | ErrorState centered, tab bar stays |
 
 `Start mow` switches to the Mow tab. `Share last mow` opens the share sheet for the newest mow.
-From Dec 1 to the end of Feb a `Your 2026 season` row can sit under `ALL TIME` (see Season
-Recap card).
+That slot under `ALL TIME` is the season row: the Season Recap row from Dec 1 to the end of
+Feb, or the pre-emergent reminder from Jan 1 (priority table in `pre-emergent.md`).
 `ALL TIME` cells: mows, hours (1 decimal), sq ft (compact). The in-progress banner is an ink
 capsule floating 10 above the tab bar: `greenLight` pip, `MOWING` or `PAUSED`, elapsed time,
 `Finish` pill in `greenLight` with `ink` text. Tapping the bar opens the Mow tab.

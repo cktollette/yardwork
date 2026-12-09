@@ -43,6 +43,12 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
      has shipped. Batch it with the next native change, or let it take its own build. Its config
      plugin adds a push entitlement, so do not slip it into a build at the last minute. Flag the
      permission prompt in the digest as a device-only check.
+   Spec ready 2026-12-09: `docs/design/pre-emergent.md` (D-104). Third job chip with
+   product, rate (decimal plus `lb` / `oz` / `fl oz` per 1,000 sq ft) and watered in; the
+   opener is derived (first pre-emergent of the calendar year), restarts the current streak,
+   and gets a Mow saved variant and a `SEASON OPEN` / `2027` share card; the reminder is one
+   local notification from a hardiness zone date table, asked for from the Home season row.
+   Suggested split, three PRs: the job, then the opener, then the reminder (the native one).
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
 5. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
@@ -423,13 +429,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
    run the app to capture it: needs the UI smoke flows (App track item 2) or screenshots from
    Kent's phone. Blocked until one of those exists.
-3. Spec Pre-emergent application + Season Opener (App track item 4, hard date: TestFlight by
-   mid-February). Job type fields on Save mow, Mow detail, the Log card and the share card;
-   the window-open notification copy and the permission ask; the season open celebration on
-   Mow saved; the `2027 season open` share card (reuse `MowShareCard`, as the recap does).
-4. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
+3. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
    point on Home (item 3) and the `Share anonymous usage data` switch on Profile (item 7).
-5. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
+4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
