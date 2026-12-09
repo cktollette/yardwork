@@ -145,14 +145,147 @@ export function fitBoxToView(
   };
 }
 
-/** The middle of a shape's bounding box, for a name tag. */
-export function shapeCenter(shape: LawnArtShape): { x: number; y: number } {
-  const xs = shape.points.map((p) => p.x);
-  const ys = shape.points.map((p) => p.y);
-  return {
-    x: (Math.min(...xs) + Math.max(...xs)) / 2,
-    y: (Math.min(...ys) + Math.max(...ys)) / 2,
-  };
+type Point = { x: number; y: number };
+
+function insideRing(p: Point, ring: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i];
+    const b = ring[j];
+    if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function distanceToSegment(p: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const len2 = dx * dx + dy * dy;
+  const t = len2 > 0 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2)) : 0;
+  return Math.hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy));
+}
+
+function distanceToRing(p: Point, ring: Point[]): number {
+  let best = Infinity;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    best = Math.min(best, distanceToSegment(p, ring[j], ring[i]));
+  }
+  return best;
+}
+
+const ANCHOR_GRID = 24;
+/** Distances this close count as equal when picking an anchor. */
+const TIE = 0.5;
+
+/**
+ * Where a zone's name tag is centered: the point inside the zone farthest
+ * from its edges (the pole of inaccessibility), found by a 24 x 24 grid search
+ * over the bounding box. On a rectangle that is the middle; on an L, a U, or a
+ * zone wrapped around a house it lands on grass in the widest part, not on
+ * the house. A ring too thin for any sample to fall inside falls back to the
+ * middle of its bounding box.
+ */
+export function tagAnchor(shape: LawnArtShape): Point {
+  const ring = shape.points;
+  const xs = ring.map((p) => p.x);
+  const ys = ring.map((p) => p.y);
+  const minX = Math.min(...xs);
+  const maxX = Math.max(...xs);
+  const minY = Math.min(...ys);
+  const maxY = Math.max(...ys);
+  const middle: Point = { x: (minX + maxX) / 2, y: (minY + maxY) / 2 };
+  let best = middle;
+  let bestDistance = -1;
+  const fromMiddle = (p: Point) => Math.hypot(p.x - middle.x, p.y - middle.y);
+  for (let i = 0; i <= ANCHOR_GRID; i++) {
+    for (let j = 0; j <= ANCHOR_GRID; j++) {
+      // 24 steps each way, so the box middle (step 12) is itself a sample.
+      const p = {
+        x: minX + (i / ANCHOR_GRID) * (maxX - minX),
+        y: minY + (j / ANCHOR_GRID) * (maxY - minY),
+      };
+      if (!insideRing(p, ring)) continue;
+      const d = distanceToRing(p, ring);
+      // A tie (a rectangle's long middle line) goes to the sample nearest the
+      // bounding box middle, so a rectangle's tag sits in its middle. Ties are
+      // within TIE, so the anchor can be up to 0.5 closer to an edge than the
+      // single farthest sample; invisible at tag scale.
+      if (d > bestDistance + TIE || (d > bestDistance - TIE && fromMiddle(p) < fromMiddle(best))) {
+        bestDistance = Math.max(bestDistance, d);
+        best = p;
+      }
+    }
+  }
+  return best;
+}
+
+/** A shape's area in box units (shoelace), for placing tags largest first. */
+export function shapeArea(shape: LawnArtShape): number {
+  const ring = shape.points;
+  let twice = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    twice += ring[j].x * ring[i].y - ring[i].x * ring[j].y;
+  }
+  return Math.abs(twice) / 2;
+}
+
+export interface TagRequest {
+  id: string;
+  /** The anchor in view coordinates. */
+  at: Point;
+  /** Zone area, any unit; larger zones are placed first. */
+  area: number;
+  width: number;
+  height: number;
+}
+
+export interface PlacedTag {
+  id: string;
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Place name tags over a `viewWidth` x `viewHeight` panel: each tag box is
+ * centered on its anchor, then shifted so it sits at least `margin` inside the
+ * panel on every side, then placed largest zone first. A tag that would
+ * overlap one already placed is not drawn (the name is on the zone's card
+ * below). A tag wider than the panel is pinned to the left margin.
+ */
+export function placeTags(
+  requests: TagRequest[],
+  viewWidth: number,
+  viewHeight: number,
+  margin: number,
+): PlacedTag[] {
+  const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
+  const placed: PlacedTag[] = [];
+  const ordered = [...requests].sort((a, b) => b.area - a.area);
+  for (const r of ordered) {
+    const left = clamp(r.at.x - r.width / 2, margin, viewWidth - margin - r.width);
+    const top = clamp(r.at.y - r.height / 2, margin, viewHeight - margin - r.height);
+    const box = {
+      id: r.id,
+      left,
+      top,
+      width: r.width,
+      height: r.height,
+    };
+    const overlaps = placed.some(
+      (o) =>
+        box.left < o.left + o.width &&
+        o.left < box.left + box.width &&
+        box.top < o.top + o.height &&
+        o.top < box.top + box.height,
+    );
+    if (!overlaps) placed.push(box);
+  }
+  // Drawn in the caller's order, whatever order they were placed in.
+  return requests.flatMap((r) => placed.filter((p) => p.id === r.id));
 }
 
 /**

@@ -17,7 +17,9 @@ const square = (id: string, lon: number): LawnArtZone => ({
 function render(zones: LawnArtZone[]): ReactTestRenderer {
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(<LawnArt zones={zones} height={150} accessibilityLabel="Your lawn: Front, Back" />);
+    tree = create(
+      <LawnArt zones={zones} height={150} accessibilityLabel="Your lawn: Front, Back" />,
+    );
   });
   return tree;
 }
@@ -107,7 +109,7 @@ describe('LawnArt', () => {
       expect(tags(tree)).toEqual(['Front', 'Back']);
     });
 
-    it('sit at the middle of their zone, west zone left of east zone', () => {
+    it('sit in the middle of a square zone, west zone left of east zone', () => {
       const tree = renderNamed(named);
       layout(tree, 320);
       const slots = tree.root
@@ -116,7 +118,15 @@ describe('LawnArt', () => {
             typeof n.type === 'string' &&
             StyleSheet.flatten(n.props.style)?.position === 'absolute',
         )
-        .map((n) => StyleSheet.flatten(n.props.style) as { left: number; top: number; width: number; height: number });
+        .map(
+          (n) =>
+            StyleSheet.flatten(n.props.style) as {
+              left: number;
+              top: number;
+              width: number;
+              height: number;
+            },
+        );
       expect(slots).toHaveLength(2);
       const centers = slots.map((s) => ({ x: s.left + s.width / 2, y: s.top + s.height / 2 }));
       expect(centers[0].x).toBeLessThan(centers[1].x);
@@ -141,6 +151,80 @@ describe('LawnArt', () => {
       const narrow = leftAt();
       layout(tree, 360);
       expect(leftAt()).toEqual(narrow.map((x) => x + 20));
+    });
+
+    it("leave off the smaller zone's tag when two tags would overlap", () => {
+      const big: LawnArtZone = {
+        id: 'big',
+        name: 'Front yard by the street',
+        vertices: [
+          [-97, 33],
+          [-96.9996, 33],
+          [-96.9996, 33.0002],
+          [-97, 33.0002],
+        ],
+      };
+      const small: LawnArtZone = {
+        id: 'small',
+        name: 'Side strip along fence',
+        vertices: [
+          [-96.99958, 33.00008],
+          [-96.99955, 33.00008],
+          [-96.99955, 33.00012],
+          [-96.99958, 33.00012],
+        ],
+      };
+      const tree = renderNamed([small, big]);
+      layout(tree, 320);
+      expect(tags(tree)).toEqual(['Front yard by the street']);
+    });
+
+    it('keep every tag at least 6 inside the panel', () => {
+      const tree = renderNamed(named);
+      layout(tree, 320);
+      const slots = tree.root
+        .findAll(
+          (n) =>
+            typeof n.type === 'string' &&
+            StyleSheet.flatten(n.props.style)?.position === 'absolute',
+        )
+        .map(
+          (n) =>
+            StyleSheet.flatten(n.props.style) as {
+              left: number;
+              top: number;
+              width: number;
+              height: number;
+            },
+        );
+      for (const s of slots) {
+        expect(s.left).toBeGreaterThanOrEqual(6);
+        expect(s.top).toBeGreaterThanOrEqual(6);
+        expect(s.left + s.width).toBeLessThanOrEqual(314);
+        expect(s.top + s.height).toBeLessThanOrEqual(144);
+      }
+    });
+
+    it('cut a long name inside its placed box, at a fixed text size', () => {
+      const tree = renderNamed([
+        { ...square('front', -97), name: 'BACK YARD BY THE OLD OAK TREE' },
+      ]);
+      layout(tree, 320);
+      const text = tree.root.findAll(
+        (n) => typeof n.type === 'string' && n.props.testID === 'lawn-art-tag',
+      )[0];
+      expect(text.props.allowFontScaling).toBe(false);
+      const pill = text.parent!;
+      const slot = tree.root.findAll(
+        (n) =>
+          typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.position === 'absolute',
+      )[0];
+      const slotWidth = (StyleSheet.flatten(slot.props.style) as { width: number }).width;
+      let node: typeof pill | null = pill;
+      while (node && StyleSheet.flatten(node.props.style)?.maxWidth === undefined)
+        node = node.parent;
+      expect(StyleSheet.flatten(node!.props.style).maxWidth).toBeLessThanOrEqual(slotWidth);
+      expect(slotWidth).toBe(132);
     });
 
     it('skip a zone with no name, and one that cannot be drawn', () => {

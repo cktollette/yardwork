@@ -44,6 +44,13 @@ function sameMethods(a: LeafMethod[], b: LeafMethod[]): boolean {
 
 type Props = RootStackScreenProps<'MowEdit'>;
 
+/** True when a saved mow carries a height of cut or tools, which a leaf cleanup drops. */
+function hasMowOnlyFields(mow: Mow): boolean {
+  const hoc = typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches);
+  const tools = Array.isArray(mow.toolTypes) && mow.toolTypes.length > 0;
+  return hoc || tools;
+}
+
 /**
  * Edit or delete a single logged session, opened from Mow detail's `Edit`.
  * Laid out like Save mow: a card for when it happened and what it was, the
@@ -133,9 +140,10 @@ export default function MowEditScreen({ navigation, route }: Props) {
           const propZones = property?.zones ?? [];
           const existing = new Set(propZones.map((z) => z.id));
           const kept = loaded.zoneIds?.filter((id) => existing.has(id)) ?? [];
-          const seeded = loaded.zoneIds == null || kept.length === 0
-            ? propZones.map((z) => z.id) // whole lawn (or all refs deleted)
-            : kept;
+          const seeded =
+            loaded.zoneIds == null || kept.length === 0
+              ? propZones.map((z) => z.id) // whole lawn (or all refs deleted)
+              : kept;
           setZones(propZones);
           setSelectedZoneIds(seeded);
           zonesDirtyRef.current = false; // seeding is not an edit
@@ -189,8 +197,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
     const patch: MowEdit = {};
 
     const dateTouched =
-      dateField !== formatDateField(mow.startedAt) ||
-      timeField !== formatTimeField(mow.startedAt);
+      dateField !== formatDateField(mow.startedAt) || timeField !== formatTimeField(mow.startedAt);
     if (dateTouched) {
       const parsed = parseDateTimeField(dateField.trim(), timeField.trim());
       if (parsed === null) {
@@ -266,15 +273,51 @@ export default function MowEditScreen({ navigation, route }: Props) {
       return;
     }
 
-    setBusy(true);
-    try {
-      await mowRepository.update(mow.id, patch);
-      navigation.goBack();
-    } catch {
-      setBusy(false);
-      Alert.alert("Couldn't save changes", 'Please check the values and try again.');
+    const commit = async () => {
+      setBusy(true);
+      try {
+        await mowRepository.update(mow.id, patch);
+        navigation.goBack();
+      } catch {
+        setBusy(false);
+        Alert.alert("Couldn't save changes", 'Please check the values and try again.');
+      }
+    };
+
+    // A mow changed to a leaf cleanup loses its height of cut and tools on
+    // save (applyMowEdit drops them). Say so first when either is stored. No
+    // confirm the other way: bags are kept, and methods are three taps back.
+    if (patch.job === 'leaf_cleanup' && hasMowOnlyFields(mow)) {
+      Alert.alert(
+        'Change to leaf cleanup?',
+        'This removes the height of cut and tools saved on this mow.',
+        [
+          { text: 'Keep as mow', style: 'cancel' },
+          { text: 'Change', style: 'destructive', onPress: () => void commit() },
+        ],
+      );
+      return;
     }
-  }, [mow, busy, dateField, timeField, minutesField, notes, hocInches, clippingBags, toolTypes, job, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, navigation]);
+
+    await commit();
+  }, [
+    mow,
+    busy,
+    dateField,
+    timeField,
+    minutesField,
+    notes,
+    hocInches,
+    clippingBags,
+    toolTypes,
+    job,
+    leafMethods,
+    selectedZoneIds,
+    zones,
+    beforePhotoUri,
+    afterPhotoUri,
+    navigation,
+  ]);
 
   const handleDelete = useCallback(() => {
     if (!mow || busy) return;
@@ -407,11 +450,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
         {isLeaf ? (
           <View style={[styles.row, styles.rowRule, styles.stacked]}>
             <Text style={styles.rowLabel}>Method</Text>
-            <LeafMethodPicker
-              selected={leafMethods}
-              onToggle={toggleLeafMethod}
-              disabled={busy}
-            />
+            <LeafMethodPicker selected={leafMethods} onToggle={toggleLeafMethod} disabled={busy} />
           </View>
         ) : (
           <View style={[styles.row, styles.rowRule, styles.stacked]}>

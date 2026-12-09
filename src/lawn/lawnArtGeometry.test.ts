@@ -2,7 +2,9 @@ import {
   hasDrawableZone,
   layoutLawnArt,
   fitBoxToView,
-  shapeCenter,
+  placeTags,
+  shapeArea,
+  tagAnchor,
   stripeLines,
   type LawnArtZone,
 } from './lawnArtGeometry';
@@ -37,10 +39,39 @@ function bounds(points: { x: number; y: number }[]) {
 describe('layoutLawnArt', () => {
   it('returns nothing for no zones or zones that cannot be drawn', () => {
     expect(layoutLawnArt([], 320, 150, 12)).toEqual([]);
-    expect(layoutLawnArt([{ id: 'a', vertices: [[0, 0], [1, 1]] }], 320, 150, 12)).toEqual([]);
+    expect(
+      layoutLawnArt(
+        [
+          {
+            id: 'a',
+            vertices: [
+              [0, 0],
+              [1, 1],
+            ],
+          },
+        ],
+        320,
+        150,
+        12,
+      ),
+    ).toEqual([]);
     // Three copies of one point: no span on either axis.
     expect(
-      layoutLawnArt([{ id: 'a', vertices: [[1, 1], [1, 1], [1, 1]] }], 320, 150, 12),
+      layoutLawnArt(
+        [
+          {
+            id: 'a',
+            vertices: [
+              [1, 1],
+              [1, 1],
+              [1, 1],
+            ],
+          },
+        ],
+        320,
+        150,
+        12,
+      ),
     ).toEqual([]);
   });
 
@@ -114,9 +145,30 @@ describe('layoutLawnArt', () => {
 describe('hasDrawableZone', () => {
   it('is true only when some zone has three good vertices', () => {
     expect(hasDrawableZone([])).toBe(false);
-    expect(hasDrawableZone([{ id: 'a', vertices: [[0, 0], [1, 1]] }])).toBe(false);
+    expect(
+      hasDrawableZone([
+        {
+          id: 'a',
+          vertices: [
+            [0, 0],
+            [1, 1],
+          ],
+        },
+      ]),
+    ).toBe(false);
     // Three vertices on one point: nothing would be drawn.
-    expect(hasDrawableZone([{ id: 'a', vertices: [[1, 1], [1, 1], [1, 1]] }])).toBe(false);
+    expect(
+      hasDrawableZone([
+        {
+          id: 'a',
+          vertices: [
+            [1, 1],
+            [1, 1],
+            [1, 1],
+          ],
+        },
+      ]),
+    ).toBe(false);
     expect(hasDrawableZone([rect('a', -97, LAT, 0.0002, 0.0002)])).toBe(true);
   });
 });
@@ -142,11 +194,105 @@ describe('stripeLines', () => {
   });
 });
 
-describe('shapeCenter', () => {
-  it('is the middle of the bounding box', () => {
+const shape = (points: { x: number; y: number }[]) => ({ id: 'z', d: '', points });
+
+describe('tagAnchor', () => {
+  it('is the middle of a rectangle', () => {
+    const a = tagAnchor(
+      shape([
+        { x: 0, y: 0 },
+        { x: 240, y: 0 },
+        { x: 240, y: 120 },
+        { x: 0, y: 120 },
+      ]),
+    );
+    expect(a.x).toBeCloseTo(120, 0);
+    expect(a.y).toBeCloseTo(60, 0);
+  });
+
+  it('lands on grass in the widest arm of an L, not in the notch', () => {
+    // An L: a 200 x 60 bottom arm and a 60 wide arm up the left side.
+    // The bounding box middle (100, 100) is in the notch, outside the zone.
+    const ring = [
+      { x: 0, y: 0 },
+      { x: 60, y: 0 },
+      { x: 60, y: 140 },
+      { x: 200, y: 140 },
+      { x: 200, y: 200 },
+      { x: 0, y: 200 },
+    ];
+    const a = tagAnchor(shape(ring));
+    const inside = (a.x <= 60 && a.y >= 0) || (a.y >= 140 && a.x <= 200);
+    expect(inside).toBe(true);
+    // Deep in the corner where the arms meet, about 30 from the nearest edge.
+    expect(a.x).toBeLessThan(60);
+    expect(a.y).toBeGreaterThan(140);
+  });
+
+  it('falls back to the bounding box middle when no sample is inside', () => {
     expect(
-      shapeCenter({ id: 'a', d: '', points: [{ x: 10, y: 20 }, { x: 30, y: 20 }, { x: 30, y: 60 }] }),
-    ).toEqual({ x: 20, y: 40 });
+      tagAnchor(
+        shape([
+          { x: 0, y: 0 },
+          { x: 100, y: 0 },
+          { x: 50, y: 0 },
+        ]),
+      ),
+    ).toEqual({
+      x: 50,
+      y: 0,
+    });
+  });
+});
+
+describe('shapeArea', () => {
+  it('is the shoelace area, whichever way the ring winds', () => {
+    const sq = [
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 20 },
+      { x: 0, y: 20 },
+    ];
+    expect(shapeArea(shape(sq))).toBe(200);
+    expect(shapeArea(shape([...sq].reverse()))).toBe(200);
+  });
+});
+
+describe('placeTags', () => {
+  const tag = (id: string, x: number, y: number, area: number, width = 60) => ({
+    id,
+    at: { x, y },
+    area,
+    width,
+    height: 20,
+  });
+
+  it('centers a tag on its anchor when it fits', () => {
+    expect(placeTags([tag('a', 160, 75, 1)], 320, 150, 6)).toEqual([
+      { id: 'a', left: 130, top: 65, width: 60, height: 20 },
+    ]);
+  });
+
+  it('clamps a tag at least 6 inside the panel on every side', () => {
+    const [nw] = placeTags([tag('nw', 0, 0, 1)], 320, 150, 6);
+    expect([nw.left, nw.top]).toEqual([6, 6]);
+    const [se] = placeTags([tag('se', 320, 150, 1)], 320, 150, 6);
+    expect([se.left + se.width, se.top + se.height]).toEqual([314, 144]);
+  });
+
+  it('pins a tag wider or taller than the panel to the left and top margin', () => {
+    const [wide] = placeTags([tag('w', 50, 20, 1, 132)], 100, 30, 6);
+    expect([wide.left, wide.top]).toEqual([6, 6]);
+  });
+
+  it('places the largest zone first and leaves off a tag that would overlap', () => {
+    const placed = placeTags([tag('small', 170, 75, 10), tag('big', 160, 75, 500)], 320, 150, 6);
+    expect(placed.map((t) => t.id)).toEqual(['big']);
+  });
+
+  it('keeps two tags that only touch side by side', () => {
+    const placed = placeTags([tag('a', 100, 75, 2), tag('b', 160, 75, 1)], 320, 150, 6);
+    expect(placed.map((t) => t.id)).toEqual(['a', 'b']);
   });
 });
 

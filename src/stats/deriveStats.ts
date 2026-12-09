@@ -121,9 +121,6 @@ export interface Stats {
    * canonical EQUIPMENT_TYPES order.
    */
   mostUsedTool: ToolUsage | null;
-  /** The second-most-used tool (with count), or null when fewer than two tools
-   *  appear in the log or the stat is gated. */
-  runnerUpTool: ToolUsage | null;
 }
 
 /**
@@ -147,10 +144,7 @@ export function isoWeekIndex(epochMs: number): number {
  * Monday-based, UTC), exported so screens never re-derive weeks themselves.
  * Drives the binary streak ring.
  */
-export function hasMowInCurrentWeek(
-  mows: Pick<StatsMow, 'startedAt'>[],
-  now: number,
-): boolean {
+export function hasMowInCurrentWeek(mows: Pick<StatsMow, 'startedAt'>[], now: number): boolean {
   const currentWeek = isoWeekIndex(now);
   return mows.some((m) => isoWeekIndex(m.startedAt) === currentWeek);
 }
@@ -228,9 +222,7 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
     avgDaysBetweenMows = spanDays / (starts.length - 1);
 
     const windowStart = now - 30 * MS_PER_DAY;
-    const inWindow = mows.filter(
-      (m) => m.startedAt > windowStart && m.startedAt <= now,
-    ).length;
+    const inWindow = mows.filter((m) => m.startedAt > windowStart && m.startedAt <= now).length;
     avgMowsPerWeek30d = (inWindow * 7) / 30;
   }
 
@@ -247,12 +239,10 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
 
   // Most-used tool, gated on a minimum of mows that actually recorded a tool
   // (subset gate, like averageHocInches). rankToolUsage already applies the
-  // canonical tie-break; the top two entries give the tool and its runner-up.
+  // canonical tie-break; the top entry is the tool.
   const taggedMows = mows.filter((m) => m.toolTypes && m.toolTypes.length > 0).length;
-  const toolRanking =
-    taggedMows >= MIN_MOWS_FOR_MOST_USED_TOOL ? rankToolUsage(mows) : [];
+  const toolRanking = taggedMows >= MIN_MOWS_FOR_MOST_USED_TOOL ? rankToolUsage(mows) : [];
   const mostUsedTool = toolRanking[0] ?? null;
-  const runnerUpTool = toolRanking[1] ?? null;
 
   // Lifetime distance, gated on activity existing: sum distanceMi across
   // sessions (leaf cleanups included) that captured activity; null when NONE did (so the UI shows an unlock hint).
@@ -260,9 +250,7 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
     .map((m) => m.activity?.distanceMi)
     .filter((d): d is number => typeof d === 'number' && Number.isFinite(d));
   const lifetimeDistanceMi =
-    distances.length > 0
-      ? Math.round(distances.reduce((sum, d) => sum + d, 0) * 100) / 100
-      : null;
+    distances.length > 0 ? Math.round(distances.reduce((sum, d) => sum + d, 0) * 100) / 100 : null;
 
   // Streaks count every session: a leaf cleanup keeps the week alive.
   const { current, longest } = computeStreaks(
@@ -284,6 +272,5 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
     mowsWithHoc: hocs.length,
     mowsWithTool: taggedMows,
     mostUsedTool,
-    runnerUpTool,
   };
 }

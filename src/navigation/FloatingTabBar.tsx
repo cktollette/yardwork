@@ -5,6 +5,7 @@ import type { RootTabParamList } from '../mow/navigation';
 import { colors, shadows, typography } from '../theme';
 import { TabIcon } from './TabIcons';
 import { TAB_BAR_BOTTOM_GAP, TAB_BAR_HEIGHT, TAB_BAR_INSET } from './tabBarMetrics';
+import { useReduceTransparency } from './useReduceTransparency';
 
 /** Inset of the tab capsules inside the pill; leaves a 52 tall, radius 26 capsule. */
 const CAPSULE_INSET = 6;
@@ -19,8 +20,9 @@ const CAPSULE_RADIUS = (TAB_BAR_HEIGHT - CAPSULE_INSET * 2) / 2;
  * The surface is translucent: a blur of whatever scrolls beneath, under a 72
  * percent white wash (`tabBarSurface`). The blur and wash sit in their own
  * clipped layer so the pill itself is not clipped and keeps its shadow. With
- * Reduce Transparency on, iOS is expected to replace the blur with a fill
- * (unverified on a device); the wash keeps the labels readable either way.
+ * Reduce Transparency on, the bar must read as solid white. iOS's own blur
+ * fallback is not guaranteed to be white, so the flag is read and the blur and
+ * wash are dropped for a solid `surface` fill.
  */
 
 /**
@@ -29,26 +31,30 @@ const CAPSULE_RADIUS = (TAB_BAR_HEIGHT - CAPSULE_INSET * 2) / 2;
  */
 export const TAB_BAR_BLUR_INTENSITY = 60;
 
-export default function FloatingTabBar({
-  state,
-  descriptors,
-  navigation,
-}: BottomTabBarProps) {
+export default function FloatingTabBar({ state, descriptors, navigation }: BottomTabBarProps) {
+  const solid = useReduceTransparency();
   return (
-    <View
-      style={styles.bar}
-      accessibilityRole="tablist"
-      testID="floating-tab-bar"
-    >
+    <View style={styles.bar} accessibilityRole="tablist" testID="floating-tab-bar">
       {/* Decorative surface: never a touch target, never read by VoiceOver. */}
-      <View style={styles.surface} pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-        <BlurView
-          intensity={TAB_BAR_BLUR_INTENSITY}
-          tint="light"
-          style={StyleSheet.absoluteFill}
-          testID="floating-tab-bar-blur"
-        />
-        <View style={[StyleSheet.absoluteFill, styles.wash]} />
+      <View
+        style={styles.surface}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {solid ? (
+          <View style={[StyleSheet.absoluteFill, styles.solid]} testID="floating-tab-bar-solid" />
+        ) : (
+          <>
+            <BlurView
+              intensity={TAB_BAR_BLUR_INTENSITY}
+              tint="light"
+              style={StyleSheet.absoluteFill}
+              testID="floating-tab-bar-blur"
+            />
+            <View style={[StyleSheet.absoluteFill, styles.wash]} />
+          </>
+        )}
       </View>
       {state.routes.map((route, index) => {
         const focused = state.index === index;
@@ -125,6 +131,8 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   wash: { backgroundColor: colors.tabBarSurface },
+  // Reduce Transparency: the spec's solid white bar.
+  solid: { backgroundColor: colors.surface },
   tab: {
     flex: 1,
     borderRadius: CAPSULE_RADIUS,

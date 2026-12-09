@@ -47,27 +47,26 @@ export default function StatsScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const [shareModel, setShareModel] = useState<ShareCardModel | null>(null);
   const { status, data, reload } = useAsyncResource(() =>
-    Promise.all([
-      mowRepository.listMows(),
-      propertyRepository.getOrCreateDefault(),
-    ]).then(([mows, prop]) => {
-      const now = Date.now();
-      return {
-        property: prop,
-        // The lawn area (once drawn) unlocks the area-based stats; until then it's
-        // 0 and those stats stay gated behind "Draw your lawn". Total lawn area =
-        // sum of zone areas; 0 (no zones) reads as "no polygon" inside deriveStats.
-        // Each mow contributes the area IT covered (per its zone selection),
-        // resolved here so partial mows don't skew efficiency.
-        stats: deriveStats(
-          mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, prop.zones) })),
-          { areaSqFt: totalAreaSqFt(prop.zones), now },
-        ),
-        weeks: weeklyMinutes(mows, now),
-        // Offered Dec 1 to the end of Feb, when the season has a mow (D-103).
-        recap: deriveSeasonRecap(mows, prop.zones, now),
-      };
-    }),
+    Promise.all([mowRepository.listMows(), propertyRepository.getOrCreateDefault()]).then(
+      ([mows, prop]) => {
+        const now = Date.now();
+        return {
+          property: prop,
+          // The lawn area (once drawn) unlocks the area-based stats; until then it's
+          // 0 and those stats stay gated behind "Draw your lawn". Total lawn area =
+          // sum of zone areas; 0 (no zones) reads as "no polygon" inside deriveStats.
+          // Each mow contributes the area IT covered (per its zone selection),
+          // resolved here so partial mows don't skew efficiency.
+          stats: deriveStats(
+            mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, prop.zones) })),
+            { areaSqFt: totalAreaSqFt(prop.zones), now },
+          ),
+          weeks: weeklyMinutes(mows, now),
+          // Offered Dec 1 to the end of Feb, when the season has a mow (D-103).
+          recap: deriveSeasonRecap(mows, prop.zones, now),
+        };
+      },
+    ),
   );
 
   // A rejected read surfaces the error state instead of hanging on blank.
@@ -142,13 +141,16 @@ export default function StatsScreen({ navigation }: Props) {
               <Text style={styles.headline} numberOfLines={1} adjustsFontSizeToFit>
                 {`${stats.currentStreakWeeks} week streak`}
               </Text>
-              <Text style={styles.sub}>
-                {`Longest ${stats.longestStreakWeeks} ${plural(
-                  stats.longestStreakWeeks,
-                  'week',
-                  'weeks',
-                )}`}
-              </Text>
+              {/* With no sessions the sub line is omitted, never `Longest 0 weeks`. */}
+              {stats.longestStreakWeeks > 0 && (
+                <Text style={styles.sub}>
+                  {`Longest ${stats.longestStreakWeeks} ${plural(
+                    stats.longestStreakWeeks,
+                    'week',
+                    'weeks',
+                  )}`}
+                </Text>
+              )}
             </View>
             <View style={styles.chartHeadSide}>
               <Text style={styles.weekValue}>{formatWeekMinutes(thisWeek.minutes)}</Text>
@@ -263,9 +265,7 @@ export default function StatsScreen({ navigation }: Props) {
           </Card>
         )}
       </ScrollView>
-      {shareModel && (
-        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
-      )}
+      {shareModel && <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />}
     </>
   );
 }

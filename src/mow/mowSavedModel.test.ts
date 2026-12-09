@@ -42,7 +42,11 @@ describe('buildMowSavedModel - streak and ring', () => {
 
   it('counts consecutive weeks ending at this save', () => {
     const m = mow();
-    const history = [m, mow({ id: 'a', startedAt: NOW - WEEK }), mow({ id: 'b', startedAt: NOW - 2 * WEEK })];
+    const history = [
+      m,
+      mow({ id: 'a', startedAt: NOW - WEEK }),
+      mow({ id: 'b', startedAt: NOW - 2 * WEEK }),
+    ];
     const model = buildMowSavedModel(m, history, ZONES, NOW);
     expect(model.streak).toBe(3);
     expect(model.ringFull).toBe(true);
@@ -177,10 +181,47 @@ describe('buildMowSavedModel - leaf cleanup', () => {
   });
 
   it('an old-dated leaf cleanup (streak 0) does not tell you to mow', () => {
-    const old = mow({ job: 'leaf_cleanup', startedAt: NOW - 5 * WEEK, endedAt: NOW - 5 * WEEK + 1 });
+    const old = mow({
+      job: 'leaf_cleanup',
+      startedAt: NOW - 5 * WEEK,
+      endedAt: NOW - 5 * WEEK + 1,
+    });
     expect(buildMowSavedModel(old, [old], ZONES, NOW).line).toBe(
       'Logged. Log a session this week to start a streak.',
     );
+  });
+
+  it("puts bags in the middle cell when logged (D-100), with the Log card's rule", () => {
+    const activity = { distanceMi: 0.84 } as Mow['activity'];
+    const four = mow({ job: 'leaf_cleanup', zoneIds: ['z1', 'z2'], clippingBags: 4, activity });
+    expect(buildMowSavedModel(four, [four], ZONES, NOW).cells).toEqual([
+      { value: '42:18', label: 'time' },
+      { value: '4', label: 'bags' },
+      { value: '0.8', label: 'miles' },
+    ]);
+    const one = mow({ job: 'leaf_cleanup', zoneIds: ['z1'], clippingBags: 1 });
+    expect(buildMowSavedModel(one, [one], ZONES, NOW).cells[1]).toEqual({
+      value: '1',
+      label: 'bag',
+    });
+  });
+
+  it('falls back to sq ft with no bags logged (none, or a mulched-in-place zero)', () => {
+    for (const clippingBags of [undefined, 0]) {
+      const leaf = mow({ job: 'leaf_cleanup', zoneIds: ['z1', 'z2'], clippingBags });
+      expect(buildMowSavedModel(leaf, [leaf], ZONES, NOW).cells[1]).toEqual({
+        value: '6,200',
+        label: 'sq ft',
+      });
+    }
+  });
+
+  it('a mow with clippings bags still shows sq ft, not bags', () => {
+    const m = mow({ zoneIds: ['z1', 'z2'], clippingBags: 3 });
+    expect(buildMowSavedModel(m, [m], ZONES, NOW).cells[1]).toEqual({
+      value: '6,200',
+      label: 'sq ft',
+    });
   });
 
   it('never shows a best pace', () => {
