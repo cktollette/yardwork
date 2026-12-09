@@ -4,10 +4,9 @@
 # opens on demo data (src/dev/smokeSeed.ts). Each screen is a screenshot; a
 # screen that fails to show its expected text fails the run.
 appId: com.ktollette.yardwork
-env:
-  METRO_URL: http%3A%2F%2Flocalhost%3A8081
 ---
-- openLink: exp+yardwork://expo-development-client/?url=${METRO_URL}
+# The dev client loads the bundle from Metro on the runner (URL-encoded).
+- openLink: exp+yardwork://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081
 # iOS may confirm a custom-scheme link.
 - runFlow:
     when:

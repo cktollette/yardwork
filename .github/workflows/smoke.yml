@@ -173,6 +173,17 @@ jobs:
           mkdir -p smoke-output
           maestro test .maestro/smoke.yaml --test-output-dir smoke-output
 
+      # Artifacts are not readable by every reviewer of the run, so a failure
+      # also prints what the screen held and what Metro saw.
+      - name: Show diagnostics on failure
+        if: failure()
+        run: |
+          echo "---- Metro log (tail) ----"
+          tail -n 80 metro.log || true
+          echo "---- Screen hierarchy (text and labels) ----"
+          maestro hierarchy 2>/dev/null \
+            | grep -oE '"(accessibilityText|text|title|value)" *: *"[^"]+"' | sort -u | head -n 120 || true
+
       - name: Collect screenshots
         if: always()
         run: |
