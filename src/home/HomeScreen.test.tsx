@@ -42,6 +42,7 @@ import {
   propertyRepository,
 } from '../mow/asyncStorageRepositories';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
+import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 
 const listMows = mowRepository.listMows as jest.Mock;
 const getProperty = propertyRepository.getOrCreateDefault as jest.Mock;
@@ -79,6 +80,11 @@ async function renderHome(): Promise<ReactTestRenderer> {
             <Stack.Screen name="MowDetail">
               {({ route }) => <Text>{`MOW_DETAIL ${route.params.mowId}`}</Text>}
             </Stack.Screen>
+            <Stack.Screen name="SaveMow">
+              {({ route }) => (
+                <Text>{`SAVE_MOW manual=${String(route.params.manual)} start=${route.params.draft.startedAt} dur=${route.params.draft.durationSeconds}`}</Text>
+              )}
+            </Stack.Screen>
             <Stack.Screen name="LawnDraw">
               {({ route }) => (
                 <Text>{`LAWN_DRAW ${route.params.propertyId} ${route.params.mode}`}</Text>
@@ -95,7 +101,7 @@ async function renderHome(): Promise<ReactTestRenderer> {
 
 const text = (t: ReactTestRenderer) => JSON.stringify(t.toJSON());
 function buttons(t: ReactTestRenderer): string[] {
-  return ['Start mow', 'Share last mow'].filter((label) => text(t).includes(`"${label}"`));
+  return ['Start mow', 'Share last mow', 'Log a past mow'].filter((label) => text(t).includes(`"${label}"`));
 }
 async function pressText(t: ReactTestRenderer, label: string): Promise<void> {
   // The nearest ancestor with an onPress (the Pressable wrapping the label).
@@ -284,7 +290,7 @@ describe('HomeScreen - state table', () => {
     expect(t.root.findAllByType(LinearGradient)).toHaveLength(1); // gradient ring
     expect(text(t)).toContain('Mowed this week');
     expect(textStyle(t, 'Mowed this week').color).toBe(colors.primary);
-    expect(buttons(t)).toEqual(['Share last mow']);
+    expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
   });
 
   it('Share last mow opens the share preview for the newest mow', async () => {
@@ -309,7 +315,7 @@ describe('HomeScreen - state table', () => {
     expect(t.root.findAllByType(LinearGradient)).toHaveLength(0);
     expect(text(t)).toContain('Mow to keep your streak');
     expect(textStyle(t, 'Mow to keep your streak').color).toBe(colors.ink);
-    expect(buttons(t)).toEqual(['Start mow']);
+    expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
   });
 
   it('streak lapsed: empty ring reading 0, neutral "Start a new streak" pill, Start mow', async () => {
@@ -319,7 +325,7 @@ describe('HomeScreen - state table', () => {
     expect(ring(t)).toMatchObject({ value: 0, full: false });
     expect(text(t)).toContain('Start a new streak');
     expect(textStyle(t, 'Start a new streak').color).toBe(colors.ink);
-    expect(buttons(t)).toEqual(['Start mow']);
+    expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
   });
 
   it('Start mow switches to the Mow tab', async () => {
@@ -349,7 +355,7 @@ describe('HomeScreen - state table', () => {
   it('a timer that has not finished loading is not treated as a mow in progress', async () => {
     useTimer.mockReturnValue({ loaded: false, state: IDLE_TIMER });
     listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
-    expect(buttons(await renderHome())).toEqual(['Start mow']);
+    expect(buttons(await renderHome())).toEqual(['Start mow', 'Log a past mow']);
   });
 
   it('no lawn drawn: meta drops the area, sq ft reads -- in textMuted with an unlock link', async () => {
@@ -365,7 +371,7 @@ describe('HomeScreen - state table', () => {
     expect(textStyle(t, 'Draw your lawn to unlock sq ft').color).toBe(colors.primary);
     // The rest of the state is "as above": this log mowed this week.
     expect(text(t)).toContain('Mowed this week');
-    expect(buttons(t)).toEqual(['Share last mow']);
+    expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
 
     await pressText(t, 'Draw your lawn to unlock sq ft');
     expect(text(t)).toContain('LAWN_DRAW p1 create');
@@ -399,7 +405,7 @@ describe('HomeScreen - state table', () => {
             'No mows yet. Log your first mow. Start the timer when the mower starts. Your streak starts at one. 0 week streak',
       ),
     ).toHaveLength(1);
-    expect(buttons(t)).toEqual(['Start mow']);
+    expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
     expect(text(t)).not.toContain('ALL TIME');
     expect(text(t)).not.toContain('LAST MOW');
     for (const pill of ['Mowed this week', 'Mow to keep your streak', 'Start a new streak']) {
@@ -416,6 +422,43 @@ describe('HomeScreen - state table', () => {
     const t = await renderHome();
     expect(text(t)).toContain('NO MOWS YET');
     expect(buttons(t)).toEqual([]);
+  });
+
+  it('Log a past mow opens Save mow for hand entry, starting an hour ago on a 5-minute mark', async () => {
+    jest.spyOn(Date, 'now').mockImplementation(() => NOW + 7 * 60_000 + 13_000); // 12:07:13
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const t = await renderHome();
+    await pressText(t, 'Log a past mow');
+    expect(text(t)).toContain(`SAVE_MOW manual=true start=${NOW - 55 * 60_000} dur=0`);
+  });
+
+  it('Log a past mow is offered on the empty state too, and opens hand entry', async () => {
+    listMows.mockResolvedValue([]);
+    const t = await renderHome();
+    await pressText(t, 'Log a past mow');
+    expect(text(t)).toContain('SAVE_MOW manual=true');
+  });
+
+  it('sits under the filled action as a text button (one primary on the screen)', async () => {
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+    const variants = t.root
+      .findAll((n) => typeof n.props.label === 'string' && typeof n.props.variant === 'string')
+      .map((n) => [n.props.label, n.props.variant]);
+    expect(variants).toEqual([
+      ['Share last mow', 'primary'],
+      ['Log a past mow', 'text'],
+    ]);
+  });
+
+  it('an unfinished mow recovered at launch opens Save mow for hand entry', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const t = await renderHome();
+    const openSaveMow = (useUnfinishedMowRecovery as jest.Mock).mock.calls[0][0];
+    await act(async () => {
+      openSaveMow({ startedAt: LAST_WEEK, endedAt: LAST_WEEK, durationSeconds: 0 });
+    });
+    expect(text(t)).toContain(`SAVE_MOW manual=true start=${LAST_WEEK} dur=0`);
   });
 
   it('renders the error state (not an eternal blank) when a read rejects', async () => {
@@ -481,7 +524,7 @@ describe('HomeScreen - season recap row (D-103)', () => {
     expect(text(t)).toContain('Your 2026 season');
     expect(seasonRow(t)).toHaveLength(1);
     // The share button for the last mow is still the only filled button.
-    expect(buttons(t)).toEqual(['Share last mow']);
+    expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
     await act(async () => {
       seasonRow(t)[0].props.onPress();
     });

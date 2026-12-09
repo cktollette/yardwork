@@ -27,7 +27,10 @@ import { mostRecentToolTypes, normalizeToolTypes } from './tools';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
 import ZonePicker from './ZonePicker';
 import { needsShortMowConfirmation, shortMowConfirmationTitle } from './mowValidation';
-import { captureWeatherForMow } from '../weather/captureWeatherForMow';
+import WhenFields from './WhenFields';
+import { buildManualDraft, fieldsFromDraft, shouldCaptureWeather } from './pastMow';
+import type { DraftMow } from './timer';
+import { captureWeatherForMow, MAX_CAPTURE_AGE_MS } from '../weather/captureWeatherForMow';
 import { captureActivityForMow } from '../activity/captureActivityForMow';
 import { analytics, mowSavedEvent } from '../analytics';
 import type { RootStackScreenProps } from './navigation';
@@ -38,14 +41,22 @@ type Props = RootStackScreenProps<'SaveMow'>;
 /**
  * Shown when the timer stops. Three cards: the summary (date, duration, and
  * coverage, read-only, then the job: Mow or Leaf cleanup), the before/after
- * photos, and the optional details. A leaf cleanup drops the height of cut row
+ * photos, and the optional details. A session logged by hand (`manual`: Log a
+ * past mow, or a recovered unfinished mow) swaps the summary for a `WHEN` card
+ * with the date, start time, and duration editable, like Mow edit. A leaf cleanup drops the height of cut row
  * and swaps the tools row for its methods; everything else is shared.
  * Save persists via the repository (auto-creating the default Property) and
  * moves on to Mow saved; Discard drops the mow.
  */
 export default function SaveMowScreen({ navigation, route }: Props) {
-  const { draft } = route.params;
+  const { draft, manual = false } = route.params;
   const insets = useSafeAreaInsets();
+  // Hand entry: the WHEN fields, seeded from the draft (an empty duration when
+  // it has none). Unused on the timer path.
+  const [initialWhen] = useState(() => fieldsFromDraft(draft));
+  const [dateField, setDateField] = useState(initialWhen.dateField);
+  const [timeField, setTimeField] = useState(initialWhen.timeField);
+  const [minutesField, setMinutesField] = useState(initialWhen.minutesField);
   const [notes, setNotes] = useState('');
   const [hocInches, setHocInches] = useState<number | undefined>(undefined);
   // Clippings bags starts UNSET and never auto-fills (bags are the exception per
@@ -130,7 +141,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   // count never seeds a mow's (or the reverse).
   const bagsSeed = mostRecentBags(history.filter((m) => sessionJob(m) === job));
 
-  const performSave = useCallback(async () => {
+  const performSave = useCallback(async (session: DraftMow) => {
     if (savingRef.current) return;
     savingRef.current = true;
     setSaving(true);
@@ -159,9 +170,9 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       const zoneIds = isAllZones ? undefined : selectedZoneIds;
       const saved = await mowRepository.saveMow({
         propertyId: property.id,
-        startedAt: draft.startedAt,
-        endedAt: draft.endedAt,
-        durationSeconds: draft.durationSeconds,
+        startedAt: session.startedAt,
+        endedAt: session.endedAt,
+        durationSeconds: session.durationSeconds,
         ...(trimmed ? { notes: trimmed } : {}),
         ...jobFields,
         ...(clippingBags != null ? { clippingBags } : {}),
@@ -173,8 +184,11 @@ export default function SaveMowScreen({ navigation, route }: Props) {
 
       // Best-effort provenance captures, fire-and-forget: the save is already
       // durable above. Deliberately NOT awaited: no capture failure may block,
-      // delay, or error a save. Timer flow only.
-      void captureWeatherForMow(saved.id);
+      // delay, or error a save. Weather is today's conditions, so a session
+      // logged by hand gets it only if it just ended.
+      if (shouldCaptureWeather(manual, saved.endedAt, Date.now(), MAX_CAPTURE_AGE_MS)) {
+        void captureWeatherForMow(saved.id);
+      }
       void captureActivityForMow(saved);
       // Anonymous usage event: counts and categories only, never the record.
       analytics.track(mowSavedEvent(saved));
@@ -189,7 +203,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       setSaving(false);
       Alert.alert(isLeaf ? 'Could not save leaf cleanup' : 'Could not save mow', 'Please try again.');
     }
-  }, [notes, hocInches, clippingBags, toolTypes, isLeaf, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, draft, navigation]);
+  }, [notes, hocInches, clippingBags, toolTypes, isLeaf, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, manual, navigation]);
 
   const handleDiscard = useCallback(() => {
     navigation.goBack();
@@ -200,8 +214,19 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   // untouched. The copy distinguishes a mostly-paused mow (long wall-clock, little
   // active time) from a genuinely quick one, using the wall-clock span the draft
   // already carries (endedAt - startedAt, pauses included). Timer flow only;
-  // editing an existing mow (MowDetailScreen) never gates.
+  // editing an existing mow (MowDetailScreen) never gates. A session logged by
+  // hand is checked instead (a date, a duration of 1 minute or more, ended by
+  // now) and saves with no confirm: its minutes were typed, not mis-tapped.
   const handleSave = useCallback(() => {
+    if (manual) {
+      const result = buildManualDraft({ dateField, timeField, minutesField }, Date.now());
+      if (!result.ok) {
+        Alert.alert(result.title, result.message);
+        return;
+      }
+      void performSave(result.draft);
+      return;
+    }
     if (needsShortMowConfirmation(draft.durationSeconds)) {
       const wallclockSeconds = Math.max(
         0,
@@ -211,14 +236,14 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         shortMowConfirmationTitle(draft.durationSeconds, wallclockSeconds, job),
         undefined,
         [
-          { text: 'Save anyway', onPress: () => void performSave() },
+          { text: 'Save anyway', onPress: () => void performSave(draft) },
           { text: 'Discard', style: 'destructive', onPress: handleDiscard },
         ],
       );
       return;
     }
-    void performSave();
-  }, [draft, job, performSave, handleDiscard]);
+    void performSave(draft);
+  }, [manual, dateField, timeField, minutesField, draft, job, performSave, handleDiscard]);
 
   // Summary meta follows the live zone selection; null with no lawn drawn.
   const coverage = coverageSummary(zones, selectedZoneIds);
@@ -232,21 +257,43 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode="interactive"
     >
-      <Card>
-        <Eyebrow>{formatMowDayHeading(draft.startedAt)}</Eyebrow>
-        <Text style={styles.duration} numberOfLines={1} adjustsFontSizeToFit>
-          {formatDuration(draft.durationSeconds)}
-        </Text>
-        {coverage !== null && (
-          <Text style={styles.meta} testID="save-mow-meta">
-            {coverage}
+      {manual ? (
+        <Card style={styles.details}>
+          <Eyebrow>WHEN</Eyebrow>
+          <WhenFields
+            dateField={dateField}
+            timeField={timeField}
+            minutesField={minutesField}
+            onDateField={setDateField}
+            onTimeField={setTimeField}
+            onMinutesField={setMinutesField}
+            fallbackMs={draft.startedAt}
+            noun={isLeaf ? 'Leaf cleanup' : 'Mow'}
+            disabled={saving}
+            maximumDate={new Date()}
+          />
+          <View style={[styles.row, styles.rowRule, styles.stacked]}>
+            <Text style={styles.rowLabel}>Job</Text>
+            <JobPicker selected={job} onChange={changeJob} disabled={saving} />
+          </View>
+        </Card>
+      ) : (
+        <Card>
+          <Eyebrow>{formatMowDayHeading(draft.startedAt)}</Eyebrow>
+          <Text style={styles.duration} numberOfLines={1} adjustsFontSizeToFit>
+            {formatDuration(draft.durationSeconds)}
           </Text>
-        )}
-        {/* What the session was. Always one chosen, Mow by default. */}
-        <View style={styles.job}>
-          <JobPicker selected={job} onChange={changeJob} disabled={saving} />
-        </View>
-      </Card>
+          {coverage !== null && (
+            <Text style={styles.meta} testID="save-mow-meta">
+              {coverage}
+            </Text>
+          )}
+          {/* What the session was. Always one chosen, Mow by default. */}
+          <View style={styles.job}>
+            <JobPicker selected={job} onChange={changeJob} disabled={saving} />
+          </View>
+        </Card>
+      )}
 
       <Card>
         <PhotoSlots

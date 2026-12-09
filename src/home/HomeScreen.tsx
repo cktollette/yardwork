@@ -14,6 +14,7 @@ import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositori
 import { formatCompact, formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
 import { isLeafCleanup } from '../mow/job';
+import { newPastMowDraft } from '../mow/pastMow';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
@@ -62,7 +63,7 @@ export default function HomeScreen({ navigation }: Props) {
   // once. "Yes" routes the salvaged draft into the normal SaveMow flow; no
   // record is written unless the user taps Save there.
   useUnfinishedMowRecovery(
-    useCallback((draft) => navigation.navigate('SaveMow', { draft }), [navigation]),
+    useCallback((draft) => navigation.navigate('SaveMow', { draft, manual: true }), [navigation]),
   );
 
   // Refreshes on focus so a just-saved mow shows up on return.
@@ -86,6 +87,14 @@ export default function HomeScreen({ navigation }: Props) {
   const mowInProgress = timer.loaded && !isIdle(timer.state);
   const contentStyle = [styles.content, { paddingBottom: tabBarClearance }];
   const startMow = () => navigation.navigate('Mow');
+  // A session mowed without the timer: Save mow with the date, start time, and
+  // duration editable. Hidden while a mow is running (that one is finished,
+  // not logged).
+  const logPastMow = () =>
+    navigation.navigate('SaveMow', { draft: newPastMowDraft(Date.now()), manual: true });
+  const pastMowButton = mowInProgress ? null : (
+    <Button label="Log a past mow" variant="text" fullWidth onPress={logPastMow} />
+  );
 
   // Empty: no mow ever logged.
   if (mows.length === 0) {
@@ -109,7 +118,10 @@ export default function HomeScreen({ navigation }: Props) {
         </View>
         {/* While the first mow is running the banner carries Finish instead. */}
         {!mowInProgress && (
-          <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+          <View style={styles.actions}>
+            <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+            {pastMowButton}
+          </View>
         )}
       </ScrollView>
     );
@@ -199,16 +211,21 @@ export default function HomeScreen({ navigation }: Props) {
           </Card>
         </Pressable>
 
-        {homeStatus === 'mowedThisWeek' && (
-          <Button
-            label={lastIsLeaf ? 'Share leaf cleanup' : 'Share last mow'}
-            variant="primary"
-            fullWidth
-            onPress={() => setShareModel(buildShareCardModel(lastMow, property.zones))}
-          />
-        )}
-        {(homeStatus === 'streakAtRisk' || homeStatus === 'streakLapsed') && (
-          <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+        {/* One filled action, with the hand entry under it as a text button. */}
+        {homeStatus !== 'inProgress' && (
+          <View style={styles.actions}>
+            {homeStatus === 'mowedThisWeek' ? (
+              <Button
+                label={lastIsLeaf ? 'Share leaf cleanup' : 'Share last mow'}
+                variant="primary"
+                fullWidth
+                onPress={() => setShareModel(buildShareCardModel(lastMow, property.zones))}
+              />
+            ) : (
+              <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+            )}
+            {pastMowButton}
+          </View>
         )}
 
         <View style={styles.allTime}>
@@ -255,6 +272,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.lg,
   },
+  // The text button's own padding is the gap to the filled one above it.
+  actions: { gap: spacing.xs },
   seasonCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
   hero: {
     flexDirection: 'row',

@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -9,9 +8,6 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import DateTimePicker, {
-  type DateTimePickerChangeEvent,
-} from '@react-native-community/datetimepicker';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import Card, { CARD_PADDING } from '../components/Card';
@@ -21,6 +17,7 @@ import type { EquipmentType } from '../equipment/models';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
 import { formatDateField, formatTimeField, parseDateTimeField } from './datetimeField';
 import HocField from './HocField';
+import WhenFields from './WhenFields';
 import BagsField from './BagsField';
 import ToolTypePicker from './ToolTypePicker';
 import { JobPicker, LeafMethodPicker } from './JobPicker';
@@ -30,7 +27,7 @@ import ZonePicker, { type PickerZone } from './ZonePicker';
 import type { MowEdit } from './editMow';
 import type { Mow } from './models';
 import type { RootStackScreenProps } from './navigation';
-import { colors, radii, spacing, typography } from '../theme';
+import { colors, spacing, typography } from '../theme';
 
 /** Order-insensitive equality for two type lists. */
 function sameTypes(a: EquipmentType[], b: EquipmentType[]): boolean {
@@ -176,17 +173,6 @@ export default function MowEditScreen({ navigation, route }: Props) {
     setLeafMethods((prev) =>
       prev.includes(method) ? prev.filter((m) => m !== method) : [...prev, method],
     );
-  }, []);
-
-  // Pickers write back into the same string state the text fields used, so the
-  // save/diff path and the stored format are unchanged. Date mode only touches
-  // the date part; time mode only the time part. onValueChange fires only on an
-  // actual selection, so `selected` is always present (no dismiss guard needed).
-  const onValueChangeDate = useCallback((_event: DateTimePickerChangeEvent, selected: Date) => {
-    setDateField(formatDateField(selected.getTime()));
-  }, []);
-  const onValueChangeTime = useCallback((_event: DateTimePickerChangeEvent, selected: Date) => {
-    setTimeField(formatTimeField(selected.getTime()));
   }, []);
 
   const handleSave = useCallback(async () => {
@@ -356,7 +342,6 @@ export default function MowEditScreen({ navigation, route }: Props) {
   }
 
   const isLeaf = job === 'leaf_cleanup';
-  const pickerValue = new Date(parseDateTimeField(dateField, timeField) ?? mow.startedAt);
 
   return (
     <ScrollView
@@ -370,47 +355,17 @@ export default function MowEditScreen({ navigation, route }: Props) {
       <Card style={styles.rows}>
         <Eyebrow>WHEN</Eyebrow>
 
-        <View style={[styles.row, styles.inline]}>
-          <Text style={styles.rowLabel}>Date</Text>
-          <DateTimePicker
-            value={pickerValue}
-            mode="date"
-            display={Platform.OS === 'ios' ? 'compact' : 'default'}
-            onValueChange={onValueChangeDate}
-            testID="mow-date-picker"
-            accessibilityLabel={`${Noun} date`}
-          />
-        </View>
-
-        <View style={[styles.row, styles.rowRule, styles.inline]}>
-          <Text style={styles.rowLabel}>Start time</Text>
-          <DateTimePicker
-            value={pickerValue}
-            mode="time"
-            display={Platform.OS === 'ios' ? 'compact' : 'default'}
-            onValueChange={onValueChangeTime}
-            testID="mow-time-picker"
-            accessibilityLabel={`${Noun} start time`}
-          />
-        </View>
-
-        <View style={[styles.row, styles.rowRule, styles.inline]}>
-          <Text style={styles.rowLabel}>Duration</Text>
-          <View style={styles.minutes}>
-            <TextInput
-              style={styles.minutesInput}
-              value={minutesField}
-              onChangeText={setMinutesField}
-              keyboardType="number-pad"
-              placeholder="40"
-              placeholderTextColor={colors.textMuted}
-              editable={!busy}
-              selectTextOnFocus
-              accessibilityLabel={`${Noun} duration in minutes`}
-            />
-            <Text style={styles.minutesUnit}>min</Text>
-          </View>
-        </View>
+        <WhenFields
+          dateField={dateField}
+          timeField={timeField}
+          minutesField={minutesField}
+          onDateField={setDateField}
+          onTimeField={setTimeField}
+          onMinutesField={setMinutesField}
+          fallbackMs={mow.startedAt}
+          noun={Noun}
+          disabled={busy}
+        />
 
         {/* What the session was. Relabelling fixes a mislabel. */}
         <View style={[styles.row, styles.rowRule, styles.stacked]}>
@@ -536,31 +491,8 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.hairlineOnSurface,
   },
-  inline: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.md,
-    // Compact pickers and the minutes field are taller than a line of text.
-    paddingVertical: ROW_PADDING - 4,
-    minHeight: 52,
-  },
   stacked: { gap: spacing.md },
   rowLabel: { fontSize: typography.body, color: colors.ink },
-  minutes: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  minutesInput: {
-    minWidth: 64,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-    borderRadius: radii.md,
-    backgroundColor: colors.background,
-    fontSize: typography.body,
-    fontWeight: '600',
-    color: colors.ink,
-    textAlign: 'center',
-    fontVariant: ['tabular-nums'],
-  },
-  minutesUnit: { fontSize: typography.body, color: colors.textSecondary },
   notesInput: {
     minHeight: 72,
     padding: 0,

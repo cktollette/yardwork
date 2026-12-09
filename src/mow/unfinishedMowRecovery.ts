@@ -27,7 +27,8 @@ export const RECOVERY_DISMISS_LABEL = 'Dismiss';
  * This hook NEVER writes to the mow store. "Yes" synthesizes a draft from the
  * salvaged state (start from the earliest intact segment; active duration + end
  * from any intact segments, else a zero-duration draft at the salvaged start) and
- * routes into SaveMowScreen — the same entry point Finish uses. A record exists
+ * routes into SaveMowScreen for hand entry (Home passes `manual`, so the date,
+ * start time, and duration can be corrected there). A record exists
  * only if the user taps Save there; abandoning SaveMow leaves the store untouched.
  * Both "Yes" and "Dismiss" clear the quarantine slot, so nothing is written on
  * dismiss and the prompt never returns.
