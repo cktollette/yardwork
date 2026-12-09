@@ -105,3 +105,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   not exist, and is listed as a Pro feature for when Pro is designed. Alternative rejected:
   holding it until Pro, which misses January. (3) It reuses `MowShareCard` and its model, no
   photo variant. Reversible: cheap, all three.
+- **D-104** (2026-12-09): Pre-emergent and Season Opener spec. (1) The reminder date comes from
+  a USDA hardiness zone table (about a week before typical 55F soil), not grass type, since
+  crabgrass sprouts on soil temperature whatever the turf. Alternative rejected: a state table,
+  which is too coarse for Texas. (2) The opener is derived, never stored, so edits and deletes
+  move it. (3) The permission ask lives in the one Home season row, from a tap, once a year.
+  Alternative rejected: asking on launch or when the zone is saved. (4) Rate is a number plus
+  a unit chip, not free text. Reversible: cheap, all four.
