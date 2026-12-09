@@ -58,8 +58,14 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
 8. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
-   (tooling). v1, S. Approved by Kent 2026-12-07. Blocked until the key under "Blocked on Kent"
-   exists.
+   (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
+   `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
+   environment. Add the `posthog-react-native/expo` config plugin to `app.json` (US Cloud, no
+   `HOG_HOST`), so each EAS build uploads its Hermes source map; check that a build without the
+   variables (local, preview) still succeeds. A native change: batch it with the next native
+   change or give it its own build, then confirm a symbolicated `$exception` in PostHog. The
+   PostHog project is named "Default project" (Kent saw no other), which is the Klippa project
+   that also receives another product's web events.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -447,17 +453,10 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
   take a few days to process it. Shown 2026-12-07.
-- PostHog key for crash symbolication (App track item 8), approved 2026-12-07. Steps handed to
-  Kent on 2026-12-09 (checked against PostHog's React Native source map docs that day; the
-  `posthog-react-native/expo` config plugin reads these variable names). US Cloud, so no host
-  variable. (1) PostHog > Settings > Project > copy the Project ID (a number). (2) PostHog >
-  Settings > Personal API keys > Create personal API key, label `klippa-sourcemaps`, project
-  access the Klippa project only, scope Error tracking: Write (`error_tracking:write`) and
-  nothing else; copy the key (shown once). (3) expo.dev > yardwork > Environment variables >
-  add `HOG_PERSONAL_API_KEY` = the key, visibility Secret, environment production; add
-  `HOG_PROJECT_ID` = the Project ID, visibility Plain text, environment production. Do not
-  paste the key into chat, an issue, or the repo. Once both exist, item 8 adds the config
-  plugin (a native change, batch it).
+
+Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
+project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
+(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 8 is unblocked.
 
 Done by Kent: App Privacy label published in App Store Connect on 2026-12-07 (D-093): Device ID,
 Product Interaction, Crash Data, each not linked to the user and not used for tracking. Any
