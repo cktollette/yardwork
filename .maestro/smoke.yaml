@@ -54,9 +54,8 @@ appId: com.ktollette.yardwork
 - assertVisible: MOW TIME
 - waitForAnimationToEnd
 - takeScreenshot: 03-mow-detail
-- swipe:
-    start: 2%, 50%
-    end: 90%, 50%
+# Back: the header's back button is labelled with the screen under it.
+- tapOn: Tabs
 - extendedWaitUntil:
     visible: Lawn tab
     timeout: 10000
@@ -69,29 +68,28 @@ appId: com.ktollette.yardwork
     direction: DOWN
 
 - tapOn: Profile tab
-- assertVisible: Garage
+# List rows read as one element: "Garage, <subtitle>".
+- assertVisible: "Garage.*"
 - waitForAnimationToEnd
 - takeScreenshot: 05-profile
-- tapOn: Statistics
+- tapOn: "Statistics.*"
 - waitForAnimationToEnd
 - takeScreenshot: 06-statistics
 - scrollUntilVisible:
     element: LAST 12 WEEKS
     direction: DOWN
 - takeScreenshot: 06b-statistics-chart
-- swipe:
-    start: 2%, 50%
-    end: 90%, 50%
+# Back: the header's back button is labelled with the screen under it.
+- tapOn: Tabs
 - extendedWaitUntil:
-    visible: Garage
+    visible: "Garage.*"
     timeout: 10000
-- tapOn: Garage
+- tapOn: "Garage.*"
 - assertVisible: MOWER
 - waitForAnimationToEnd
 - takeScreenshot: 07-garage
-- swipe:
-    start: 2%, 50%
-    end: 90%, 50%
+# Back: the header's back button is labelled with the screen under it.
+- tapOn: Tabs
 
 - extendedWaitUntil:
     visible: Mow tab
