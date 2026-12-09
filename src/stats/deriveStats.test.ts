@@ -38,7 +38,6 @@ describe('deriveStats — lifetime + gating', () => {
     expect(s.sqFtPerMinute).toBeNull();
     expect(s.averageHocInches).toBeNull();
     expect(s.mostUsedTool).toBeNull();
-    expect(s.runnerUpTool).toBeNull();
   });
 
   it('empty log with a polygon: lifetime area is 0, efficiency still null (no mows)', () => {
@@ -56,10 +55,7 @@ describe('deriveStats — lifetime + gating', () => {
   });
 
   it('2 mows: averages remain gated at exactly one below the threshold', () => {
-    const s = deriveStats(
-      [mow('2026-07-13T10:00:00Z'), mow('2026-07-20T10:00:00Z')],
-      { now: NOW },
-    );
+    const s = deriveStats([mow('2026-07-13T10:00:00Z'), mow('2026-07-20T10:00:00Z')], { now: NOW });
     expect(s.lifetimeMows).toBe(2);
     expect(s.avgDaysBetweenMows).toBeNull();
     expect(s.avgMowsPerWeek30d).toBeNull();
@@ -67,11 +63,7 @@ describe('deriveStats — lifetime + gating', () => {
 
   it('3 mows: averages unlock with expected values', () => {
     const s = deriveStats(
-      [
-        mow('2026-07-06T10:00:00Z'),
-        mow('2026-07-13T10:00:00Z'),
-        mow('2026-07-20T10:00:00Z'),
-      ],
+      [mow('2026-07-06T10:00:00Z'), mow('2026-07-13T10:00:00Z'), mow('2026-07-20T10:00:00Z')],
       { now: NOW },
     );
     expect(s.lifetimeMows).toBe(3);
@@ -93,7 +85,8 @@ describe('deriveStats — lifetime + gating', () => {
     // 3 mows total => gate passes; only 1 is inside the 30-day window
     expect(s.avgMowsPerWeek30d).toBeCloseTo((1 * 7) / 30, 10);
     // avg-days-between still uses the full span (Jan 1 -> Jul 20)
-    const spanDays = (Date.parse('2026-07-20T10:00:00Z') - Date.parse('2026-01-01T10:00:00Z')) / 86_400_000;
+    const spanDays =
+      (Date.parse('2026-07-20T10:00:00Z') - Date.parse('2026-01-01T10:00:00Z')) / 86_400_000;
     expect(s.avgDaysBetweenMows).toBeCloseTo(spanDays / 2, 6);
   });
 });
@@ -121,10 +114,10 @@ describe('deriveStats — polygon gating for area stats', () => {
 
   it('efficiency averages area-per-minute across multiple mows', () => {
     // two mows, 6000 sqft each, 30 min + 60 min => 12000 sqft / 90 min
-    const s = deriveStats(
-      [mow('2026-07-13T10:00:00Z', 1800), mow('2026-07-20T10:00:00Z', 3600)],
-      { now: NOW, areaSqFt: 6000 },
-    );
+    const s = deriveStats([mow('2026-07-13T10:00:00Z', 1800), mow('2026-07-20T10:00:00Z', 3600)], {
+      now: NOW,
+      areaSqFt: 6000,
+    });
     expect(s.sqFtPerMinute).toBeCloseTo(12000 / 90, 10);
   });
 });
@@ -159,21 +152,16 @@ describe('deriveStats — per-mow zone coverage', () => {
 describe('deriveStats — average height of cut', () => {
   it('is null when no mow has a height of cut, even with plenty of mows', () => {
     const s = deriveStats(
-      [
-        mow('2026-07-06T10:00:00Z'),
-        mow('2026-07-13T10:00:00Z'),
-        mow('2026-07-20T10:00:00Z'),
-      ],
+      [mow('2026-07-06T10:00:00Z'), mow('2026-07-13T10:00:00Z'), mow('2026-07-20T10:00:00Z')],
       { now: NOW },
     );
     expect(s.averageHocInches).toBeNull();
   });
 
   it('stays gated at exactly one below the threshold (2 mows with a HOC)', () => {
-    const s = deriveStats(
-      [mowH('2026-07-13T10:00:00Z', 2.5), mowH('2026-07-20T10:00:00Z', 3)],
-      { now: NOW },
-    );
+    const s = deriveStats([mowH('2026-07-13T10:00:00Z', 2.5), mowH('2026-07-20T10:00:00Z', 3)], {
+      now: NOW,
+    });
     expect(s.averageHocInches).toBeNull();
   });
 
@@ -254,10 +242,7 @@ describe('deriveStats — streaks (ISO weeks, grace week)', () => {
 
   it('a mow in the current ISO week counts immediately', () => {
     // NOW is the week of Jul 20-26. Mows in that week + the prior week.
-    const s = deriveStats(
-      [mow('2026-07-15T10:00:00Z'), mow('2026-07-22T10:00:00Z')],
-      { now: NOW },
-    );
+    const s = deriveStats([mow('2026-07-15T10:00:00Z'), mow('2026-07-22T10:00:00Z')], { now: NOW });
     expect(s.currentStreakWeeks).toBe(2);
   });
 
@@ -328,7 +313,7 @@ describe('deriveStats — same-day mows and totals', () => {
   });
 });
 
-describe('deriveStats — most-used tool (subset gate + runner-up)', () => {
+describe('deriveStats — most-used tool (subset gate)', () => {
   const toolMow = (startISO: string, toolTypes: string[]): StatsMow => ({
     ...mow(startISO),
     toolTypes: toolTypes as StatsMow['toolTypes'],
@@ -340,7 +325,6 @@ describe('deriveStats — most-used tool (subset gate + runner-up)', () => {
       { now: NOW },
     );
     expect(s.mostUsedTool).toBeNull();
-    expect(s.runnerUpTool).toBeNull();
   });
 
   it('stays gated when tools are sparse in a large log (only 2 tagged of many)', () => {
@@ -367,11 +351,9 @@ describe('deriveStats — most-used tool (subset gate + runner-up)', () => {
       { now: NOW },
     );
     expect(s.mostUsedTool).toEqual({ type: 'mower', count: 3 });
-    // trimmer and edger both on 1; canonical order makes trimmer the runner-up.
-    expect(s.runnerUpTool).toEqual({ type: 'trimmer', count: 1 });
   });
 
-  it('runner-up is null when only one tool type appears across the log', () => {
+  it('a log with one tool type still reports it', () => {
     const s = deriveStats(
       [
         toolMow('2026-07-08T12:00:00Z', ['blower']),
@@ -381,7 +363,6 @@ describe('deriveStats — most-used tool (subset gate + runner-up)', () => {
       { now: NOW },
     );
     expect(s.mostUsedTool).toEqual({ type: 'blower', count: 3 });
-    expect(s.runnerUpTool).toBeNull();
   });
 });
 
@@ -431,7 +412,11 @@ describe('hasMowInCurrentWeek (same Monday-based UTC weeks as the streak)', () =
   });
 
   it('agrees with the streak: a current-week mow counts toward currentStreakWeeks', () => {
-    const lastWeek = { startedAt: PREV_SUN_LATE, endedAt: PREV_SUN_LATE + 1000, durationSeconds: 1 };
+    const lastWeek = {
+      startedAt: PREV_SUN_LATE,
+      endedAt: PREV_SUN_LATE + 1000,
+      durationSeconds: 1,
+    };
     const atRisk = deriveStats([lastWeek], { now: MON });
     expect(atRisk.currentStreakWeeks).toBe(1); // grace week keeps the streak alive
     expect(hasMowInCurrentWeek([lastWeek], MON)).toBe(false); // but the ring is empty
@@ -475,19 +460,18 @@ describe('deriveStats - leaf cleanups (D-096)', () => {
   });
 
   it('counts toward hours, not toward the mow count', () => {
-    const s = deriveStats(
-      [mow('2026-07-20T10:00:00Z', 3600), leaf('2026-07-21T10:00:00Z', 1800)],
-      { now: NOW },
-    );
+    const s = deriveStats([mow('2026-07-20T10:00:00Z', 3600), leaf('2026-07-21T10:00:00Z', 1800)], {
+      now: NOW,
+    });
     expect(s.lifetimeMows).toBe(1);
     expect(s.lifetimeHours).toBeCloseTo(1.5, 10);
   });
 
   it('stays out of area mowed and pace (its minutes do not dilute sq ft/min)', () => {
-    const s = deriveStats(
-      [mow('2026-07-20T10:00:00Z', 3000), leaf('2026-07-21T10:00:00Z', 6000)],
-      { now: NOW, areaSqFt: 5000 },
-    );
+    const s = deriveStats([mow('2026-07-20T10:00:00Z', 3000), leaf('2026-07-21T10:00:00Z', 6000)], {
+      now: NOW,
+      areaSqFt: 5000,
+    });
     expect(s.lifetimeAreaSqFt).toBe(5000); // one mow, not two sessions
     expect(s.sqFtPerMinute).toBeCloseTo(100, 10); // 5000 / 50 min of mowing
   });
@@ -589,10 +573,9 @@ describe('progress counts for the subset gates', () => {
 
   it('are zero for an empty log and leave leaf cleanups out', () => {
     expect(deriveStats([], { now: at(0) })).toMatchObject({ mowsWithHoc: 0, mowsWithTool: 0 });
-    const stats = deriveStats(
-      [m(0, { job: 'leaf_cleanup', hocInches: 1, toolTypes: ['mower'] })],
-      { now: at(1) },
-    );
+    const stats = deriveStats([m(0, { job: 'leaf_cleanup', hocInches: 1, toolTypes: ['mower'] })], {
+      now: at(1),
+    });
     expect(stats).toMatchObject({ mowsWithHoc: 0, mowsWithTool: 0 });
   });
 

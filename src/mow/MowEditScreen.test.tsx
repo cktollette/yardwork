@@ -19,8 +19,7 @@ jest.mock('./asyncStorageRepositories', () => ({
 // we can read what it was seeded with (selectedIds) and drive onToggle.
 jest.mock('./ZonePicker', () => ({
   __esModule: true,
-  default: (props: Record<string, unknown>) =>
-    require('react').createElement('ZonePicker', props),
+  default: (props: Record<string, unknown>) => require('react').createElement('ZonePicker', props),
 }));
 
 // Native picker → a findable host element that just carries its props (onChange,
@@ -30,8 +29,7 @@ jest.mock('@react-native-community/datetimepicker', () => {
   const React = require('react');
   return {
     __esModule: true,
-    default: (props: Record<string, unknown>) =>
-      React.createElement('DateTimePicker', props),
+    default: (props: Record<string, unknown>) => React.createElement('DateTimePicker', props),
   };
 });
 
@@ -39,8 +37,7 @@ jest.mock('@react-native-community/datetimepicker', () => {
 // element so we can read what it was seeded with and drive onChange.
 jest.mock('./PhotoSlots', () => ({
   __esModule: true,
-  default: (props: Record<string, unknown>) =>
-    require('react').createElement('PhotoSlots', props),
+  default: (props: Record<string, unknown>) => require('react').createElement('PhotoSlots', props),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -79,15 +76,17 @@ async function renderDetail(): Promise<ReactTestRenderer> {
 }
 
 function checked(tree: ReactTestRenderer, label: string): boolean {
-  return tree.root.findByProps({ accessibilityLabel: label }).props.accessibilityState
-    .checked;
+  return tree.root.findByProps({ accessibilityLabel: label }).props.accessibilityState.checked;
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
   mowRepository.update.mockResolvedValue(undefined);
   // Default: a single-zone lawn → no zone selector (existing tests unaffected).
-  propertyRepository.getById.mockResolvedValue({ id: 'prop-1', zones: [{ id: 'lawn', name: 'Lawn' }] });
+  propertyRepository.getById.mockResolvedValue({
+    id: 'prop-1',
+    zones: [{ id: 'lawn', name: 'Lawn' }],
+  });
 });
 
 describe('MowEditScreen — tool picker wiring', () => {
@@ -116,7 +115,13 @@ describe('MowEditScreen — tool picker wiring', () => {
 });
 
 describe('MowEditScreen — zone coverage wiring', () => {
-  const TWO_ZONES = { id: 'prop-1', zones: [{ id: 'z1', name: 'Front' }, { id: 'z2', name: 'Back' }] };
+  const TWO_ZONES = {
+    id: 'prop-1',
+    zones: [
+      { id: 'z1', name: 'Front' },
+      { id: 'z2', name: 'Back' },
+    ],
+  };
   async function saveChanges(tree: ReactTestRenderer): Promise<void> {
     await act(async () => {
       tree.root.findByProps({ label: 'Save changes' }).props.onPress();
@@ -125,7 +130,10 @@ describe('MowEditScreen — zone coverage wiring', () => {
   const zonePicker = (tree: ReactTestRenderer) => tree.root.findByType('ZonePicker' as never);
 
   it('does not render the selector for a single-zone lawn', async () => {
-    propertyRepository.getById.mockResolvedValue({ id: 'prop-1', zones: [{ id: 'z1', name: 'Front' }] });
+    propertyRepository.getById.mockResolvedValue({
+      id: 'prop-1',
+      zones: [{ id: 'z1', name: 'Front' }],
+    });
     mowRepository.getMowById.mockResolvedValue(mow());
     const tree = await renderDetail();
     expect(tree.root.findAllByType('ZonePicker' as never)).toHaveLength(0);
@@ -190,7 +198,11 @@ describe('MowEditScreen — before/after photo wiring', () => {
       tree.root.findByProps({ label: 'Save changes' }).props.onPress();
     });
   }
-  function setPhoto(tree: ReactTestRenderer, slot: 'before' | 'after', uri: string | undefined): void {
+  function setPhoto(
+    tree: ReactTestRenderer,
+    slot: 'before' | 'after',
+    uri: string | undefined,
+  ): void {
     act(() => {
       tree.root.findByType('PhotoSlots' as never).props.onChange(slot, uri);
     });
@@ -214,7 +226,9 @@ describe('MowEditScreen — before/after photo wiring', () => {
     const tree = await renderDetail();
     setPhoto(tree, 'before', 'file:///tmp/new.jpg');
     await saveChanges(tree);
-    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', { beforePhotoUri: 'file:///tmp/new.jpg' });
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', {
+      beforePhotoUri: 'file:///tmp/new.jpg',
+    });
   });
 
   it('sends an explicit undefined to clear a slot', async () => {
@@ -473,6 +487,10 @@ describe('MowEditScreen - job and leaf methods', () => {
     });
   }
   const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
+  afterEach(() => {
+    const alert = Alert.alert as jest.Mock & { mockRestore?: () => void };
+    alert.mockRestore?.();
+  });
 
   it('a mow opens on Mow with its height of cut and tools rows', async () => {
     mowRepository.getMowById.mockResolvedValue(mow({ toolTypes: ['mower'] }));
@@ -503,7 +521,9 @@ describe('MowEditScreen - job and leaf methods', () => {
     const tree = await renderDetail();
 
     expect(json(tree)).toContain('Delete leaf cleanup');
-    expect(tree.root.findAllByProps({ accessibilityLabel: 'Leaf cleanup notes' }).length).toBeGreaterThan(0);
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Leaf cleanup notes' }).length,
+    ).toBeGreaterThan(0);
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Mow notes' })).toHaveLength(0);
     // The nearest pressable ancestor of the delete label.
     const del = tree.root.findAll(
@@ -530,17 +550,54 @@ describe('MowEditScreen - job and leaf methods', () => {
     expect(mowRepository.update).not.toHaveBeenCalled();
   });
 
-  it('relabels a mow as a leaf cleanup: sends the job and methods, not height of cut or tools', async () => {
+  it('relabels a mow as a leaf cleanup: confirms, then sends the job and methods only', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mowRepository.getMowById.mockResolvedValue(mow({ hocInches: 2.5, toolTypes: ['mower'] }));
     const tree = await renderDetail();
     await press(tree, 'Job: Leaf cleanup');
     await press(tree, 'Sweeper');
     await saveChanges(tree);
 
+    // Height of cut and tools would be lost: ask first, nothing written yet.
+    expect(mowRepository.update).not.toHaveBeenCalled();
+    const [title, body, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+    expect(title).toBe('Change to leaf cleanup?');
+    expect(body).toBe('This removes the height of cut and tools saved on this mow.');
+    expect(buttons.map((b: { text: string }) => b.text)).toEqual(['Keep as mow', 'Change']);
+
+    await act(async () => {
+      buttons[1].onPress();
+    });
     expect(mowRepository.update).toHaveBeenCalledWith('mow-1', {
       job: 'leaf_cleanup',
       leafMethods: ['sweeper'],
     });
+  });
+
+  it('Keep as mow writes nothing and leaves the form open', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mowRepository.getMowById.mockResolvedValue(mow({ hocInches: 2.5 }));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Leaf cleanup');
+    await saveChanges(tree);
+
+    const [, , buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+    expect(buttons[0]).toMatchObject({ text: 'Keep as mow', style: 'cancel' });
+    expect(buttons[0].onPress).toBeUndefined();
+    expect(mowRepository.update).not.toHaveBeenCalled();
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    expect(tree.root.findByProps({ label: 'Save changes' }).props.disabled).toBeFalsy();
+  });
+
+  it('a mow with no height of cut or tools changes to a leaf cleanup with no confirm', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mowRepository.getMowById.mockResolvedValue(mow());
+    const tree = await renderDetail();
+    await press(tree, 'Job: Leaf cleanup');
+    await saveChanges(tree);
+
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', { job: 'leaf_cleanup' });
   });
 
   it('relabels a leaf cleanup as a mow: sends only the job', async () => {
@@ -607,7 +664,16 @@ describe('MowEditScreen - redesign', () => {
     const tree = await renderDetail();
     const text = json(tree);
 
-    for (const label of ['WHEN', 'Date', 'Start time', 'Duration', 'Job', 'OPTIONAL DETAILS', 'Tools', 'Notes']) {
+    for (const label of [
+      'WHEN',
+      'Date',
+      'Start time',
+      'Duration',
+      'Job',
+      'OPTIONAL DETAILS',
+      'Tools',
+      'Notes',
+    ]) {
       expect(text).toContain(`"${label}"`);
     }
     expect(text).not.toContain('(optional)');

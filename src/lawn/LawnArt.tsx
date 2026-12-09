@@ -5,8 +5,10 @@ import { colors, radii, typography } from '../theme';
 import {
   fitBoxToView,
   layoutLawnArt,
-  shapeCenter,
+  placeTags,
+  shapeArea,
   stripeLines,
+  tagAnchor,
   type LawnArtZone,
 } from './lawnArtGeometry';
 
@@ -16,8 +18,9 @@ type Props = {
   /** Height of the art in points. It fills the width it is given. */
   height: number;
   /**
-   * Put a white name tag at the middle of each zone that has a `name` (the
-   * Lawn tab's hero). Off by default: Mow detail draws the art bare.
+   * Put a white name tag on each zone that has a `name` (the Lawn tab's
+   * hero), at the widest part of the zone, kept inside the panel, largest zone
+   * first; a tag that would overlap another is left off. Off by default: Mow detail draws the art bare.
    */
   showNames?: boolean;
   accessibilityLabel?: string;
@@ -32,9 +35,25 @@ const BOX_WIDTH = 320;
 const PADDING = 12;
 const STRIPE_BAND = 9;
 const OUTLINE = 2;
-/** The box a tag is centered in; a longer name is cut with an ellipsis. */
-const TAG_SLOT_WIDTH = 132;
-const TAG_SLOT_HEIGHT = 24;
+/** A longer name is cut with an ellipsis at this width. */
+const TAG_MAX_WIDTH = 132;
+const TAG_PAD_X = 9;
+const TAG_PAD_Y = 3;
+/** One line of 11 pt text plus the vertical padding. */
+const TAG_HEIGHT = 20;
+/** Average advance of an 11 pt semibold character, for placing a tag before it is drawn. */
+const TAG_CHAR_WIDTH = 6.4;
+/** Every tag sits at least this far inside the panel. */
+const TAG_MARGIN = 6;
+
+/**
+ * A tag's width for placement. Placement needs every box before any is drawn,
+ * so it is estimated from the name (generous, so a collision is never missed)
+ * and capped where the name is cut.
+ */
+export function estimateTagWidth(name: string): number {
+  return Math.min(TAG_MAX_WIDTH, Math.ceil(2 * TAG_PAD_X + name.length * TAG_CHAR_WIDTH));
+}
 
 /**
  * The signature visual: the user's zones filled with 45 degree mowing stripes
@@ -56,10 +75,29 @@ export default function LawnArt({ zones, height, showNames = false, accessibilit
   const names = new Map(zones.map((zone) => [zone.id, zone.name?.trim() ?? '']));
   const fit = frameWidth !== null ? fitBoxToView(BOX_WIDTH, height, frameWidth) : null;
   const tags =
-    showNames && fit !== null
-      ? shapes
-          .map((shape) => ({ id: shape.id, name: names.get(shape.id) ?? '', at: shapeCenter(shape) }))
-          .filter((tag) => tag.name.length > 0)
+    showNames && fit !== null && frameWidth !== null
+      ? placeTags(
+          shapes
+            .map((shape) => {
+              const name = names.get(shape.id) ?? '';
+              const anchor = tagAnchor(shape);
+              return {
+                id: shape.id,
+                name,
+                at: {
+                  x: anchor.x * fit.scale + fit.offsetX,
+                  y: anchor.y * fit.scale + fit.offsetY,
+                },
+                area: shapeArea(shape),
+                width: estimateTagWidth(name),
+                height: TAG_HEIGHT,
+              };
+            })
+            .filter((tag) => tag.name.length > 0),
+          frameWidth,
+          height,
+          TAG_MARGIN,
+        ).map((box) => ({ ...box, name: names.get(box.id) ?? '' }))
       : [];
 
   return (
@@ -105,26 +143,22 @@ export default function LawnArt({ zones, height, showNames = false, accessibilit
           </G>
         ))}
       </Svg>
-      {fit !== null &&
-        tags.map((tag) => (
-          <View
-            key={tag.id}
-            pointerEvents="none"
-            style={[
-              styles.tagSlot,
-              {
-                left: tag.at.x * fit.scale + fit.offsetX - TAG_SLOT_WIDTH / 2,
-                top: tag.at.y * fit.scale + fit.offsetY - TAG_SLOT_HEIGHT / 2,
-              },
-            ]}
-          >
-            <View style={styles.tag}>
-              <Text style={styles.tagText} numberOfLines={1} testID="lawn-art-tag">
-                {tag.name}
-              </Text>
-            </View>
+      {tags.map((tag) => (
+        <View
+          key={tag.id}
+          pointerEvents="none"
+          style={[
+            styles.tagSlot,
+            { left: tag.left, top: tag.top, width: tag.width, height: tag.height },
+          ]}
+        >
+          <View style={styles.tag}>
+            <Text style={styles.tagText} numberOfLines={1} testID="lawn-art-tag">
+              {tag.name}
+            </Text>
           </View>
-        ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -133,15 +167,13 @@ const styles = StyleSheet.create({
   frame: { alignSelf: 'stretch' },
   tagSlot: {
     position: 'absolute',
-    width: TAG_SLOT_WIDTH,
-    height: TAG_SLOT_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',
   },
   tag: {
-    maxWidth: TAG_SLOT_WIDTH,
-    paddingHorizontal: 9,
-    paddingVertical: 3,
+    maxWidth: TAG_MAX_WIDTH,
+    paddingHorizontal: TAG_PAD_X,
+    paddingVertical: TAG_PAD_Y,
     borderRadius: radii.pill,
     backgroundColor: colors.surface,
   },

@@ -124,7 +124,8 @@ describe('StatsScreen - chart card', () => {
     const tree = await renderStats([]);
     const shown = json(tree);
     expect(shown).toContain('0 week streak');
-    expect(shown).toContain('Longest 0 weeks');
+    // The sub line is omitted, not `Longest 0 weeks`.
+    expect(shown).not.toContain('Longest');
     expect(shown).toContain('0 min');
     expect(
       tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'week-stub'),

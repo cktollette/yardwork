@@ -2,6 +2,7 @@ import type { StatCell } from '../components/StatRow';
 import { coveredAreaSqFt } from '../lawn/zones';
 import { bestPaceYetSqFtPerMinute } from '../share/shareCardModel';
 import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
+import { bagsFilled } from './bags';
 import { formatDuration } from './format';
 import { isLeafCleanup } from './job';
 import type { Mow, Zone } from './models';
@@ -28,7 +29,10 @@ export interface MowSavedModel {
    * cell), or null when this is not a new best.
    */
   bestPaceLabel: string | null;
-  /** 1 to 3 cells: time always; sq ft and miles only when their data exists. */
+  /**
+   * 1 to 3 cells: time always; then bags for a leaf cleanup with bags logged,
+   * else sq ft; then miles. A cell appears only when its data exists.
+   */
   cells: StatCell[];
 }
 
@@ -59,10 +63,15 @@ export function buildMowSavedModel(
   const leaf = isLeafCleanup(mow);
 
   const cells: StatCell[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
-  // The area THIS mow covered; omitted with no lawn drawn (or when every zone
-  // it covered has since been deleted).
+  // The middle cell is activity-aware (D-100), the same rule as the Log card:
+  // a leaf cleanup with bags logged shows the bags; otherwise the area THIS
+  // session covered, omitted with no lawn drawn (or when every zone it covered
+  // has since been deleted).
+  const bags = leaf ? bagsFilled(mow.clippingBags) : null;
   const area = coveredAreaSqFt(mow.zoneIds, zones);
-  if (area > 0) {
+  if (bags !== null) {
+    cells.push({ value: String(bags), label: bags === 1 ? 'bag' : 'bags' });
+  } else if (area > 0) {
     cells.push({ value: Math.round(area).toLocaleString('en-US'), label: 'sq ft' });
   }
   // Activity is captured in the background after the save, so it is normally

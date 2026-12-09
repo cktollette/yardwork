@@ -1,6 +1,6 @@
 import { NavigationContainer, type InitialState } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { Alert, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from 'react-test-renderer';
 import MowTimerScreen from '../mow/MowTimerScreen';
@@ -34,11 +34,7 @@ function harness(initialState?: InitialState) {
     <SafeAreaProvider initialMetrics={METRICS}>
       <NavigationContainer initialState={initialState}>
         <Stack.Navigator>
-          <Stack.Screen
-            name="Tabs"
-            component={RootTabs}
-            options={{ headerShown: false }}
-          />
+          <Stack.Screen name="Tabs" component={RootTabs} options={{ headerShown: false }} />
           <Stack.Screen name="SaveMow">{() => <Text>SAVE_MOW_SCREEN</Text>}</Stack.Screen>
         </Stack.Navigator>
       </NavigationContainer>
@@ -61,7 +57,8 @@ const TAB_NAMES = ['Home', 'Profile', 'Mow', 'Log', 'Lawn'];
 /** Host nodes carrying `testID` (the prop also shows on composite wrappers). */
 const host = (testID: string) =>
   tree.root.findAll((n) => typeof n.type === 'string' && n.props.testID === testID);
-const tab = (name: string) => tree.root.findByProps({ testID: `tab-${name}`, accessibilityRole: 'tab' });
+const tab = (name: string) =>
+  tree.root.findByProps({ testID: `tab-${name}`, accessibilityRole: 'tab' });
 const selected = () => TAB_NAMES.filter((n) => tab(n).props.accessibilityState.selected);
 const tabStyle = (name: string) => StyleSheet.flatten(host(`tab-${name}`)[0].props.style);
 const labelStyle = (name: string) =>
@@ -107,7 +104,9 @@ describe('RootTabs - floating tab bar', () => {
     );
     expect(tabs.map((t) => t.props.testID)).toEqual(TAB_NAMES.map((n) => `tab-${n}`));
     for (const name of TAB_NAMES) {
-      expect(tab(name).findAll((n) => (n.type as unknown) === 'Text' && n.props.children === name)).toHaveLength(1);
+      expect(
+        tab(name).findAll((n) => (n.type as unknown) === 'Text' && n.props.children === name),
+      ).toHaveLength(1);
     }
     // The raised center MOW action button is retired; Stats is not a tab.
     expect(tree.root.findAllByProps({ accessibilityLabel: 'Start a mow' })).toHaveLength(0);
@@ -180,13 +179,45 @@ describe('RootTabs - floating tab bar', () => {
     );
     expect(washes.length).toBeGreaterThan(0);
     // Still five tabs, all pressable.
-    expect(tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && typeof n.type === 'string')).toHaveLength(5);
+    expect(
+      tree.root.findAll((n) => n.props.accessibilityRole === 'tab' && typeof n.type === 'string'),
+    ).toHaveLength(5);
+  });
+
+  it('reads as solid white under Reduce Transparency: no blur, no wash, a surface fill', async () => {
+    const original = AccessibilityInfo.isReduceTransparencyEnabled;
+    AccessibilityInfo.isReduceTransparencyEnabled = jest.fn().mockResolvedValue(true);
+    try {
+      await renderTabs();
+      await act(async () => {});
+      expect(tree.root.findAll((n) => n.props.testID === 'floating-tab-bar-blur')).toHaveLength(0);
+      const solid = host('floating-tab-bar-solid');
+      expect(solid).toHaveLength(1);
+      expect(StyleSheet.flatten(solid[0].props.style).backgroundColor).toBe(colors.surface);
+      const surface = host('floating-tab-bar')[0].children[0] as ReactTestInstance;
+      expect(
+        surface.findAll(
+          (n) =>
+            typeof n.type === 'string' &&
+            StyleSheet.flatten(n.props.style)?.backgroundColor === 'rgba(255, 255, 255, 0.72)',
+        ),
+      ).toHaveLength(0);
+    } finally {
+      AccessibilityInfo.isReduceTransparencyEnabled = original;
+    }
   });
 
   it('active tab: primaryTint capsule (radius 26), semibold primary 11pt label; inactive: medium ink', async () => {
     await renderTabs();
-    expect(tabStyle('Home')).toMatchObject({ backgroundColor: colors.primaryTint, borderRadius: 26 });
-    expect(labelStyle('Home')).toMatchObject({ fontSize: 11, fontWeight: '600', color: colors.primary });
+    expect(tabStyle('Home')).toMatchObject({
+      backgroundColor: colors.primaryTint,
+      borderRadius: 26,
+    });
+    expect(labelStyle('Home')).toMatchObject({
+      fontSize: 11,
+      fontWeight: '600',
+      color: colors.primary,
+    });
     expect(tabStyle('Log').backgroundColor).toBeUndefined();
     expect(labelStyle('Log')).toMatchObject({ fontSize: 11, fontWeight: '500', color: colors.ink });
 
@@ -215,9 +246,9 @@ describe('RootTabs - floating tab bar', () => {
     expect(BANNER_CLEARANCE).toBe(62);
     expect(paddings()).toEqual([172, 172, 172]);
     // The Mow tab never shows the banner, so it keeps the flat clearance.
-    const timerRoot = tree.root.findByType(MowTimerScreen).findAll(
-      (n) => typeof n.type === 'string' && n.props.style !== undefined,
-    )[0];
+    const timerRoot = tree.root
+      .findByType(MowTimerScreen)
+      .findAll((n) => typeof n.type === 'string' && n.props.style !== undefined)[0];
     expect(StyleSheet.flatten(timerRoot.props.style).paddingBottom).toBe(110);
 
     await pressTab('Home');
@@ -275,7 +306,9 @@ describe('RootTabs - in-progress banner', () => {
     expect(bannerShown()).toBe(true);
 
     await act(async () => {
-      tree.root.findByProps({ testID: 'mow-in-progress-open', accessibilityRole: 'button' }).props.onPress();
+      tree.root
+        .findByProps({ testID: 'mow-in-progress-open', accessibilityRole: 'button' })
+        .props.onPress();
     });
     await flush();
     expect(selected()).toEqual(['Mow']);

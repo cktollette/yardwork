@@ -10,6 +10,7 @@ import Mapbox, {
 import type { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   ActivityIndicator,
   Alert,
   Keyboard,
@@ -505,6 +506,19 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
     saving,
     areaSqFt,
   });
+
+  // VoiceOver: iOS ignores accessibilityLiveRegion (Android only), so announce
+  // the status pill when it changes. Not on first render: the screen's own
+  // focus reads it then.
+  const statusSpoken = [chrome.statusLead, chrome.statusDetail].filter(Boolean).join(', ');
+  const spokenOnceRef = useRef(false);
+  useEffect(() => {
+    if (!spokenOnceRef.current) {
+      spokenOnceRef.current = true;
+      return;
+    }
+    AccessibilityInfo.announceForAccessibility(statusSpoken);
+  }, [statusSpoken]);
   const toggleMode = () => setDrawMode((d) => !d);
   const slotActions: Record<SlotAction, () => void> = {
     toggleDraw: toggleMode,
@@ -637,19 +651,23 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
           )}
 
           {searchResults.length > 0 && (
-            <View style={styles.resultsCard}>
-              {searchResults.map((r, i) => (
-                <Pressable
-                  key={`${r.center[0]},${r.center[1]},${i}`}
-                  onPress={() => selectResult(r)}
-                  style={[styles.resultRow, i > 0 && styles.resultDivided]}
-                  testID={`address-result-${i}`}
-                >
-                  <Text style={styles.resultText} numberOfLines={2}>
-                    {r.label}
-                  </Text>
-                </Pressable>
-              ))}
+            // The shadow sits on an outer view: the inner one clips the
+            // rows to the radius, and a clipping view drops its own shadow.
+            <View style={styles.resultsShadow}>
+              <View style={styles.resultsCard}>
+                {searchResults.map((r, i) => (
+                  <Pressable
+                    key={`${r.center[0]},${r.center[1]},${i}`}
+                    onPress={() => selectResult(r)}
+                    style={[styles.resultRow, i > 0 && styles.resultDivided]}
+                    testID={`address-result-${i}`}
+                  >
+                    <Text style={styles.resultText} numberOfLines={2}>
+                      {r.label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
             </View>
           )}
         </View>
@@ -910,6 +928,11 @@ const styles = StyleSheet.create({
     fontSize: typography.mapNote,
     color: colors.ink,
     textAlign: 'center',
+  },
+  resultsShadow: {
+    borderRadius: radii.lg,
+    backgroundColor: colors.mapChrome,
+    ...shadows.tabBar,
   },
   resultsCard: {
     borderRadius: radii.lg,

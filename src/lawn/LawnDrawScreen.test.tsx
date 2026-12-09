@@ -1,3 +1,4 @@
+import { AccessibilityInfo } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import LawnDrawScreen from './LawnDrawScreen';
 import type { Property, Position, Zone } from '../mow/models';
@@ -439,6 +440,20 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
     expect(json(tree)).not.toMatch(/: ON|: OFF/);
     await act(async () => draw.props.onPress());
     expect(json(tree)).toContain('"Pan to frame your lawn"');
+  });
+
+  it('announces status changes to VoiceOver, not the first status', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    try {
+      const tree = await renderDraw('create');
+      expect(announce).not.toHaveBeenCalledWith('Tap to place points');
+      await tapMap(tree, [-97, 33]);
+      expect(announce).toHaveBeenLastCalledWith('1 point, Tap to place');
+    } finally {
+      announce.mockRestore();
+    }
   });
 
   it('the search comes back when Undo removes the last point', async () => {
