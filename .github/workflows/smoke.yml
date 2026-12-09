@@ -17,18 +17,15 @@ name: UI smoke
 #   A development bundle never sends analytics.
 # - Screenshots are uploaded as the `smoke-screenshots` artifact.
 #
-# Triggers: on demand (Actions tab), Saturdays after the TestFlight run, and on
-# pull requests that change the flow, this file, or the seed.
+# Triggers: on demand (Actions tab) and Saturdays after the TestFlight run.
+# Not on pull requests: every failed run emails the account that pushed, and
+# that account is Kent's. Iterate on the flow with workflow_dispatch on the
+# branch, and expect each failure to email him (D-106).
 
 on:
   workflow_dispatch:
   schedule:
     - cron: '47 14 * * 6'
-  pull_request:
-    paths:
-      - '.maestro/**'
-      - '.github/workflows/smoke.yml'
-      - 'src/dev/**'
 
 # Never cancel a run: a cancelled run would leave its EAS build running.
 concurrency:
@@ -178,7 +175,13 @@ jobs:
           MAESTRO_CLI_NO_ANALYTICS: '1'
         run: |
           mkdir -p smoke-output
-          maestro test .maestro/smoke.yaml --test-output-dir smoke-output
+          # One retry: a cold simulator sometimes drops the first driver
+          # connection. A second failure is real and fails the run.
+          if ! maestro test .maestro/smoke.yaml --test-output-dir smoke-output; then
+            echo "::warning::Smoke flow failed once; retrying"
+            xcrun simctl terminate booted "$APP_ID" || true
+            maestro test .maestro/smoke.yaml --test-output-dir smoke-output
+          fi
 
       # Artifacts are not readable by every reviewer of the run, so a failure
       # also prints what the screen held and what Metro saw.

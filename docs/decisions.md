@@ -118,3 +118,6 @@ One line per decision: number, date, the call, reversibility. History before D-0
   release simulator build per run (one EAS build every run, the plan has 15 a month), building
   on the runner with xcodebuild (needs the secret Mapbox download token outside EAS), and Expo
   web screenshots (Mapbox and the native modules do not render). Reversible: cheap.
+- **D-106** (2026-12-09): UI smoke no longer runs on pull requests, only on demand and Saturdays,
+  with one retry of the Maestro flow. Every failed run emails Kent (agent pushes use his account),
+  and iterating on the flow through a PR sent him 11 failure emails on 2026-12-09.
