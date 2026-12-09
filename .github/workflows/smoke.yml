@@ -125,12 +125,13 @@ jobs:
         run: |
           npx --yes eas-cli@28.2.0 env:pull --environment production \
             --path .env.local --non-interactive || echo "env:pull failed; the map may be blank."
-          echo "EXPO_PUBLIC_SMOKE_SEED=1" >> .env.local
+          # env:pull may leave no trailing newline; never glue onto its last line.
+          printf '\nEXPO_PUBLIC_SMOKE_SEED=1\n' >> .env.local
           cut -d= -f1 .env.local
 
       - name: Start Metro and build the bundle
         run: |
-          CI=1 npx expo start --dev-client --port 8081 > metro.log 2>&1 &
+          EXPO_PUBLIC_SMOKE_SEED=1 CI=1 npx expo start --dev-client --port 8081 > metro.log 2>&1 &
           for i in $(seq 1 60); do
             curl -sf http://localhost:8081/status | grep -q running && break
             sleep 2
