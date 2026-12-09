@@ -1,0 +1,220 @@
+name: UI smoke
+
+# Drives the app on an iOS simulator with Maestro (.maestro/smoke.yaml) and
+# keeps a screenshot of each main screen, for the weekly digest. Agent
+# sessions cannot run a simulator themselves; this job can.
+#
+# How it runs, and what it costs:
+# - The simulator runs on a GitHub-hosted macOS runner (free: the repo is
+#   public).
+# - The app is the `smoke` EAS build profile: a development client for the
+#   simulator. It is reused while its native fingerprint matches, so it is
+#   only rebuilt after a native change (a new native dependency, app.json
+#   plugins). Each rebuild is one of the plan's included iOS builds; count it
+#   under "Spend this month" in docs/now.md.
+# - The JavaScript comes from a Metro server on the runner, started with
+#   EXPO_PUBLIC_SMOKE_SEED=1, so the app opens on demo data (src/dev/smokeSeed.ts).
+#   A development bundle never sends analytics.
+# - Screenshots are uploaded as the `smoke-screenshots` artifact.
+#
+# Triggers: on demand (Actions tab), Saturdays after the TestFlight run, and on
+# pull requests that change the flow, this file, or the seed.
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '47 14 * * 6'
+  pull_request:
+    paths:
+      - '.maestro/**'
+      - '.github/workflows/smoke.yml'
+      - 'src/dev/**'
+
+# Never cancel a run: a cancelled run would leave its EAS build running.
+concurrency:
+  group: smoke-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: macos-15
+    timeout-minutes: 120
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      APP_ID: com.ktollette.yardwork
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Check EXPO_TOKEN is present
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::error::EXPO_TOKEN repo secret is missing or empty."
+            exit 1
+          fi
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Config plugins are resolved from node_modules for the fingerprint.
+      - run: npm ci
+
+      # eas-cli is not a project dependency (CLAUDE.md): use npx.
+      - name: Fingerprint the native app
+        id: fp
+        run: |
+          npx --yes eas-cli@28.2.0 fingerprint:generate --platform ios \
+            --build-profile smoke --json --non-interactive > fingerprint.json
+          hash=$(jq -r '.hash // empty' fingerprint.json)
+          if [ -z "$hash" ]; then
+            echo "::error::No fingerprint hash in eas-cli output."
+            head -c 2000 fingerprint.json
+            exit 1
+          fi
+          echo "hash=$hash" >> "$GITHUB_OUTPUT"
+          echo "Fingerprint: $hash"
+
+      - name: Get the simulator build (reuse, or build once on EAS)
+        id: app
+        env:
+          HASH: ${{ steps.fp.outputs.hash }}
+        run: |
+          if npx --yes eas-cli@28.2.0 build:download --fingerprint "$HASH" \
+              --platform ios --dev-client --json --non-interactive > download.json 2> download.err; then
+            echo "Reusing the build with fingerprint $HASH."
+          else
+            cat download.err
+            # Build only when the answer is "no such build". Any other failure
+            # (auth, network, a changed CLI) fails here instead of spending one.
+            if ! cat download.err download.json 2>/dev/null | grep -q "No builds available"; then
+              echo "::error::build:download failed for a reason other than a missing build."
+              exit 1
+            fi
+            # Fingerprint drift guard: if a smoke build was made in the last 7
+            # days and still does not match, the hashes disagree and every run
+            # would rebuild. Stop and show both instead.
+            npx --yes eas-cli@28.2.0 build:list --platform ios --build-profile smoke \
+              --limit 1 --json --non-interactive > recent.json || echo '[]' > recent.json
+            recent=$(jq -r '.[0].createdAt // empty' recent.json)
+            if [ -n "$recent" ] && [ $(( $(date +%s) - $(date -j -f '%Y-%m-%dT%H:%M:%S' "${recent%%.*}" +%s) )) -lt 604800 ]; then
+              echo "::error::A smoke build from $recent exists but does not match fingerprint $HASH (it has $(jq -r '.[0].fingerprintHash // .[0].fingerprint.hash // "unknown"' recent.json)). Not building again within 7 days."
+              exit 1
+            fi
+            echo "No build matches $HASH: building the smoke profile on EAS (one included iOS build)."
+            npx --yes eas-cli@28.2.0 build --platform ios --profile smoke \
+              --non-interactive --wait --json > build.json
+            id=$(jq -r '.[0].id' build.json)
+            npx --yes eas-cli@28.2.0 build:download --build-id "$id" \
+              --json --non-interactive > download.json
+          fi
+          app=$(jq -r '.path' download.json)
+          if [ ! -d "$app" ]; then
+            echo "::error::Downloaded app not found at '$app'."
+            exit 1
+          fi
+          echo "path=$app" >> "$GITHUB_OUTPUT"
+
+      # Plain-text and Sensitive variables (Secret ones stay on EAS). Only the
+      # EXPO_PUBLIC_ ones reach the bundle; the file is never printed or
+      # uploaded, only its variable names.
+      - name: Pull the app's public environment for Metro
+        run: |
+          npx --yes eas-cli@28.2.0 env:pull --environment production \
+            --path .env.local --non-interactive || echo "env:pull failed; the map may be blank."
+          # env:pull may leave no trailing newline; never glue onto its last line.
+          printf '\nEXPO_PUBLIC_SMOKE_SEED=1\n' >> .env.local
+          cut -d= -f1 .env.local
+
+      - name: Start Metro and build the bundle
+        run: |
+          EXPO_PUBLIC_SMOKE_SEED=1 CI=1 npx expo start --dev-client --port 8081 > metro.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:8081/status | grep -q running && break
+            sleep 2
+          done
+          # Build the exact bundle the dev client will ask for, so its first
+          # load does not time out.
+          url=$(curl -sf -H 'expo-platform: ios' http://localhost:8081 | jq -r '.launchAsset.url')
+          echo "Bundle: $url"
+          curl -sf "$url" -o /dev/null
+          echo "Metro is up and the bundle is built."
+
+      - name: Boot a simulator and install the app
+        env:
+          APP: ${{ steps.app.outputs.path }}
+        run: |
+          udid=$(xcrun simctl list devices available -j \
+            | jq -r '[.devices[] | .[] | select(.name == "iPhone 16 Pro")][0].udid')
+          if [ -z "$udid" ] || [ "$udid" = "null" ]; then
+            udid=$(xcrun simctl list devices available -j \
+              | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))][0].udid')
+          fi
+          echo "Simulator: $udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time 9:41 \
+            --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$udid" "$APP"
+          # Skip the developer menu intro, and do not open the menu at launch.
+          xcrun simctl spawn "$udid" defaults write "$APP_ID" EXDevMenuIsOnboardingFinished -bool YES
+          xcrun simctl spawn "$udid" defaults write "$APP_ID" EXDevMenuShowsAtLaunch -bool NO
+          xcrun simctl privacy "$udid" grant location "$APP_ID" || true
+          xcrun simctl privacy "$udid" grant photos "$APP_ID" || true
+
+      - name: Install Maestro
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+
+      - name: Run the smoke flow
+        env:
+          # A cold simulator can take longer than Maestro's default to start
+          # its XCTest driver.
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: '240000'
+          MAESTRO_CLI_NO_ANALYTICS: '1'
+        run: |
+          mkdir -p smoke-output
+          maestro test .maestro/smoke.yaml --test-output-dir smoke-output
+
+      # Artifacts are not readable by every reviewer of the run, so a failure
+      # also prints what the screen held and what Metro saw.
+      - name: Show diagnostics on failure
+        if: failure()
+        run: |
+          echo "---- Metro log (tail) ----"
+          tail -n 80 metro.log || true
+          echo "---- Screen hierarchy (text and labels) ----"
+          maestro hierarchy 2>/dev/null \
+            | grep -oE '"(accessibilityText|text|title|value|hintText|placeholderValue|resource-id)" *: *"[^"]+"' | sort -u | head -n 120 || true
+
+      - name: Collect screenshots
+        if: always()
+        run: |
+          mkdir -p smoke-screenshots
+          # takeScreenshot files land in the working directory or under the
+          # test output folder, depending on the Maestro version.
+          find . -name '*.png' -newer package.json \
+            -not -path './node_modules/*' -not -path './assets/*' -not -path './site/*' \
+            -not -path './smoke-screenshots/*' -not -name 'screenshot-*' \
+            -exec cp {} smoke-screenshots/ \; || true
+          ls -la smoke-screenshots
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-screenshots
+          path: smoke-screenshots
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-logs
+          path: |
+            smoke-output
+            metro.log
+          if-no-files-found: ignore

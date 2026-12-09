@@ -20,6 +20,14 @@
         "simulator": false
       }
     },
+    "smoke": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "production",
+      "ios": {
+        "simulator": true
+      }
+    },
     "preview": {
       "distribution": "internal",
       "environment": "preview",
