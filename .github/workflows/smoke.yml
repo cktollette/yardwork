@@ -195,10 +195,13 @@ jobs:
         if: always()
         run: |
           mkdir -p smoke-screenshots
-          find . -maxdepth 3 -name '*.png' -newer package.json \
+          # takeScreenshot files land in the working directory or under the
+          # test output folder, depending on the Maestro version.
+          find . -name '*.png' -newer package.json \
             -not -path './node_modules/*' -not -path './assets/*' -not -path './site/*' \
+            -not -path './smoke-screenshots/*' -not -name 'screenshot-*' \
             -exec cp {} smoke-screenshots/ \; || true
-          ls smoke-screenshots
+          ls -la smoke-screenshots
 
       - uses: actions/upload-artifact@v4
         if: always()
