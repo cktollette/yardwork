@@ -5,14 +5,16 @@
 # screen that fails to show its expected text fails the run.
 appId: com.ktollette.yardwork
 ---
-# Open the dev client's launcher and pick the Metro server on the runner,
-# which it finds on its own. (A deep link would raise an iOS "Open in
-# Klippa?" alert outside the app, which the flow cannot see.)
+# Open the dev client's launcher and point it at Metro on the runner. (A
+# deep link would raise an iOS "Open in Klippa?" alert outside the app,
+# which the flow cannot see, and the launcher does not list the server.)
 - launchApp
 - extendedWaitUntil:
-    visible: ".*8081.*"
+    visible: Enter URL manually
     timeout: 60000
-- tapOn: ".*8081.*"
+- tapOn: Enter URL manually
+- inputText: http://127.0.0.1:8081
+- tapOn: Connect
 # The bundle loads, then the dev client opens its developer menu over the
 # app on first launch. Wait for it, then close it.
 - extendedWaitUntil:
