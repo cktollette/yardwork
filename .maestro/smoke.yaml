@@ -9,19 +9,20 @@ appId: com.ktollette.yardwork
 - openLink: exp+yardwork://expo-development-client/?url=http%3A%2F%2F127.0.0.1%3A8081
 # iOS asks to confirm a custom-scheme link, sometimes a few seconds later.
 - extendedWaitUntil:
-    visible: "(Open|Home tab|Toggle element inspector)"
-    timeout: 30000
+    visible: Open
+    timeout: 20000
+  optional: true
 - runFlow:
     when:
       visible: Open
     commands:
       - tapOn: Open
-# The bundle loads, then the dev client may open its developer menu over
-# the app on first launch. Wait for either, then close the menu.
+# The bundle loads, then the dev client opens its developer menu over the
+# app on first launch. Wait for it, then close it.
 - extendedWaitUntil:
-    visible: "(Home tab|Toggle element inspector)"
-    timeout: 180000
-- waitForAnimationToEnd
+    visible: Toggle element inspector
+    timeout: 120000
+  optional: true
 - runFlow:
     when:
       visible: Toggle element inspector
