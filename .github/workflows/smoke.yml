@@ -188,7 +188,7 @@ jobs:
           tail -n 80 metro.log || true
           echo "---- Screen hierarchy (text and labels) ----"
           maestro hierarchy 2>/dev/null \
-            | grep -oE '"(accessibilityText|text|title|value)" *: *"[^"]+"' | sort -u | head -n 120 || true
+            | grep -oE '"(accessibilityText|text|title|value|hintText|placeholderValue|resource-id)" *: *"[^"]+"' | sort -u | head -n 120 || true
 
       - name: Collect screenshots
         if: always()

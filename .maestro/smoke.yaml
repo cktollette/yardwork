@@ -13,7 +13,10 @@ appId: com.ktollette.yardwork
     visible: Enter URL manually
     timeout: 60000
 - tapOn: Enter URL manually
+# Focus the URL field (its placeholder is an example http URL).
+- tapOn: "http.*"
 - inputText: http://127.0.0.1:8081
+- takeScreenshot: 00-launcher
 - tapOn: Connect
 # The bundle loads, then the dev client opens its developer menu over the
 # app on first launch. Wait for it, then close it.
