@@ -8,21 +8,31 @@ env:
   METRO_URL: http%3A%2F%2Flocalhost%3A8081
 ---
 - openLink: exp+yardwork://expo-development-client/?url=${METRO_URL}
-# First launch of a dev build shows the developer menu intro.
+# iOS may confirm a custom-scheme link.
+- runFlow:
+    when:
+      visible: Open
+    commands:
+      - tapOn: Open
+- extendedWaitUntil:
+    visible: Home tab
+    timeout: 180000
+# The developer menu intro is turned off by the workflow; dismiss it if it
+# shows anyway (it appears after the bundle loads).
+- waitForAnimationToEnd
 - runFlow:
     when:
       visible: Continue
     commands:
       - tapOn: Continue
-- extendedWaitUntil:
-    visible: Home tab
-    timeout: 180000
-- waitForAnimationToEnd
-- assertVisible: ALL TIME
+- assertVisible: Home tab
 - takeScreenshot: 01-home
+- scrollUntilVisible:
+    element: ALL TIME
+    direction: DOWN
 
 - tapOn: Log tab
-- assertVisible: Leaf cleanup
+- assertVisible: "Leaf cleanup, .*"
 - waitForAnimationToEnd
 - takeScreenshot: 02-log
 - tapOn:
@@ -39,18 +49,23 @@ env:
     timeout: 10000
 
 - tapOn: Lawn tab
-- assertVisible: Front
 - waitForAnimationToEnd
 - takeScreenshot: 04-lawn
+- scrollUntilVisible:
+    element: "Front, .*"
+    direction: DOWN
 
 - tapOn: Profile tab
 - assertVisible: Garage
 - waitForAnimationToEnd
 - takeScreenshot: 05-profile
 - tapOn: Statistics
-- assertVisible: LAST 12 WEEKS
 - waitForAnimationToEnd
 - takeScreenshot: 06-statistics
+- scrollUntilVisible:
+    element: LAST 12 WEEKS
+    direction: DOWN
+- takeScreenshot: 06b-statistics-chart
 - swipe:
     start: 2%, 50%
     end: 90%, 50%

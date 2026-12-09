@@ -4,7 +4,7 @@ jest.mock('@react-native-async-storage/async-storage', () =>
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
-import { deriveStats } from '../stats/deriveStats';
+import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
 import { isLeafCleanup } from '../mow/job';
 import { seedSmokeData, smokeSeedRequested } from './smokeSeed';
 
@@ -61,6 +61,15 @@ describe('seedSmokeData', () => {
     await seedSmokeData(repos, saturday);
     const log = await mowRepository.listMows();
     expect(log.every((m) => m.endedAt <= saturday)).toBe(true);
+  });
+
+  it('puts a session in the current week even just after Monday 00:00 UTC', async () => {
+    const earlyMonday = Date.UTC(2026, 11, 14, 0, 40);
+    await seedSmokeData(repos, earlyMonday);
+    const log = await mowRepository.listMows();
+    expect(log.every((m) => m.endedAt <= earlyMonday)).toBe(true);
+    expect(deriveStats(log, { now: earlyMonday }).currentStreakWeeks).toBeGreaterThanOrEqual(1);
+    expect(hasMowInCurrentWeek(log, earlyMonday)).toBe(true);
   });
 
   it('leaves a log that already has a session alone', async () => {

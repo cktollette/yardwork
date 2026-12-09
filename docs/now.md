@@ -9,17 +9,21 @@ answered. Tracks run in parallel in separate daily sessions; stay inside your tr
 App track sessions run three times a day (5:41, 13:41, 21:41 Central) as of 2026-12-02, at Kent's
 request, to move the redesign faster. One item per run.
 
+UI smoke screenshots: `.github/workflows/smoke.yml` runs `.maestro/smoke.yaml` on an iOS
+simulator (GitHub macOS runner) against a development client and demo data, Saturdays 14:47 UTC
+after the TestFlight run, on demand, and on PRs touching the flow. Screenshots are the
+`smoke-screenshots` artifact of the run; put them in the digest's Shipped section. The `smoke` EAS
+build is reused until a native change, then rebuilt once (one included iOS build: count it below).
+
 TestFlight builds: `.github/workflows/testflight.yml`. Runs Saturdays 13:17 UTC when app files
 changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Automated UI smoke flows so screenshots can go in the digest.
-2. Log a past mow: a timer-free entry point on Home that reuses the manual path from
-   unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the item
-   above is done. Entry point follows the redesigned Home; propose its placement in
+1. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+   unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build next. Entry point follows the redesigned Home; propose its placement in
    the PR.
-3. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+2. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -43,19 +47,19 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Suggested split, three PRs: the job, then the opener, then the reminder (the native one).
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
-4. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
+3. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
    Weeks are cut at Monday 00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening
    mow counts toward next week. It changes how existing streaks are counted (a streak could gain
    or lose a week on the day it ships): test that, and say so in the digest when it ships.
-5. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
+4. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
    S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
    winter, so it is worth little if it lands after green-up. The rule itself is not designed:
-   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 4, on
+   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 3, on
    the local-time week.
-6. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
+5. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
-7. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
+6. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
    (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
    `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
    environment. Add the `posthog-react-native/expo` config plugin to `app.json` (US Cloud, no
@@ -77,6 +81,15 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- UI smoke flows (CI and dev tooling, nothing in the binary changes for users). A Maestro flow
+  walks Home, Log, a Mow detail, Lawn, Profile, Statistics, Garage, and the Mow tab on an iOS
+  simulator and saves a screenshot of each. It runs on a free GitHub macOS runner with a
+  development build (the new `smoke` EAS profile, reused by native fingerprint) and a demo log
+  written by a development-only seed (`src/dev/smokeSeed.ts`; it never runs in a release build,
+  and dev bundles send no analytics). Verified by types, unit tests, CI, and an independent review
+  (its fixes done before merge). Whether the flow itself passes is only known from its first run
+  on GitHub, which also spends one included EAS build to make the simulator app.
 
 - Corrections to built screens (the redesign spec's five fixes to phases 1 to 4). RISKY UI
   CHANGE for the name tags and the tab bar. (1) Lawn tab name tags now sit on the widest part of
@@ -437,10 +450,10 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
-   run the app to capture it: needs the UI smoke flows (App track item 1) or screenshots from
+   run the app to capture it: needs the UI smoke flows (merged 2026-12-09, see App track) or screenshots from
    Kent's phone. Blocked until one of those exists.
 3. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
-   point on Home (item 2) and the `Share anonymous usage data` switch on Profile (item 6).
+   point on Home (item 1) and the `Share anonymous usage data` switch on Profile (item 5).
 4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
@@ -448,7 +461,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 ## Recommended adds (for the digest)
 
 - (empty) Kent approved all four from the 2026-12-07 digest the same day; they are App track
-  items 4 to 7.
+  items 3 to 6.
 
 ## Proposed cuts (for the digest)
 
@@ -468,7 +481,7 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
-(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 7 is unblocked.
+(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 6 is unblocked.
 
 Done by Kent: App Privacy label published in App Store Connect on 2026-12-07 (D-093): Device ID,
 Product Interaction, Crash Data, each not linked to the user and not used for tracking. Any
@@ -481,6 +494,7 @@ updated to match before App Store submission.
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
-  billing page; count builds here.
+  billing page; count builds here. The UI smoke workflow adds one simulator build after each
+  native change (none yet in December).
 - Coming: Apple Developer Program membership is current through 2027-07-18 (Kent, 2026-12-02).
   Renewal is $99, over the standing limit, so it goes to Needs your call in June 2027.

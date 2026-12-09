@@ -30,9 +30,10 @@ on:
       - '.github/workflows/smoke.yml'
       - 'src/dev/**'
 
+# Never cancel a run: a cancelled run would leave its EAS build running.
 concurrency:
   group: smoke-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -66,7 +67,7 @@ jobs:
       - name: Fingerprint the native app
         id: fp
         run: |
-          npx --yes eas-cli@latest fingerprint:generate --platform ios \
+          npx --yes eas-cli@28.2.0 fingerprint:generate --platform ios \
             --build-profile smoke --json --non-interactive > fingerprint.json
           hash=$(jq -r '.hash // empty' fingerprint.json)
           if [ -z "$hash" ]; then
@@ -82,15 +83,32 @@ jobs:
         env:
           HASH: ${{ steps.fp.outputs.hash }}
         run: |
-          if npx --yes eas-cli@latest build:download --fingerprint "$HASH" \
-              --platform ios --dev-client --json --non-interactive > download.json; then
+          if npx --yes eas-cli@28.2.0 build:download --fingerprint "$HASH" \
+              --platform ios --dev-client --json --non-interactive > download.json 2> download.err; then
             echo "Reusing the build with fingerprint $HASH."
           else
-            echo "No build matches $HASH: building the smoke profile on EAS."
-            npx --yes eas-cli@latest build --platform ios --profile smoke \
+            cat download.err
+            # Build only when the answer is "no such build". Any other failure
+            # (auth, network, a changed CLI) fails here instead of spending one.
+            if ! cat download.err download.json 2>/dev/null | grep -q "No builds available"; then
+              echo "::error::build:download failed for a reason other than a missing build."
+              exit 1
+            fi
+            # Fingerprint drift guard: if a smoke build was made in the last 7
+            # days and still does not match, the hashes disagree and every run
+            # would rebuild. Stop and show both instead.
+            npx --yes eas-cli@28.2.0 build:list --platform ios --build-profile smoke \
+              --limit 1 --json --non-interactive > recent.json || echo '[]' > recent.json
+            recent=$(jq -r '.[0].createdAt // empty' recent.json)
+            if [ -n "$recent" ] && [ $(( $(date +%s) - $(date -j -f '%Y-%m-%dT%H:%M:%S' "${recent%%.*}" +%s) )) -lt 604800 ]; then
+              echo "::error::A smoke build from $recent exists but does not match fingerprint $HASH (it has $(jq -r '.[0].fingerprintHash // .[0].fingerprint.hash // "unknown"' recent.json)). Not building again within 7 days."
+              exit 1
+            fi
+            echo "No build matches $HASH: building the smoke profile on EAS (one included iOS build)."
+            npx --yes eas-cli@28.2.0 build --platform ios --profile smoke \
               --non-interactive --wait --json > build.json
             id=$(jq -r '.[0].id' build.json)
-            npx --yes eas-cli@latest build:download --build-id "$id" \
+            npx --yes eas-cli@28.2.0 build:download --build-id "$id" \
               --json --non-interactive > download.json
           fi
           app=$(jq -r '.path' download.json)
@@ -100,11 +118,12 @@ jobs:
           fi
           echo "path=$app" >> "$GITHUB_OUTPUT"
 
-      # Public values only (Mapbox public token and the like). Secret
-      # variables stay on EAS.
+      # Plain-text and Sensitive variables (Secret ones stay on EAS). Only the
+      # EXPO_PUBLIC_ ones reach the bundle; the file is never printed or
+      # uploaded, only its variable names.
       - name: Pull the app's public environment for Metro
         run: |
-          npx --yes eas-cli@latest env:pull --environment production \
+          npx --yes eas-cli@28.2.0 env:pull --environment production \
             --path .env.local --non-interactive || echo "env:pull failed; the map may be blank."
           echo "EXPO_PUBLIC_SMOKE_SEED=1" >> .env.local
           cut -d= -f1 .env.local
@@ -116,8 +135,11 @@ jobs:
             curl -sf http://localhost:8081/status | grep -q running && break
             sleep 2
           done
-          # Build the bundle now, so the app's first load does not time out.
-          curl -sf "http://localhost:8081/index.bundle?platform=ios&dev=true&minify=false" -o /dev/null
+          # Build the exact bundle the dev client will ask for, so its first
+          # load does not time out.
+          url=$(curl -sf -H 'expo-platform: ios' http://localhost:8081 | jq -r '.launchAsset.url')
+          echo "Bundle: $url"
+          curl -sf "$url" -o /dev/null
           echo "Metro is up and the bundle is built."
 
       - name: Boot a simulator and install the app
@@ -136,6 +158,8 @@ jobs:
           xcrun simctl status_bar "$udid" override --time 9:41 \
             --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$udid" "$APP"
+          # Skip the developer menu intro that a dev build shows on first launch.
+          xcrun simctl spawn "$udid" defaults write "$APP_ID" EXDevMenuIsOnboardingFinished -bool YES
           xcrun simctl privacy "$udid" grant location "$APP_ID" || true
           xcrun simctl privacy "$udid" grant photos "$APP_ID" || true
 

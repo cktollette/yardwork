@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { LogBox } from 'react-native';
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import { seedSmokeData, smokeSeedRequested } from './smokeSeed';
@@ -14,6 +15,9 @@ export function useSmokeSeed(): boolean {
   const [ready, setReady] = useState(!requested);
   useEffect(() => {
     if (!requested) return;
+    // Dev warning toasts would cover the tab bar and land in the screenshots.
+    // Warnings still reach the Metro log.
+    LogBox.ignoreAllLogs(true);
     let live = true;
     seedSmokeData(
       { mows: mowRepository, properties: propertyRepository, equipment: equipmentRepository },

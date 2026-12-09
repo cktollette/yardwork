@@ -112,3 +112,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   move it. (3) The permission ask lives in the one Home season row, from a tap, once a year.
   Alternative rejected: asking on launch or when the zone is saved. (4) Rate is a number plus
   a unit chip, not free text. Reversible: cheap, all four.
+- **D-105** (2026-12-09): UI smoke screenshots run Maestro on a GitHub macOS runner (free on a
+  public repo) against an EAS simulator development client reused by native fingerprint, with
+  the JavaScript from Metro on the runner and a dev-only demo seed. Alternatives rejected: a
+  release simulator build per run (one EAS build every run, the plan has 15 a month), building
+  on the runner with xcodebuild (needs the secret Mapbox download token outside EAS), and Expo
+  web screenshots (Mapbox and the native modules do not render). Reversible: cheap.

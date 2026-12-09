@@ -63,10 +63,14 @@ function saturdayMorning(now: number, weeksAgo: number): number {
 export async function seedSmokeData(repos: SmokeSeedRepos, now: number): Promise<boolean> {
   if ((await repos.mows.listMows()).length > 0) return false;
 
-  const property = await repos.properties.getOrCreateDefault();
-  let withZones = await repos.properties.addZone(property.id, { name: 'Front', vertices: FRONT });
-  withZones = await repos.properties.addZone(property.id, { name: 'Back', vertices: BACK });
-  const [front, back] = withZones.zones.slice(-2);
+  let property = await repos.properties.getOrCreateDefault();
+  // Only an empty lawn gets the demo zones, so a seed that failed partway and
+  // runs again does not draw them twice.
+  if (property.zones.length === 0) {
+    await repos.properties.addZone(property.id, { name: 'Front', vertices: FRONT });
+    property = await repos.properties.addZone(property.id, { name: 'Back', vertices: BACK });
+  }
+  const [front, back] = property.zones;
 
   if ((await repos.equipment.list()).length === 0) {
     await repos.equipment.add({
@@ -114,13 +118,18 @@ export async function seedSmokeData(repos: SmokeSeedRepos, now: number): Promise
   }
 
   // Three hours ago, so the current week has a session and the streak ring
-  // is full on Home.
-  const leafStart = now - 3 * 3_600_000;
+  // is full on Home, but never before this week's start (streak weeks start
+  // Monday 00:00 UTC, see deriveStats), and always over before `now`.
+  const weekStart = new Date(now);
+  weekStart.setUTCHours(0, 1, 0, 0);
+  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+  const leafStart = Math.max(now - 3 * 3_600_000, Math.min(weekStart.getTime(), now - 60_000));
+  const leafSeconds = Math.max(60, Math.min(52 * 60, Math.floor((now - leafStart) / 1000)));
   await repos.mows.saveMow({
     propertyId: property.id,
     startedAt: leafStart,
-    endedAt: leafStart + 52 * 60 * 1000,
-    durationSeconds: 52 * 60,
+    endedAt: leafStart + leafSeconds * 1000,
+    durationSeconds: leafSeconds,
     job: 'leaf_cleanup',
     leafMethods: ['blower', 'mulching_mower'],
     clippingBags: 4,
