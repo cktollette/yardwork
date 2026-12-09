@@ -931,6 +931,29 @@ describe('SaveMowScreen - logged by hand (manual)', () => {
     );
   });
 
+  it('a recovered mow saved untouched keeps its seconds, exact duration, and paused time', async () => {
+    const startedAt = new Date(2026, 11, 8, 17, 20, 37).getTime();
+    const d = { startedAt, endedAt: startedAt + 55 * MIN, durationSeconds: 38 * 60 + 19 };
+    const t = await renderManual(d);
+    await pressSave(t);
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(expect.objectContaining(d));
+  });
+
+  it('a recovered mow with an edited field is rebuilt from the fields', async () => {
+    const startedAt = new Date(2026, 11, 8, 17, 20, 37).getTime();
+    const t = await renderManual({
+      startedAt,
+      endedAt: startedAt + 55 * MIN,
+      durationSeconds: 38 * 60 + 19,
+    });
+    await typeMinutes(t, '40');
+    await pressSave(t);
+    const start = new Date(2026, 11, 8, 17, 20).getTime();
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(
+      expect.objectContaining({ startedAt: start, endedAt: start + 40 * MIN, durationSeconds: 2400 }),
+    );
+  });
+
   it('a leaf cleanup logged by hand saves its job and labels the fields for VoiceOver', async () => {
     const t = await renderManual(newEntry());
     await act(async () => {

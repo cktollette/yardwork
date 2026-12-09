@@ -219,6 +219,18 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   // now) and saves with no confirm: its minutes were typed, not mis-tapped.
   const handleSave = useCallback(() => {
     if (manual) {
+      // A recovered draft saved untouched keeps its own times: the fields drop
+      // its seconds, round its duration, and cannot hold its paused time.
+      if (
+        dateField === initialWhen.dateField &&
+        timeField === initialWhen.timeField &&
+        minutesField === initialWhen.minutesField &&
+        draft.durationSeconds > 0 &&
+        initialWhen.minutesField !== ''
+      ) {
+        void performSave(draft);
+        return;
+      }
       const result = buildManualDraft({ dateField, timeField, minutesField }, Date.now());
       if (!result.ok) {
         Alert.alert(result.title, result.message);
@@ -243,7 +255,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       return;
     }
     void performSave(draft);
-  }, [manual, dateField, timeField, minutesField, draft, job, performSave, handleDiscard]);
+  }, [manual, dateField, timeField, minutesField, initialWhen, draft, job, performSave, handleDiscard]);
 
   // Summary meta follows the live zone selection; null with no lawn drawn.
   const coverage = coverageSummary(zones, selectedZoneIds);

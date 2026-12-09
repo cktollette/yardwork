@@ -11,7 +11,7 @@ request, to move the redesign faster. One item per run.
 
 UI smoke screenshots: `.github/workflows/smoke.yml` runs `.maestro/smoke.yaml` on an iOS
 simulator (GitHub macOS runner) against a development client and demo data, Saturdays 14:47 UTC
-after the TestFlight run, on demand, and on PRs touching the flow. Screenshots are the
+after the TestFlight run, and on demand (not on PRs: each failed run emails Kent, D-106). Screenshots are the
 `smoke-screenshots` artifact of the run; put them in the digest's Shipped section. The `smoke` EAS
 build is reused until a native change, then rebuilt once (one included iOS build: count it below).
 
@@ -20,10 +20,7 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. Log a past mow: a timer-free entry point on Home that reuses the manual path from
-   unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build next. Entry point follows the redesigned Home; propose its placement in
-   the PR.
-2. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+1. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -47,19 +44,19 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Suggested split, three PRs: the job, then the opener, then the reminder (the native one).
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
-3. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
+2. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
    Weeks are cut at Monday 00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening
    mow counts toward next week. It changes how existing streaks are counted (a streak could gain
    or lose a week on the day it ships): test that, and say so in the digest when it ships.
-4. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
+3. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
    S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
    winter, so it is worth little if it lands after green-up. The rule itself is not designed:
-   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 3, on
+   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 2, on
    the local-time week.
-5. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
+4. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
-6. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
+5. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
    (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
    `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
    environment. Add the `posthog-react-native/expo` config plugin to `app.json` (US Cloud, no
@@ -81,6 +78,26 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Log a past mow (approved by Kent 2026-12-01). SMALL UI CHANGE. Home has a grey text
+  button, `Log a past mow`, under its filled action (`Start mow` or `Share last mow`, and on the
+  empty state), hidden while a mow is running. It opens Save mow titled `Log a past mow`, with a
+  `WHEN` card in place of the timer summary: Date (no later than today), Start time, Duration in
+  minutes (empty, must be typed), and the job; photos and details are as usual. Save checks the
+  duration (1 to 1440 minutes) and that the session ends before now, and has no short-mow
+  confirm. The session is saved as unpaused (it ends the typed minutes after it starts). The
+  unfinished-mow recovery at launch (`Log it manually?` > `Yes`) now opens the same editable
+  form, prefilled; saved untouched it keeps its exact times. Weather is today's conditions, so a
+  hand-logged session gets it only if it ended in the last 30 minutes (a recovered mow used to
+  get today's weather however old it was); steps and distance are still read from Health for
+  the window. Mow edit's date, time, and duration rows are now the same shared component (no
+  visible change; its pickers are now disabled while saving). Verified by types, 1350 unit
+  tests, CI, and an independent review (its should-fix, a recovered mow losing its seconds and
+  paused time, was fixed before merge). Never run on a phone. Check on device: (1) the text
+  button's spacing under the filled one; (2) the compact date and time pickers in Save mow and
+  that the date picker stops at today; (3) the minutes field above the keyboard.
+  Known limits: a hand entry is not checked against mows already logged at the same time, and
+  the `mow_saved` event does not say whether a mow was timed or typed.
 
 - UI smoke flows (CI and dev tooling, nothing in the binary changes for users). A Maestro flow
   walks Home, Log, a Mow detail, Lawn, Profile, Statistics, Garage, and the Mow tab on an iOS
@@ -452,8 +469,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
    run the app to capture it: needs the UI smoke flows (merged 2026-12-09, see App track) or screenshots from
    Kent's phone. Blocked until one of those exists.
-3. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
-   point on Home (item 1) and the `Share anonymous usage data` switch on Profile (item 5).
+3. Spec the small App track UI item that has no design yet: the `Share anonymous usage data`
+   switch on Profile (item 4). From the app track, 2026-12-09: `Log a past mow` shipped without a
+   frame, as a text button under Home's filled action (every state but a mow in progress, the
+   empty state included) opening Save mow with a `WHEN` card (date, start time, duration, job)
+   in place of the timer summary; fold it into the spec.
 4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
@@ -461,7 +481,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 ## Recommended adds (for the digest)
 
 - (empty) Kent approved all four from the 2026-12-07 digest the same day; they are App track
-  items 3 to 6.
+  items 2 to 5.
 
 ## Proposed cuts (for the digest)
 
@@ -481,7 +501,7 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
-(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 6 is unblocked.
+(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 5 is unblocked.
 
 Done by Kent: App Privacy label published in App Store Connect on 2026-12-07 (D-093): Device ID,
 Product Interaction, Crash Data, each not linked to the user and not used for tracking. Any
