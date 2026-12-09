@@ -88,8 +88,8 @@ run the workflow by hand):
   development build (the new `smoke` EAS profile, reused by native fingerprint) and a demo log
   written by a development-only seed (`src/dev/smokeSeed.ts`; it never runs in a release build,
   and dev bundles send no analytics). Verified by types, unit tests, CI, and an independent review
-  (its fixes done before merge). Whether the flow itself passes is only known from its first run
-  on GitHub, which also spends one included EAS build to make the simulator app.
+  (its fixes done before merge). The flow passed on GitHub on 2026-12-09 on PR 128:
+  ten screenshots, Home through the Mow tab. The simulator app took one EAS build.
 
 - Corrections to built screens (the redesign spec's five fixes to phases 1 to 4). RISKY UI
   CHANGE for the name tags and the tab bar. (1) Lawn tab name tags now sit on the widest part of
@@ -490,11 +490,11 @@ updated to match before App Store submission.
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0. EAS builds this month: 6 of 15 included iOS builds (build 14, 2026-12-01;
-  builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+- December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
+  builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here. The UI smoke workflow adds one simulator build after each
-  native change (none yet in December).
+  native change: the first, 2026-12-09 (smoke profile), makes December 7 of 15.
 - Coming: Apple Developer Program membership is current through 2027-07-18 (Kent, 2026-12-02).
   Renewal is $99, over the standing limit, so it goes to Needs your call in June 2027.
