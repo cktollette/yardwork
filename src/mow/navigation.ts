@@ -31,7 +31,12 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
   /** The full stats screen — pushed from the Profile tab (was the Stats tab). */
   Statistics: undefined;
-  SaveMow: { draft: DraftMow };
+  /**
+   * Save a session. `manual` (Log a past mow, or an unfinished mow recovered at
+   * launch) makes the date, start time, and duration editable; the timer's
+   * draft is read-only.
+   */
+  SaveMow: { draft: DraftMow; manual?: boolean };
   /** The celebration step shown once after a successful save (replaces SaveMow). */
   MowSaved: { mowId: string };
   /** The read view of a single logged session, loaded by id. */

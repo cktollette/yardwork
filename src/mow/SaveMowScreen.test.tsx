@@ -16,7 +16,10 @@ jest.mock('react-native-safe-area-context', () => ({
 // Weather + activity capture are fire-and-forget; mock them so we can assert
 // the save never awaits either (and never touches HealthKit / network / the
 // repository from this screen).
-jest.mock('../weather/captureWeatherForMow', () => ({ captureWeatherForMow: jest.fn() }));
+jest.mock('../weather/captureWeatherForMow', () => ({
+  captureWeatherForMow: jest.fn(),
+  MAX_CAPTURE_AGE_MS: 30 * 60 * 1000,
+}));
 jest.mock('../activity/captureActivityForMow', () => ({ captureActivityForMow: jest.fn() }));
 // Analytics is a no-op under test; mock the binding to assert what the save
 // reports (the real builder runs, so the event's contents are checked too).
@@ -785,5 +788,190 @@ describe('SaveMowScreen - leaf cleanup job', () => {
     );
     await pressAlertButton('Save anyway');
     expect(savedPayload().job).toBe('leaf_cleanup');
+  });
+});
+
+describe('SaveMowScreen - logged by hand (manual)', () => {
+  // Local time, like the pickers. Wed Dec 9 2026, 1:41 pm.
+  const NOW = new Date(2026, 11, 9, 13, 41).getTime();
+  const MIN = 60_000;
+
+  async function renderManual(d: DraftMow): Promise<ReactTestRenderer> {
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(
+        <SaveMowScreen
+          navigation={navigation as never}
+          route={{ params: { draft: d, manual: true } } as never}
+        />,
+      );
+    });
+    return tree;
+  }
+  const minutesInput = (t: ReactTestRenderer) =>
+    t.root.findByProps({ accessibilityLabel: 'Mow duration in minutes' });
+  async function typeMinutes(t: ReactTestRenderer, value: string): Promise<void> {
+    await act(async () => {
+      minutesInput(t).props.onChangeText(value);
+    });
+  }
+  async function pickDate(t: ReactTestRenderer, testID: string, date: Date): Promise<void> {
+    await act(async () => {
+      t.root.findByProps({ testID }).props.onValueChange({}, date);
+    });
+  }
+  const text = (t: ReactTestRenderer) => JSON.stringify(t.toJSON());
+
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockImplementation(() => NOW);
+  });
+  afterEach(() => {
+    (Date.now as jest.Mock).mockRestore?.();
+  });
+
+  const newEntry = () => ({
+    startedAt: NOW - 60 * MIN,
+    endedAt: NOW - 60 * MIN,
+    durationSeconds: 0,
+  });
+
+  it('swaps the summary for a WHEN card: date, start time, duration, and the job', async () => {
+    const t = await renderManual(newEntry());
+    expect(text(t)).toContain('"WHEN"');
+    for (const label of ['Date', 'Start time', 'Duration', 'Job']) {
+      expect(text(t)).toContain(`"${label}"`);
+    }
+    // No timer readout, and the minutes start empty.
+    expect(text(t)).not.toContain('0:00');
+    expect(minutesInput(t).props.value).toBe('');
+    // The date picker stops at today.
+    const max = t.root.findByProps({ testID: 'mow-date-picker' }).props.maximumDate as Date;
+    expect(max.getTime()).toBeGreaterThanOrEqual(NOW);
+  });
+
+  it('an empty duration alerts and saves nothing', async () => {
+    const t = await renderManual(newEntry());
+    await pressSave(t);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Check the duration',
+      'Enter the minutes it took, from 1 to 1440.',
+    );
+    expect(mowRepository.saveMow).not.toHaveBeenCalled();
+  });
+
+  it('saves the picked date and start time with the typed minutes, then Mow saved', async () => {
+    const t = await renderManual(newEntry());
+    await pickDate(t, 'mow-date-picker', new Date(2026, 11, 5, 0, 0));
+    await pickDate(t, 'mow-time-picker', new Date(2026, 0, 1, 8, 15));
+    await typeMinutes(t, '45');
+    await pressSave(t);
+
+    const start = new Date(2026, 11, 5, 8, 15).getTime();
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        startedAt: start,
+        endedAt: start + 45 * MIN,
+        durationSeconds: 2700,
+      }),
+    );
+    expect(navigation.replace).toHaveBeenCalledWith('MowSaved', { mowId: 'mow-1' });
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+  });
+
+  it('a short typed duration saves with no short-mow confirm', async () => {
+    const t = await renderManual(newEntry());
+    await typeMinutes(t, '2');
+    await pressSave(t);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(
+      expect.objectContaining({ durationSeconds: 120 }),
+    );
+  });
+
+  it('a session that would end after now alerts and saves nothing', async () => {
+    const t = await renderManual(newEntry()); // starts 12:41
+    await typeMinutes(t, '90'); // would end 2:11 pm
+    await pressSave(t);
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Check the time',
+      'A past session has to end before now. Move the start time or the date back.',
+    );
+    expect(mowRepository.saveMow).not.toHaveBeenCalled();
+  });
+
+  it('a past session gets no weather (it would be today\'s), but still asks for activity', async () => {
+    const t = await renderManual(newEntry());
+    await pickDate(t, 'mow-date-picker', new Date(2026, 11, 5, 0, 0));
+    await typeMinutes(t, '45');
+    await pressSave(t);
+    expect(captureWeatherForMow).not.toHaveBeenCalled();
+    expect(captureActivityForMow).toHaveBeenCalledWith(
+      expect.objectContaining({ id: 'mow-1', durationSeconds: 2700 }),
+    );
+  });
+
+  it('a session that just ended gets weather like a timer session', async () => {
+    const t = await renderManual(newEntry()); // starts 12:41
+    await typeMinutes(t, '50'); // ended 1:31 pm, 10 minutes ago
+    await pressSave(t);
+    expect(captureWeatherForMow).toHaveBeenCalledWith('mow-1');
+  });
+
+  it('a recovered unfinished mow opens with its own date, time, and minutes', async () => {
+    const startedAt = new Date(2026, 11, 8, 17, 20).getTime();
+    const t = await renderManual({
+      startedAt,
+      endedAt: startedAt + 38 * MIN,
+      durationSeconds: 38 * 60,
+    });
+    expect(minutesInput(t).props.value).toBe('38');
+    await pressSave(t);
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(
+      expect.objectContaining({ startedAt, endedAt: startedAt + 38 * MIN, durationSeconds: 2280 }),
+    );
+  });
+
+  it('a recovered mow saved untouched keeps its seconds, exact duration, and paused time', async () => {
+    const startedAt = new Date(2026, 11, 8, 17, 20, 37).getTime();
+    const d = { startedAt, endedAt: startedAt + 55 * MIN, durationSeconds: 38 * 60 + 19 };
+    const t = await renderManual(d);
+    await pressSave(t);
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(expect.objectContaining(d));
+  });
+
+  it('a recovered mow with an edited field is rebuilt from the fields', async () => {
+    const startedAt = new Date(2026, 11, 8, 17, 20, 37).getTime();
+    const t = await renderManual({
+      startedAt,
+      endedAt: startedAt + 55 * MIN,
+      durationSeconds: 38 * 60 + 19,
+    });
+    await typeMinutes(t, '40');
+    await pressSave(t);
+    const start = new Date(2026, 11, 8, 17, 20).getTime();
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(
+      expect.objectContaining({ startedAt: start, endedAt: start + 40 * MIN, durationSeconds: 2400 }),
+    );
+  });
+
+  it('a leaf cleanup logged by hand saves its job and labels the fields for VoiceOver', async () => {
+    const t = await renderManual(newEntry());
+    await act(async () => {
+      t.root.findByProps({ label: 'Leaf cleanup' }).props.onPress();
+    });
+    expect(
+      t.root.findAllByProps({ accessibilityLabel: 'Leaf cleanup duration in minutes' }).length,
+    ).toBeGreaterThan(0);
+    await act(async () => {
+      t.root
+        .findByProps({ accessibilityLabel: 'Leaf cleanup duration in minutes' })
+        .props.onChangeText('30');
+    });
+    await act(async () => {
+      t.root.findByProps({ label: 'Save leaf cleanup' }).props.onPress();
+    });
+    expect(mowRepository.saveMow).toHaveBeenCalledWith(
+      expect.objectContaining({ job: 'leaf_cleanup', durationSeconds: 1800 }),
+    );
   });
 });

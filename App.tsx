@@ -86,7 +86,9 @@ export default function App() {
           <Stack.Screen
             name="SaveMow"
             component={SaveMowScreen}
-            options={{ title: 'Save mow' }}
+            options={({ route }) => ({
+              title: route.params.manual ? 'Log a past mow' : 'Save mow',
+            })}
           />
           {/* Shown once after a save. No header and no swipe back: the only
               ways out are Share mow and Done, so the flow cannot land back on
