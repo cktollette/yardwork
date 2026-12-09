@@ -11,7 +11,7 @@ appId: com.ktollette.yardwork
 - extendedWaitUntil:
     visible: Open
     timeout: 20000
-  optional: true
+    optional: true
 - runFlow:
     when:
       visible: Open
@@ -22,7 +22,7 @@ appId: com.ktollette.yardwork
 - extendedWaitUntil:
     visible: Toggle element inspector
     timeout: 120000
-  optional: true
+    optional: true
 - runFlow:
     when:
       visible: Toggle element inspector
