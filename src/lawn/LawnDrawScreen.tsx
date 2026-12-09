@@ -508,17 +508,22 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   });
 
   // VoiceOver: iOS ignores accessibilityLiveRegion (Android only), so announce
-  // the status pill when it changes. Not on first render: the screen's own
-  // focus reads it then.
+  // the status pill when it changes. Not on first render (the screen's own
+  // focus reads it then), and not during a handle drag, where the area changes
+  // on every move: the final status is announced once when the drag ends.
   const statusSpoken = [chrome.statusLead, chrome.statusDetail].filter(Boolean).join(', ');
-  const spokenOnceRef = useRef(false);
+  const dragging = !mapScrollEnabled;
+  const spokenRef = useRef<string | null>(null);
   useEffect(() => {
-    if (!spokenOnceRef.current) {
-      spokenOnceRef.current = true;
+    if (dragging) return;
+    if (spokenRef.current === null) {
+      spokenRef.current = statusSpoken;
       return;
     }
+    if (spokenRef.current === statusSpoken) return;
+    spokenRef.current = statusSpoken;
     AccessibilityInfo.announceForAccessibility(statusSpoken);
-  }, [statusSpoken]);
+  }, [statusSpoken, dragging]);
   const toggleMode = () => setDrawMode((d) => !d);
   const slotActions: Record<SlotAction, () => void> = {
     toggleDraw: toggleMode,

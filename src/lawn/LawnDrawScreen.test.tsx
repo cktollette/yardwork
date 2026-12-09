@@ -456,6 +456,28 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
     }
   });
 
+  it('holds announcements during a handle drag and speaks the final status once', async () => {
+    const announce = jest
+      .spyOn(AccessibilityInfo, 'announceForAccessibility')
+      .mockImplementation(() => {});
+    try {
+      const tree = await renderDraw('create');
+      await tapMap(tree, [-97, 33]);
+      announce.mockClear();
+      const handle = tree.root.findAll((n) => typeof n.props.onDragStart === 'function')[0];
+      await act(async () => handle.props.onDragStart());
+      // Status changes mid-drag (stands in for the area changing on each move).
+      await tapMap(tree, [-97.001, 33]);
+      await tapMap(tree, [-97.001, 33.001]);
+      expect(announce).not.toHaveBeenCalled();
+      await act(async () => handle.props.onDragEnd());
+      expect(announce).toHaveBeenCalledTimes(1);
+      expect(announce).toHaveBeenLastCalledWith('3 points, Tap to place');
+    } finally {
+      announce.mockRestore();
+    }
+  });
+
   it('the search comes back when Undo removes the last point', async () => {
     const tree = await renderDraw('create');
     await tapMap(tree, [0, 0]);

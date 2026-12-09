@@ -44,6 +44,13 @@ function sameMethods(a: LeafMethod[], b: LeafMethod[]): boolean {
 
 type Props = RootStackScreenProps<'MowEdit'>;
 
+/** True when a saved mow carries a height of cut or tools, which a leaf cleanup drops. */
+function hasMowOnlyFields(mow: Mow): boolean {
+  const hoc = typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches);
+  const tools = Array.isArray(mow.toolTypes) && mow.toolTypes.length > 0;
+  return hoc || tools;
+}
+
 /**
  * Edit or delete a single logged session, opened from Mow detail's `Edit`.
  * Laid out like Save mow: a card for when it happened and what it was, the
@@ -55,13 +62,6 @@ type Props = RootStackScreenProps<'MowEdit'>;
  * exactly. Weather and activity are capture-only and are not shown here; the
  * read view shows them. All persistence goes through the repository.
  */
-/** True when a saved mow carries a height of cut or tools, which a leaf cleanup drops. */
-function hasMowOnlyFields(mow: Mow): boolean {
-  const hoc = typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches);
-  const tools = Array.isArray(mow.toolTypes) && mow.toolTypes.length > 0;
-  return hoc || tools;
-}
-
 export default function MowEditScreen({ navigation, route }: Props) {
   const { mowId } = route.params;
   const insets = useSafeAreaInsets();

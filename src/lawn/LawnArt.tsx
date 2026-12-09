@@ -42,14 +42,16 @@ const TAG_PAD_Y = 3;
 /** One line of 11 pt text plus the vertical padding. */
 const TAG_HEIGHT = 20;
 /** Average advance of an 11 pt semibold character, for placing a tag before it is drawn. */
-const TAG_CHAR_WIDTH = 6.4;
+const TAG_CHAR_WIDTH = 7.5;
 /** Every tag sits at least this far inside the panel. */
 const TAG_MARGIN = 6;
 
 /**
  * A tag's width for placement. Placement needs every box before any is drawn,
- * so it is estimated from the name (generous, so a collision is never missed)
- * and capped where the name is cut.
+ * so it is estimated from the name (7.5 per character, about a capital at 11
+ * semibold) and capped at 132. The drawn pill is capped at the same width, so
+ * a name the estimate undercounts is cut inside its placed box, never spilling
+ * past the clamp or into another tag.
  */
 export function estimateTagWidth(name: string): number {
   return Math.min(TAG_MAX_WIDTH, Math.ceil(2 * TAG_PAD_X + name.length * TAG_CHAR_WIDTH));
@@ -152,8 +154,15 @@ export default function LawnArt({ zones, height, showNames = false, accessibilit
             { left: tag.left, top: tag.top, width: tag.width, height: tag.height },
           ]}
         >
-          <View style={styles.tag}>
-            <Text style={styles.tagText} numberOfLines={1} testID="lawn-art-tag">
+          <View style={[styles.tag, { maxWidth: tag.width }]}>
+            {/* Fixed size: placement assumes an unscaled 20 tall tag, and the
+                name is also on the zone's card below, which does scale. */}
+            <Text
+              style={styles.tagText}
+              numberOfLines={1}
+              allowFontScaling={false}
+              testID="lawn-art-tag"
+            >
               {tag.name}
             </Text>
           </View>

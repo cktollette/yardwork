@@ -14,20 +14,12 @@ changed since the last EAS build, or on demand (Actions tab, or
 `gh api -X POST repos/cktollette/yardwork/actions/workflows/testflight.yml/dispatches -f ref=main`).
 It queues the build and exits; EAS submits to TestFlight itself. Batch native changes before a run.
 
-1. The spec's "Corrections to built screens" (`docs/design/redesign.md`): five small fixes to
-   phases 1 to 4 (LawnArt name tag placement, which answers the L-shaped zone question; bags on
-   Mow saved for a leaf cleanup; a confirm before a job change drops height of cut and tools;
-   `Longest 0 weeks`; the tab bar under Reduce Transparency). Phase 5 is fully merged with
-   this item's predecessor. Fold in: `Stats.runnerUpTool` has no screen now (see phase 4
-   below); the lawn drawing results card has no shadow because `overflow: hidden` clips it on
-   iOS (wrap it in a shadowed view if it matters on device); VoiceOver does not announce the
-   drawing status pill (`accessibilityLiveRegion` is Android-only).
-2. Automated UI smoke flows so screenshots can go in the digest.
-3. Log a past mow: a timer-free entry point on Home that reuses the manual path from
-   unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the items
-   above are done. Entry point follows the redesigned Home; propose its placement in
+1. Automated UI smoke flows so screenshots can go in the digest.
+2. Log a past mow: a timer-free entry point on Home that reuses the manual path from
+   unfinished-mow recovery. Track, v1, S. Approved by Kent 2026-12-01: build as soon as the item
+   above is done. Entry point follows the redesigned Home; propose its placement in
    the PR.
-4. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
+3. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
@@ -51,19 +43,19 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Suggested split, three PRs: the job, then the opener, then the reminder (the native one).
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
-5. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
+4. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
    Weeks are cut at Monday 00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening
    mow counts toward next week. It changes how existing streaks are counted (a streak could gain
    or lose a week on the day it ships): test that, and say so in the digest when it ships.
-6. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
+5. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
    S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
    winter, so it is worth little if it lands after green-up. The rule itself is not designed:
-   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 5, on
+   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 4, on
    the local-time week.
-7. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
+6. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
-8. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
+7. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
    (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
    `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
    environment. Add the `posthog-react-native/expo` config plugin to `app.json` (US Cloud, no
@@ -85,6 +77,24 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Corrections to built screens (the redesign spec's five fixes to phases 1 to 4). RISKY UI
+  CHANGE for the name tags and the tab bar. (1) Lawn tab name tags now sit on the widest part of
+  each zone (an L-shaped zone's tag lands on grass, not in the notch), stay 6 inside the panel,
+  and the smaller zone's tag is left off when two would overlap; tags no longer grow with Dynamic
+  Type, and a long name is cut inside its box. (2) `Leaf cleanup saved` shows bags in the middle
+  cell when logged (`4` over `bags`), else sq ft, like the Log card. (3) Mow edit: changing a mow
+  with a height of cut or tools to a leaf cleanup now asks `Change to leaf cleanup?` / `Keep as
+  mow` / `Change` before it drops them. (4) Statistics with no sessions omits `Longest 0 weeks`.
+  (5) Under Reduce Transparency the tab bar is solid white (the blur and wash are dropped; it
+  also follows the switch live). Fold-ins: the lawn drawing status pill is now announced to
+  VoiceOver on change (once at the end of a handle drag, not on every move); the address results
+  card has the chrome shadow; the unused `runnerUpTool` stat is gone. Verified by types, 1313
+  unit tests, CI, and an independent review (its should-fixes done before merge: tag width
+  capped to its placed box, no announcement flood while dragging, more tests). Never run on a
+  phone. Check on device: (1) Lawn tab tags on an L-shaped zone and on two small zones side by
+  side; (2) Settings > Accessibility > Display > Reduce Transparency on: the bar reads solid
+  white; (3) with VoiceOver on, place points on the drawing screen and hear the count.
 
 - Redesign phase 5, lawn drawing chrome. RISKY UI CHANGE (gestures over the map). Built to
   the spec's state table: a white `Cancel` pill top left and a white status pill top right
@@ -427,10 +437,10 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
 2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
-   run the app to capture it: needs the UI smoke flows (App track item 2) or screenshots from
+   run the app to capture it: needs the UI smoke flows (App track item 1) or screenshots from
    Kent's phone. Blocked until one of those exists.
 3. Spec the two small App track UI items that have no design yet: the `Log a past mow` entry
-   point on Home (item 3) and the `Share anonymous usage data` switch on Profile (item 7).
+   point on Home (item 2) and the `Share anonymous usage data` switch on Profile (item 6).
 4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
@@ -438,7 +448,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 ## Recommended adds (for the digest)
 
 - (empty) Kent approved all four from the 2026-12-07 digest the same day; they are App track
-  items 5 to 8.
+  items 4 to 7.
 
 ## Proposed cuts (for the digest)
 
@@ -458,7 +468,7 @@ Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedb
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
-(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 8 is unblocked.
+(Secret) and `HOG_PROJECT_ID` (Plain text). App track item 7 is unblocked.
 
 Done by Kent: App Privacy label published in App Store Connect on 2026-12-07 (D-093): Device ID,
 Product Interaction, Crash Data, each not linked to the user and not used for tracking. Any

@@ -205,6 +205,28 @@ describe('LawnArt', () => {
       }
     });
 
+    it('cut a long name inside its placed box, at a fixed text size', () => {
+      const tree = renderNamed([
+        { ...square('front', -97), name: 'BACK YARD BY THE OLD OAK TREE' },
+      ]);
+      layout(tree, 320);
+      const text = tree.root.findAll(
+        (n) => typeof n.type === 'string' && n.props.testID === 'lawn-art-tag',
+      )[0];
+      expect(text.props.allowFontScaling).toBe(false);
+      const pill = text.parent!;
+      const slot = tree.root.findAll(
+        (n) =>
+          typeof n.type === 'string' && StyleSheet.flatten(n.props.style)?.position === 'absolute',
+      )[0];
+      const slotWidth = (StyleSheet.flatten(slot.props.style) as { width: number }).width;
+      let node: typeof pill | null = pill;
+      while (node && StyleSheet.flatten(node.props.style)?.maxWidth === undefined)
+        node = node.parent;
+      expect(StyleSheet.flatten(node!.props.style).maxWidth).toBeLessThanOrEqual(slotWidth);
+      expect(slotWidth).toBe(132);
+    });
+
     it('skip a zone with no name, and one that cannot be drawn', () => {
       const tree = renderNamed([
         { ...square('front', -97), name: '  ' },

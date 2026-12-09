@@ -184,6 +184,26 @@ describe('RootTabs - floating tab bar', () => {
     ).toHaveLength(5);
   });
 
+  it('follows Reduce Transparency when it is switched while the app runs', async () => {
+    let listener: ((on: boolean) => void) | undefined;
+    const originalAdd = AccessibilityInfo.addEventListener;
+    AccessibilityInfo.addEventListener = jest.fn((event: string, fn: (on: boolean) => void) => {
+      if (event === 'reduceTransparencyChanged') listener = fn;
+      return { remove: jest.fn() };
+    }) as unknown as typeof AccessibilityInfo.addEventListener;
+    try {
+      await renderTabs();
+      await act(async () => {});
+      expect(host('floating-tab-bar-solid')).toHaveLength(0);
+      await act(async () => listener?.(true));
+      expect(host('floating-tab-bar-solid')).toHaveLength(1);
+      await act(async () => listener?.(false));
+      expect(host('floating-tab-bar-solid')).toHaveLength(0);
+    } finally {
+      AccessibilityInfo.addEventListener = originalAdd;
+    }
+  });
+
   it('reads as solid white under Reduce Transparency: no blur, no wash, a surface fill', async () => {
     const original = AccessibilityInfo.isReduceTransparencyEnabled;
     AccessibilityInfo.isReduceTransparencyEnabled = jest.fn().mockResolvedValue(true);

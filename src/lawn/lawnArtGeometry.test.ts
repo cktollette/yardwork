@@ -280,6 +280,11 @@ describe('placeTags', () => {
     expect([se.left + se.width, se.top + se.height]).toEqual([314, 144]);
   });
 
+  it('pins a tag wider or taller than the panel to the left and top margin', () => {
+    const [wide] = placeTags([tag('w', 50, 20, 1, 132)], 100, 30, 6);
+    expect([wide.left, wide.top]).toEqual([6, 6]);
+  });
+
   it('places the largest zone first and leaves off a tag that would overlap', () => {
     const placed = placeTags([tag('small', 170, 75, 10), tag('big', 160, 75, 500)], 320, 150, 6);
     expect(placed.map((t) => t.id)).toEqual(['big']);

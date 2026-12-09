@@ -10,16 +10,19 @@ export function useReduceTransparency(): boolean {
   const [enabled, setEnabled] = useState(false);
   useEffect(() => {
     let live = true;
+    let heard = false;
     // Wrapped so a synchronous throw lands in the same catch.
     Promise.resolve()
       .then(() => AccessibilityInfo.isReduceTransparencyEnabled())
       .then((on) => {
-        if (live) setEnabled(on === true);
+        // An event that already arrived is newer than this first answer.
+        if (live && !heard) setEnabled(on === true);
       })
       .catch((e: unknown) => {
         if (__DEV__) console.warn(`[tab-bar] reduce transparency read failed: ${String(e)}`);
       });
     const sub = AccessibilityInfo.addEventListener('reduceTransparencyChanged', (on) => {
+      heard = true;
       setEnabled(on === true);
     });
     return () => {

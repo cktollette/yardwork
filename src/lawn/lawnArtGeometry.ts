@@ -209,7 +209,9 @@ export function tagAnchor(shape: LawnArtShape): Point {
       if (!insideRing(p, ring)) continue;
       const d = distanceToRing(p, ring);
       // A tie (a rectangle's long middle line) goes to the sample nearest the
-      // bounding box middle, so a rectangle's tag sits in its middle.
+      // bounding box middle, so a rectangle's tag sits in its middle. Ties are
+      // within TIE, so the anchor can be up to 0.5 closer to an edge than the
+      // single farthest sample; invisible at tag scale.
       if (d > bestDistance + TIE || (d > bestDistance - TIE && fromMiddle(p) < fromMiddle(best))) {
         bestDistance = Math.max(bestDistance, d);
         best = p;

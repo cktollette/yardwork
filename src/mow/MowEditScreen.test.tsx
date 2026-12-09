@@ -574,6 +574,23 @@ describe('MowEditScreen - job and leaf methods', () => {
     });
   });
 
+  it('a failed write after Change alerts and leaves the form usable', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    mowRepository.getMowById.mockResolvedValue(mow({ toolTypes: ['mower'] }));
+    mowRepository.update.mockRejectedValueOnce(new Error('disk full'));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Leaf cleanup');
+    await saveChanges(tree);
+    const [, , buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+    await act(async () => {
+      buttons[1].onPress();
+    });
+    expect((Alert.alert as jest.Mock).mock.calls.at(-1)[0]).toBe("Couldn't save changes");
+    expect(navigation.goBack).not.toHaveBeenCalled();
+    const save = tree.root.findByProps({ label: 'Save changes' });
+    expect(save.props.disabled).toBeFalsy();
+  });
+
   it('Keep as mow writes nothing and leaves the form open', async () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     mowRepository.getMowById.mockResolvedValue(mow({ hocInches: 2.5 }));
