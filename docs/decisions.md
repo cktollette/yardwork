@@ -121,3 +121,7 @@ One line per decision: number, date, the call, reversibility. History before D-0
 - **D-106** (2026-12-09): UI smoke no longer runs on pull requests, only on demand and Saturdays,
   with one retry of the Maestro flow. Every failed run emails Kent (agent pushes use his account),
   and iterating on the flow through a PR sent him 11 failure emails on 2026-12-09.
+- **D-107** (2026-12-10): Usage data switch. Turning it off deletes the unsent queue and the
+  install ID, so turning it back on cannot be joined to earlier events, and an unreadable
+  setting fails closed (off). Alternative rejected: keeping the queue and ID for a quick
+  re-enable. The switch lives in the feedback card, not a new Settings screen. Reversible: cheap.

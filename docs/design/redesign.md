@@ -4,6 +4,9 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-10 (design track): the usage data switch on Profile, and the `Log a past mow`
+button and Save mow variant as built on 2026-12-09.
+
 Amended 2026-12-09 (design track): `docs/design/pre-emergent.md` specifies the third job
 (`Pre-emergent`), the Season Opener, and the reminder. It amends Save mow, Mow edit, Mow saved,
 Mow detail, Log, Home (the season row), and the share card here; read it with this file.
@@ -178,6 +181,10 @@ label `wk streak` on the right. The whole card opens Mow detail for the newest m
 | Error | | | ErrorState centered, tab bar stays |
 
 `Start mow` switches to the Mow tab. `Share last mow` opens the share sheet for the newest mow.
+`Log a past mow` (Button/Text, `textSecondary`, full width, 8 under the filled button) sits
+under the filled action in every state but `Mow in progress`, the empty state included. It
+opens Save mow in its past-session variant (see Save mow). Built 2026-12-09 without a frame;
+this is the spec of record.
 That slot under `ALL TIME` is the season row: the Season Recap row from Dec 1 to the end of
 Feb, or the pre-emergent reminder from Jan 1 (priority table in `pre-emergent.md`).
 `ALL TIME` cells: mows, hours (1 decimal), sq ft (compact). The in-progress banner is an ink
@@ -217,6 +224,16 @@ Header/Title `Save mow`. Cards in order:
 
 Then `Save mow` (primary) and `Discard` (text). All existing validation, alerts, prefills, and the
 short-mow confirm are unchanged.
+
+Past-session variant (`Log a past mow`, and the launch recovery's `Log it manually?` > `Yes`).
+Header/Title `Log a past mow`. The summary card is replaced by the `WHEN` card from Mow edit:
+`Date` (compact picker, no later than today), `Start time`, `Duration` (numeric, `min`, empty
+and required here; prefilled from the recovered timer on recovery), `Job` chips. Photos and
+optional details are unchanged. Save checks the duration (1 to 1440 minutes) and that the
+session ends before now (`Check the date`, `Check the duration`, form left open); there is no
+short-mow confirm. Weather is attached only when the session ended in the last 30 minutes
+(the weather service has no history); steps and distance are read from Health for the window.
+A recovered mow saved untouched keeps its exact recorded times.
 
 Leaf cleanup (job chip set to `Leaf cleanup`, D-096). The same three cards, with these changes
 and no others:
@@ -366,8 +383,41 @@ edge; a plain circle with no lawn), name 26 bold, the location line with an `Edi
 opens the location sheet (60:510). A 4 cell StatRow on the ground between hairlines: mows, hours,
 wk streak, miles (miles omitted without activity, with today's hint under the row). A list card:
 Statistics, Mows, My Lawn, Garage with today's live subtitles (fix `1 mows`). A second card: `Send
-feedback`. Rows are the shared `ListRow` (title, subtitle, drawn chevron), also used for the
-Lawn garage row.
+feedback`, then, under a hairline in the same card, the usage data switch (below). Rows are the
+shared `ListRow` (title, subtitle, drawn chevron), also used for the Lawn garage row.
+
+Usage data switch (App track item 4, approved by Kent 2026-12-07; specified 2026-12-10, D-107).
+A row in the feedback card, under `Send feedback` and a `hairlineOnSurface` rule: title `Share
+anonymous usage data` (17 regular `ink`), subtitle `Usage events and crash reports. Never
+sold.` (13 `textSecondary`), and a native `Switch` on the right where the chevron would be
+(`trackColor` on: `primary`; off: the iOS default). The row itself is not a button; only the
+switch toggles. `accessibilityLabel` is the title. Under the card, 8 below, on the ground: the
+link `What we collect` (13 semibold `primary`), which opens `https://getklippa.com/trust.html`
+in the browser. Rename the card component from `FeedbackCard` to `SettingsCard`; no eyebrow, no
+new card.
+
+| State | Switch | What the app does |
+|---|---|---|
+| Never touched (fresh install or upgrade) | on | as today: events and crash reports queue and send |
+| Turned off | off | from that moment nothing is queued, `$exception` included; the queue on disk is deleted unsent; the install ID is deleted, so turning it back on starts a new one that cannot be joined to the old events; a request already in flight may still land |
+| Turned back on | on | queues from the next event; no event marks the change |
+| Off, app relaunched | off | `startAnalytics` does nothing: no `Application Opened`, no flush, no crash hooks sending |
+| Saved setting unreadable | off for this launch | fail closed and dev-log; the switch shows off; a tap writes a fresh value |
+| Toggle fails to save | flips back | Alert `Could not save setting` / `Please try again.`; nothing else changes |
+| Dev build or tests | shows, works | the service is already a no-op outside release builds |
+
+Storage: a new key `@yardwork/analytics/consent`, version envelope `{ v: 1, enabled: boolean }`,
+absent means on. Additive, no migration of other keys. Never send an event about the switch:
+turning it off is not itself reported.
+
+Site copy, in the same PR (standing rule: the policy and the summary change together). In
+`site/privacy.html`, replace `Deleting the app stops all collection.` with: `To stop it, turn
+off Share anonymous usage data on the Profile tab. Nothing more is sent from that moment, and
+events not yet sent are deleted from your iPhone. Deleting the app also stops all collection.`
+In `site/trust.html`, under "How to stop or delete", replace the Usage data line's first
+sentence `Deleting the app stops all collection.` with: `Turn off Share anonymous usage data on
+the Profile tab, or delete the app.` Keep the rest of both paragraphs. Bump the policy's
+effective date to the day it merges.
 
 Location sheet (60:510): the shared Sheet with the line `Shown on your profile. Never tracked.`
 under its title, `background` filled fields (radius 10, no border) for Country, State or
