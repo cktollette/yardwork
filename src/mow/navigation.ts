@@ -15,8 +15,9 @@ import type { DraftMow } from './timer';
 export type RootTabParamList = {
   Home: undefined;
   /** The Profile tab — occupies the former Stats slot. The full stats screen is
-   *  reachable from Profile as the pushed `Statistics` route. */
-  Profile: undefined;
+   *  reachable from Profile as the pushed `Statistics` route. `openLocation`
+   *  opens the location sheet on arrival (Home's pre-emergent reminder row). */
+  Profile: { openLocation?: boolean } | undefined;
   /**
    * The record screen (MowTimerScreen). A real tab: tapping it shows the timer
    * with the tab bar visible, and a cold start with a mow in progress opens here.

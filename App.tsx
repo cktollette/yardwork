@@ -2,6 +2,7 @@ import Mapbox from '@rnmapbox/maps';
 import { NavigationContainer, createNavigationContainerRef } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { analytics, createScreenTracker, initAnalytics } from './src/analytics';
@@ -17,6 +18,7 @@ import SaveMowScreen from './src/mow/SaveMowScreen';
 import { useInProgressTimer } from './src/mow/useInProgressTimer';
 import { initialNavigationState } from './src/navigation/initialState';
 import RootTabs from './src/navigation/RootTabs';
+import { openHomeOnTap, reminderService } from './src/reminder';
 import { pushedScreenHeaderOptions } from './src/navigation/screenHeader';
 import StatsScreen from './src/stats/StatsScreen';
 import { colors } from './src/theme';
@@ -46,6 +48,9 @@ export default function App() {
   const timer = useInProgressTimer();
   // Development smoke runs only: write the demo data before any screen reads.
   const seeded = useSmokeSeed();
+  // Tapping the pre-emergent reminder opens Home from the tabs, never over a
+  // pushed form (a cold start lands on Home anyway, unless a mow is running).
+  useEffect(() => reminderService.onTap(() => openHomeOnTap(navigationRef)), []);
   if (!timer.loaded || !seeded) {
     return (
       <SafeAreaProvider>

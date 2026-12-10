@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import * as Application from 'expo-application';
 import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -17,6 +17,7 @@ import type { RootTabScreenProps } from '../mow/navigation';
 import { deriveStats } from '../stats/deriveStats';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import { colors, spacing, typography } from '../theme';
+import { reminderService, syncReminder } from '../reminder';
 import { FEEDBACK_EMAIL, buildFeedbackMailto } from './feedback';
 import LocationSheet from './LocationSheet';
 import { resolveCountryName } from './location';
@@ -62,11 +63,31 @@ function FeedbackCard() {
   );
 }
 
-export default function ProfileScreen({ navigation }: Props) {
+/** A zone change reschedules the pre-emergent reminder (never prompts). */
+async function resyncReminder(): Promise<void> {
+  try {
+    const [prop, mows] = await Promise.all([
+      propertyRepository.getOrCreateDefault(),
+      mowRepository.listMows(),
+    ]);
+    await syncReminder(reminderService, prop.hardinessZone, mows, Date.now());
+  } catch (e) {
+    if (__DEV__) console.warn(`[reminder] resync after the zone save failed: ${String(e)}`);
+  }
+}
+
+export default function ProfileScreen({ navigation, route }: Props) {
   const insets = useSafeAreaInsets();
   // The floating tab bar takes no layout space; the last row must clear it.
   const tabBarClearance = useTabBarClearance();
   const [sheetOpen, setSheetOpen] = useState(false);
+  // Home's pre-emergent reminder row lands here to set or change the zone.
+  const openLocation = route.params?.openLocation === true;
+  useEffect(() => {
+    if (!openLocation) return;
+    setSheetOpen(true);
+    navigation.setParams({ openLocation: undefined });
+  }, [openLocation, navigation]);
   // The tab has no title bar: the content starts under the status bar.
   const topPadding = insets.top + spacing.xl;
 
@@ -206,7 +227,10 @@ export default function ProfileScreen({ navigation }: Props) {
         <LocationSheet
           property={property}
           onClose={() => setSheetOpen(false)}
-          onSaved={reload}
+          onSaved={() => {
+            reload();
+            void resyncReminder();
+          }}
         />
       )}
     </ScrollView>

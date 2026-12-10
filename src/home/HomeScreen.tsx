@@ -1,5 +1,5 @@
-import { useCallback, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
@@ -15,11 +15,19 @@ import { formatCompact, formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
 import { isLeafCleanup, isMowJob, jobNoun, sessionJob } from '../mow/job';
 import { newPastMowDraft } from '../mow/pastMow';
-import { isSeasonOpener } from '../mow/seasonOpener';
+import { isSeasonOpener, seasonOpener } from '../mow/seasonOpener';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
+import {
+  chooseSeasonRow,
+  readAskedYear,
+  reminderService,
+  syncReminder,
+  writeAskedYear,
+  type NotificationPermission,
+} from '../reminder';
 import ShareCardModal from '../share/ShareCardModal';
 import { buildSeasonRecapModel } from '../share/seasonRecapModel';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
@@ -28,6 +36,22 @@ import { deriveSeasonRecap, recapSummary } from '../stats/seasonRecap';
 import { colors, spacing, typography } from '../theme';
 
 type Props = RootTabScreenProps<'Home'>;
+
+/** Permission and the last ask, read with the log. A failed read asks nothing. */
+async function readReminderState(): Promise<{
+  permission: NotificationPermission;
+  askedYear: number | null;
+}> {
+  const [permission, askedYear] = await Promise.all([
+    // A failed read hides the ask (no prompt from a state we cannot see).
+    reminderService.getPermission().catch((e: unknown) => {
+      if (__DEV__) console.warn(`[reminder] permission read failed: ${String(e)}`);
+      return 'denied' as const;
+    }),
+    readAskedYear(),
+  ]);
+  return { permission, askedYear };
+}
 
 const RING_SIZE = 68;
 const RING_BAND = 6;
@@ -67,10 +91,21 @@ export default function HomeScreen({ navigation }: Props) {
     useCallback((draft) => navigation.navigate('SaveMow', { draft, manual: true }), [navigation]),
   );
 
-  // Refreshes on focus so a just-saved mow shows up on return.
+  // Refreshes on focus so a just-saved mow shows up on return. The reminder
+  // state rides the same read so the season row never flashes.
   const { status, data, reload } = useAsyncResource(() =>
-    Promise.all([mowRepository.listMows(), propertyRepository.getOrCreateDefault()]),
+    Promise.all([
+      mowRepository.listMows(),
+      propertyRepository.getOrCreateDefault(),
+      readReminderState(),
+    ]),
   );
+  // Keep the one scheduled reminder in line with the zone and the log on every
+  // load: a new zone or a new season opener reschedules it. Never prompts.
+  useEffect(() => {
+    if (data === null) return;
+    void syncReminder(reminderService, data[1].hardinessZone, data[0], Date.now());
+  }, [data]);
   // The same shared store the in-progress banner reads.
   const timer = useInProgressTimer();
   const tabBarClearance = useTabBarClearance();
@@ -80,7 +115,7 @@ export default function HomeScreen({ navigation }: Props) {
   if (status === 'error') return <ErrorState onRetry={reload} />;
   // First read in flight: render nothing rather than a flash of the empty state.
   if (data === null) return <View style={styles.container} />;
-  const [mows, property] = data;
+  const [mows, property, reminder] = data;
 
   const mowInProgress = timer.loaded && !isIdle(timer.state);
   const contentStyle = [styles.content, { paddingBottom: tabBarClearance }];
@@ -181,9 +216,36 @@ export default function HomeScreen({ navigation }: Props) {
   const lastNoun = jobNoun(lastJob);
   const heroLabel = `Last ${lastNoun} ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
 
-  // The season row (D-103): Dec 1 to the end of Feb, when the season has a
-  // mow, and not while a mow is running (the banner owns the bottom then).
+  // The season row (spec pre-emergent.md section 3): the pre-emergent reminder
+  // and window rows first, then the Season Recap (D-103, Dec 1 to the end of
+  // Feb). Never while a mow is running (the banner owns the bottom then).
   const recap = mowInProgress ? null : deriveSeasonRecap(mows, property.zones, now);
+  const seasonRow = chooseSeasonRow({
+    now,
+    zone: property.hardinessZone,
+    hasOpener: seasonOpener(mows, now) !== null,
+    permission: reminder.permission,
+    askedYear: reminder.askedYear,
+    hasRecap: recap !== null,
+    mowInProgress,
+  });
+  // The reload re-reads the permission, and the load effect then schedules.
+  const askForReminder = async () => {
+    try {
+      const answer = await reminderService.requestPermission();
+      if (answer !== 'undetermined') await writeAskedYear(new Date(Date.now()).getFullYear());
+    } catch (e) {
+      if (__DEV__) console.warn(`[reminder] ask failed: ${String(e)}`);
+      Alert.alert('Could not set the reminder', 'Try again in a moment.');
+    }
+    reload();
+  };
+  const onSeasonRow = () => {
+    if (seasonRow === null || seasonRow.kind === 'recap') return;
+    if (seasonRow.kind === 'ask') void askForReminder();
+    else if (seasonRow.kind === 'open') navigation.navigate('Mow');
+    else navigation.navigate('Profile', { openLocation: true });
+  };
 
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const allTime: StatCell[] = [
@@ -260,13 +322,18 @@ export default function HomeScreen({ navigation }: Props) {
           )}
         </View>
 
-        {recap !== null && (
+        {seasonRow?.kind === 'recap' && recap !== null && (
           <Card style={styles.seasonCard}>
             <ListRow
               title={`Your ${recap.year} season`}
               subtitle={recapSummary(recap)}
               onPress={() => setShareModel(buildSeasonRecapModel(recap, property.zones))}
             />
+          </Card>
+        )}
+        {seasonRow !== null && seasonRow.kind !== 'recap' && (
+          <Card style={styles.seasonCard}>
+            <ListRow title={seasonRow.title} subtitle={seasonRow.subtitle} onPress={onSeasonRow} />
           </Card>
         )}
       </ScrollView>
