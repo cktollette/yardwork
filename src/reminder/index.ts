@@ -7,3 +7,4 @@ export { expoReminderService as reminderService } from './ExpoReminderService';
 export { readAskedYear, writeAskedYear } from './askedStore';
 export { chooseSeasonRow, type NotificationPermission, type SeasonRow } from './seasonRow';
 export { reminderContent, syncReminder } from './syncReminder';
+export { openHomeOnTap } from './openHomeOnTap';

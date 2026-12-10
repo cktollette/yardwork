@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
@@ -43,6 +43,7 @@ async function readReminderState(): Promise<{
   askedYear: number | null;
 }> {
   const [permission, askedYear] = await Promise.all([
+    // A failed read hides the ask (no prompt from a state we cannot see).
     reminderService.getPermission().catch((e: unknown) => {
       if (__DEV__) console.warn(`[reminder] permission read failed: ${String(e)}`);
       return 'denied' as const;
@@ -228,13 +229,14 @@ export default function HomeScreen({ navigation }: Props) {
     hasRecap: recap !== null,
     mowInProgress,
   });
+  // The reload re-reads the permission, and the load effect then schedules.
   const askForReminder = async () => {
     try {
       const answer = await reminderService.requestPermission();
       if (answer !== 'undetermined') await writeAskedYear(new Date(Date.now()).getFullYear());
-      await syncReminder(reminderService, property.hardinessZone, mows, Date.now());
     } catch (e) {
       if (__DEV__) console.warn(`[reminder] ask failed: ${String(e)}`);
+      Alert.alert('Could not set the reminder', 'Try again in a moment.');
     }
     reload();
   };

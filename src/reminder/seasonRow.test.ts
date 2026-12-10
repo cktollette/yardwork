@@ -82,3 +82,23 @@ describe('the season row, top-down', () => {
     expect(kind({ now: local(2026, 12, 10) })).toBeNull();
   });
 });
+
+describe('the season row at the exact edges', () => {
+  const ms = (y: number, m: number, d: number) => new Date(y, m - 1, d).getTime();
+  it('the ask row ends the instant the window opens', () => {
+    expect(kind({ now: ms(2027, 3, 1) - 1 })).toBe('ask');
+    expect(kind({ now: ms(2027, 3, 1) })).toBe('open');
+  });
+  it('a b-half zone switches 7 days earlier', () => {
+    expect(kind({ zone: '8b', now: ms(2027, 2, 22) - 1 })).toBe('ask');
+    expect(kind({ zone: '8b', now: ms(2027, 2, 22) })).toBe('open');
+  });
+  it('the window row ends after the last ms of close + 14 days', () => {
+    expect(kind({ now: ms(2027, 4, 9) - 1 })).toBe('open');
+    expect(kind({ now: ms(2027, 4, 9) })).toBeNull();
+  });
+  it('the no-zone row ends at Mar 1 00:00', () => {
+    expect(kind({ zone: undefined, now: ms(2027, 3, 1) - 1 })).toBe('noZone');
+    expect(kind({ zone: undefined, now: ms(2027, 3, 1) })).toBeNull();
+  });
+});

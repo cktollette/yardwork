@@ -125,3 +125,12 @@ One line per decision: number, date, the call, reversibility. History before D-0
   install ID, so turning it back on cannot be joined to earlier events, and an unreadable
   setting fails closed (off). Alternative rejected: keeping the queue and ID for a quick
   re-enable. The switch lives in the feedback card, not a new Settings screen. Reversible: cheap.
+- **D-108** (2026-12-10): Pre-emergent reminder, local only, with the push entitlement stripped
+  (`plugins/withoutPushEntitlement.js`): no App ID capability change and no new provisioning
+  profile. Alternative rejected: keeping the `aps-environment` entitlement that expo-notifications
+  adds, which needs the Push Notifications capability and an account-side change. Once this year's
+  opener exists or the open time has passed, the reminder moves to next year's open date rather
+  than being cancelled outright, so a user who stops opening the app still gets it. A denied
+  permission never shows the ask row again (iOS will not re-prompt, and the row never links to
+  Settings); with no zone saved, the set-your-zone row shows Jan 1 to the end of February; the
+  reminder rows hide once this year's opener exists. Reversible: cheap.

@@ -24,18 +24,17 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
    - Core (Track, v1, S): SHIPPED 2026-12-10 (PR 132, see Merged since build 19).
-   - Opener part (b), spec section 2: SHIPPED 2026-12-10 (see Merged since build 19). Next PR:
-     the reminder (section 3, the native one).
+   - Opener part (b), spec section 2: SHIPPED 2026-12-10 (see Merged since build 19).
+   - Reminder part (a), spec section 3: SHIPPED 2026-12-10 (see Merged since build 19). Item 1
+     is done once Saturday's build carries it; only the device checks remain.
    - Season Opener (Prove, v1, M), Kent's ask: use it to pull people back for the year. Two parts
      only. (a) One local notification when the user's pre-emergent window opens, from a
      grass-type and region date window; the current weather endpoint has no soil temperature, so
      do not promise a soil-temp trigger. (b) Logging the first pre-emergent of the year marks the
      season open: a celebration moment, the streak restarts from there, and a "2027 season open"
      share card. No points, no leaderboard, no new badge system (Badges is v1.5).
-   - `expo-notifications` is a native dependency, and the native batch it was meant to ride with
-     has shipped. Batch it with the next native change, or let it take its own build. Its config
-     plugin adds a push entitlement, so do not slip it into a build at the last minute. Flag the
-     permission prompt in the digest as a device-only check.
+   - `expo-notifications` is in (native, D-108: the push entitlement is stripped, local only).
+     Saturday's TestFlight build is its first, and the smoke simulator build must be rebuilt once.
    Spec ready 2026-12-09: `docs/design/pre-emergent.md` (D-104). Third job chip with
    product, rate (decimal plus `lb` / `oz` / `fl oz` per 1,000 sq ft) and watered in; the
    opener is derived (first pre-emergent of the calendar year), restarts the current streak,
@@ -107,6 +106,21 @@ run the workflow by hand):
   of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+- The pre-emergent reminder (D-104 spec section 3, D-108). NATIVE CHANGE (expo-notifications)
+  and RISKY UI CHANGE for Home. One local notification a year at 9:00 AM on the open date of the
+  saved hardiness zone (zone table, `b` half 7 days earlier, none for 11 and up): `Pre-emergent
+  window is open` / `Zone 8a soil usually nears 55F in the next few weeks. Get it down before
+  crabgrass sprouts.` Tap opens Home (not over an open form). Home's season row now picks one of:
+  `Pre-emergent reminder` (tap shows the iOS prompt; never asked on launch), `Pre-emergent
+  reminder set` / `Mar 1 - Zone 8a` (opens the location sheet), `Set your hardiness zone to get
+  one` (Jan and Feb, no zone), `Pre-emergent window is open` / `Zone 8a - Mar 1 to Mar 25`
+  (switches to Mow, through 14 days after close), then the Season Recap. Rescheduled on every Home
+  load and after a zone save. No push token, no entitlement. Device-only checks for the digest:
+  the iOS permission prompt, and that the notification fires at 9:00 AM local (set a test zone
+  whose open date is tomorrow, or move the phone's date). Verified by types, 1498 unit tests, CI,
+  the config introspection (entitlements: HealthKit only), and an independent review (its
+  should-fixes done: a tap no longer pops an open form, a failed ask shows an Alert, edge tests).
+  Never run on a phone.
 - The season opener (D-104, spec section 2). RISKY UI CHANGE for Mow saved. Derived, never
   stored: the earliest pre-emergent of the current local calendar year (not one dated after
   now). The current streak no longer counts weeks before the opener's week, so on the day the

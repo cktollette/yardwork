@@ -3,6 +3,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import StatRow from '../components/StatRow';
 import type { Mow, Property } from '../mow/models';
 import { colors } from '../theme';
+import LocationSheet from './LocationSheet';
 import ProfileScreen from './ProfileScreen';
 
 // The binary's version and build number. Null (as on a platform that reports
@@ -39,6 +40,15 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+jest.mock('../reminder/ExpoReminderService', () => ({
+  expoReminderService: {
+    getPermission: jest.fn().mockResolvedValue('granted'),
+    requestPermission: jest.fn(),
+    schedule: jest.fn().mockResolvedValue(undefined),
+    cancel: jest.fn().mockResolvedValue(undefined),
+    onTap: jest.fn(),
+  },
+}));
 jest.mock('../mow/asyncStorageRepositories', () => ({
   mowRepository: { listMows: jest.fn() },
   propertyRepository: { getOrCreateDefault: jest.fn() },
@@ -159,6 +169,22 @@ describe('empty install', () => {
     await act(async () => {});
     expect(json(t)).toContain('City');
     expect(setParams).toHaveBeenCalledWith({ openLocation: undefined });
+  });
+
+  it('saving the zone reschedules the pre-emergent reminder for it', async () => {
+    const { expoReminderService } = jest.requireMock('../reminder/ExpoReminderService');
+    getProperty.mockResolvedValue(emptyProperty);
+    const t = await render();
+    press(t, 'Edit location');
+    getProperty.mockResolvedValue({ ...emptyProperty, hardinessZone: '6a' });
+    await act(async () => {
+      t.root.findByType(LocationSheet).props.onSaved();
+    });
+    await act(async () => {});
+    expect(expoReminderService.schedule).toHaveBeenCalledWith(
+      new Date(2027, 3, 1, 9).getTime(),
+      expect.objectContaining({ body: expect.stringContaining('Zone 6a') }),
+    );
   });
 });
 
