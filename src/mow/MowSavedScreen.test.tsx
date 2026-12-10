@@ -433,3 +433,26 @@ describe('MowSavedScreen - leaf cleanup', () => {
     expect(tree.root.findAllByProps({ label: 'Share mow' })).toHaveLength(0);
   });
 });
+
+describe('MowSavedScreen - season opener', () => {
+  it('the first pre-emergent of the year opens the season and shares a SEASON OPEN card', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      mow({ job: 'pre_emergent' }),
+      mow({ id: 'old', startedAt: NOW - WEEK, endedAt: NOW - WEEK + 1 }),
+    ]);
+    const tree = await renderSaved();
+    const shown = texts(tree);
+    expect(shown).toEqual(
+      expect.arrayContaining(['SEASON WEEK', '2026 season open', 'Your streak starts fresh today.']),
+    );
+    expect(shown).not.toContain('WEEK STREAK');
+    await pressButton(tree, 'Share season open');
+    expect(texts(tree)).toContain('SHARE_MODAL 2026');
+  });
+
+  it('a mow keeps the standard screen', async () => {
+    const tree = await renderSaved();
+    expect(texts(tree)).toContain('WEEK STREAK');
+    expect(texts(tree)).toContain('Mow saved');
+  });
+});

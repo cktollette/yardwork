@@ -45,6 +45,11 @@ export interface LogCardModel {
   photoUri: string | null;
   /** HOC, temp, then tools (a mow) or methods (a leaf cleanup). */
   pills: string[];
+  /**
+   * `Season opener` on the current year's season opener, drawn first in the
+   * primary edge style (good news); null otherwise.
+   */
+  seasonPill: string | null;
   /** The note, or null. Never a "No notes" filler. */
   notes: string | null;
   /** One spoken sentence for the whole card. */
@@ -116,7 +121,11 @@ export function groupMowsByMonth(sessions: Mow[]): LogSection[] {
 }
 
 /** What one feed card shows for a session, given the lawn's current zones. */
-export function buildLogCard(mow: Mow, zones: Pick<Zone, 'id' | 'areaSqFt'>[]): LogCardModel {
+export function buildLogCard(
+  mow: Mow,
+  zones: Pick<Zone, 'id' | 'areaSqFt'>[],
+  options: { seasonOpener?: boolean } = {},
+): LogCardModel {
   const leaf = isLeafCleanup(mow);
   const pre = isPreEmergent(mow);
 
@@ -158,6 +167,7 @@ export function buildLogCard(mow: Mow, zones: Pick<Zone, 'id' | 'areaSqFt'>[]): 
     stats,
     photoUri: typeof mow.afterPhotoUri === 'string' && mow.afterPhotoUri ? mow.afterPhotoUri : null,
     pills,
+    seasonPill: pre && options.seasonOpener ? 'Season opener' : null,
     notes,
     accessibilityLabel: [
       jobLabel ?? 'Mow',

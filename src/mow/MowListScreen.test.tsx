@@ -273,3 +273,35 @@ describe('MowListScreen - load error', () => {
     expect(json(tree)).toContain("Couldn't load");
   });
 });
+
+describe('MowListScreen - season opener', () => {
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockReturnValue(new Date(2027, 2, 10, 12).getTime());
+  });
+  afterEach(() => {
+    (Date.now as jest.Mock).mockRestore();
+  });
+
+  it('puts a Season opener pill first on the opener card only', async () => {
+    const opener = mow({
+      id: 'open',
+      job: 'pre_emergent',
+      startedAt: new Date(2027, 2, 1, 9).getTime(),
+      endedAt: new Date(2027, 2, 1, 10).getTime(),
+      preEmergent: { product: 'Prodiamine' },
+    });
+    const later = mow({
+      id: 'later',
+      job: 'pre_emergent',
+      startedAt: new Date(2027, 2, 8, 9).getTime(),
+      endedAt: new Date(2027, 2, 8, 10).getTime(),
+    });
+    mowRepository.listMows.mockResolvedValue([later, opener]);
+    const tree = await renderList();
+    const cards = hosts(tree, 'log-card');
+    expect(texts(cards[0])).not.toContain('Season opener');
+    const openerTexts = texts(cards[1]);
+    expect(openerTexts).toContain('Season opener');
+    expect(openerTexts.indexOf('Season opener')).toBeLessThan(openerTexts.indexOf('Prodiamine'));
+  });
+});

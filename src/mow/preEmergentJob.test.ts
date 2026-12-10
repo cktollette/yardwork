@@ -86,7 +86,11 @@ describe('stats: a pre-emergent counts toward the streak and hours, never as a m
     expect(stats.mowsWithHoc).toBe(1);
     expect(stats.mowsWithTool).toBe(1);
     expect(stats.lifetimeHours).toBeCloseTo(80 / 60);
-    expect(stats.currentStreakWeeks).toBe(2);
+    // The pre-emergent is this year's season opener, so the streak restarts at
+    // its week (section 2); the longest streak keeps the run before it.
+    expect(stats.currentStreakWeeks).toBe(1);
+    expect(stats.longestStreakWeeks).toBe(2);
+    expect(deriveStats(all, { areaSqFt: 6200, now: NOW, seasonOpenAt: null }).currentStreakWeeks).toBe(2);
     expect(stats.lifetimeDistanceMi).toBeCloseTo(1.4);
   });
 
@@ -161,7 +165,9 @@ describe('Mow detail', () => {
 describe('Mow saved', () => {
   it('title, share label, time / sq ft / miles, and no best pace', () => {
     const others = [1, 2, 3, 4].map((w) => session(`m${w}`, NOW - w * 7 * DAY));
-    const model = buildMowSavedModel(PRE, [PRE, ...others], ZONES, NOW);
+    // An earlier pre-emergent this year is the season opener, so PRE is not.
+    const opener = session('opener', Date.UTC(2026, 2, 5), { job: 'pre_emergent' });
+    const model = buildMowSavedModel(PRE, [PRE, ...others, opener], ZONES, NOW);
     expect(model.title).toBe('Pre-emergent saved');
     expect(model.shareLabel).toBe('Share pre-emergent');
     expect(model.cells.map((c) => c.label)).toEqual(['time', 'sq ft', 'miles']);
@@ -170,7 +176,8 @@ describe('Mow saved', () => {
 
   it('at a 0 streak the line does not say mow', () => {
     const old = { ...PRE, startedAt: NOW - 60 * DAY, endedAt: NOW - 60 * DAY + 1 };
-    expect(buildMowSavedModel(old, [old], ZONES, NOW).line).toBe(
+    const opener = session('opener', Date.UTC(2026, 2, 5), { job: 'pre_emergent' });
+    expect(buildMowSavedModel(old, [old, opener], ZONES, NOW).line).toBe(
       'Logged. Log a session this week to start a streak.',
     );
   });

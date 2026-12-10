@@ -1,9 +1,10 @@
 import type { StatCell } from '../components/StatRow';
 import { coveredAreaSqFt } from '../lawn/zones';
 import { bestPaceYetSqFtPerMinute } from '../share/shareCardModel';
-import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
+import { deriveStats, hasMowInCurrentWeek, isoWeekIndex } from '../stats/deriveStats';
 import { bagsFilled } from './bags';
-import { formatDuration } from './format';
+import { formatDuration, formatMowDay } from './format';
+import { isSeasonOpener } from './seasonOpener';
 import { isLeafCleanup, isMowJob, jobNoun, jobTitle, sessionJob } from './job';
 import type { Mow, Zone } from './models';
 
@@ -24,6 +25,8 @@ export interface MowSavedModel {
   ringFull: boolean;
   /** The one line of copy under the title. */
   line: string;
+  /** The eyebrow under the ring: `WEEK STREAK`, or `SEASON WEEK` on the season opener. */
+  ringLabel: string;
   /**
    * e.g. "Best pace yet - 147 sq ft/min" (thousands separated, like the sq ft
    * cell), or null when this is not a new best.
@@ -85,16 +88,35 @@ export function buildMowSavedModel(
   // Null for any session that is not a mow (it has no pace).
   const bestPace = bestPaceYetSqFtPerMinute(mow, zones, allMows);
 
-  return {
+  const standard: MowSavedModel = {
     title: `${jobTitle(job)} saved`,
     shareLabel: `Share ${jobNoun(job)}`,
     streak,
     ringFull: hasMowInCurrentWeek(allMows, now),
     line: mowSavedLine(streak, !isMowJob(mow)),
+    ringLabel: 'WEEK STREAK',
     bestPaceLabel:
       bestPace !== null
         ? `Best pace yet - ${Math.round(bestPace).toLocaleString('en-US')} sq ft/min`
         : null,
     cells,
+  };
+
+  // The season opener variant (docs/design/pre-emergent.md, section 2): the
+  // first pre-emergent of this year opens the season and the streak restarts
+  // from its week. Logged in an earlier week (a late log), the ring shows the
+  // real streak since then and the line says when the season opened.
+  if (!isSeasonOpener(mow, allMows, now)) return standard;
+  const year = new Date(mow.startedAt).getFullYear();
+  const openedThisWeek = isoWeekIndex(mow.startedAt) === isoWeekIndex(now);
+  return {
+    ...standard,
+    title: `${year} season open`,
+    shareLabel: 'Share season open',
+    ringLabel: 'SEASON WEEK',
+    line: openedThisWeek
+      ? 'Your streak starts fresh today.'
+      : `Season open since ${formatMowDay(mow.startedAt)}.`,
+    bestPaceLabel: null,
   };
 }

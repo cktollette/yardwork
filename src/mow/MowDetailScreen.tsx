@@ -15,6 +15,8 @@ import { colors, radii, spacing, typography } from '../theme';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
 import type { Mow, Zone } from './models';
 import { buildMowDetailModel } from './mowDetailModel';
+import { isPreEmergent } from './job';
+import { isSeasonOpener } from './seasonOpener';
 import type { RootStackScreenProps } from './navigation';
 
 type Props = RootStackScreenProps<'MowDetail'>;
@@ -117,15 +119,20 @@ export default function MowDetailScreen({ navigation, route }: Props) {
   const [failedUris, setFailedUris] = useState<string[]>([]);
 
   const { status, data, reload } = useAsyncResource(
-    async (): Promise<{ mow: Mow | null; zones: Zone[] }> => {
+    async (): Promise<{ mow: Mow | null; zones: Zone[]; opener: boolean }> => {
       const mow = await mowRepository.getMowById(mowId);
-      if (!mow) return { mow: null, zones: [] };
+      if (!mow) return { mow: null, zones: [], opener: false };
       const property = await propertyRepository.getById(mow.propertyId);
-      return { mow, zones: property?.zones ?? [] };
+      // Only a pre-emergent can open the season; that needs the whole log.
+      const opener = isPreEmergent(mow)
+        ? isSeasonOpener(mow, await mowRepository.listMows(), Date.now())
+        : false;
+      return { mow, zones: property?.zones ?? [], opener };
     },
   );
   const mow = data?.mow ?? null;
-  const model = mow && data ? buildMowDetailModel(mow, data.zones) : null;
+  const model =
+    mow && data ? buildMowDetailModel(mow, data.zones, { seasonOpener: data.opener }) : null;
   const title = model?.title;
   const noun = model?.noun;
 
@@ -155,7 +162,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
   // The share card reads only this session and the lawn, both already loaded.
   const onShare = useCallback(() => {
     if (!mow || !data) return;
-    setShareModel(buildShareCardModel(mow, data.zones));
+    setShareModel(buildShareCardModel(mow, data.zones, { seasonOpener: data.opener }));
   }, [mow, data]);
 
   const markFailed = useCallback(

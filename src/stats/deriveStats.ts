@@ -24,6 +24,7 @@
 
 import type { EquipmentType } from '../equipment/models';
 import { isMowJob } from '../mow/job';
+import { seasonOpenAt } from '../mow/seasonOpener';
 import { rankToolUsage, type ToolUsage } from '../mow/tools';
 
 const MS_PER_DAY = 86_400_000;
@@ -44,6 +45,8 @@ export const MIN_MOWS_FOR_MOST_USED_TOOL = 3;
 
 /** The only shape deriveStats needs from a mow — Mow satisfies this structurally. */
 export interface StatsMow {
+  /** The session's id; only used to break a tie between two season openers. */
+  id?: string;
   /** epoch ms when the mow started */
   startedAt: number;
   /** epoch ms when the mow ended */
@@ -79,6 +82,15 @@ export interface DeriveStatsOptions {
   areaSqFt?: number | null;
   /** Current time (epoch ms), injected for deterministic 30-day + streak math. */
   now: number;
+  /**
+   * Where this season's streak starts: the current year's season opener (the
+   * first pre-emergent of the year, docs/design/pre-emergent.md section 2).
+   * The current streak counts only weeks from the opener's week on, so the
+   * opener's own week is week 1 whatever ran over winter; the longest streak is
+   * untouched. Omitted: derived from `sessions` (seasonOpenAt), so every
+   * screen that passes the whole log agrees. `null`: no cut.
+   */
+  seasonOpenAt?: number | null;
 }
 
 export interface Stats {
@@ -153,6 +165,7 @@ export function hasMowInCurrentWeek(mows: Pick<StatsMow, 'startedAt'>[], now: nu
 function computeStreaks(
   weekIndices: number[],
   currentWeek: number,
+  floorWeek: number | null = null,
 ): { current: number; longest: number } {
   if (weekIndices.length === 0) return { current: 0, longest: 0 };
 
@@ -176,7 +189,8 @@ function computeStreaks(
     const anchor = pastOrPresent[pastOrPresent.length - 1];
     if (currentWeek - anchor <= 1) {
       let w = anchor;
-      while (weeks.has(w)) {
+      // The season cut: nothing before the opener's week counts.
+      while (weeks.has(w) && (floorWeek === null || w >= floorWeek)) {
         current++;
         w--;
       }
@@ -253,10 +267,16 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
   const lifetimeDistanceMi =
     distances.length > 0 ? Math.round(distances.reduce((sum, d) => sum + d, 0) * 100) / 100 : null;
 
-  // Streaks count every session: a leaf cleanup keeps the week alive.
+  // Streaks count every session: a leaf cleanup keeps the week alive. The
+  // current streak starts no earlier than the season opener's week.
+  const openAt =
+    opts.seasonOpenAt === undefined
+      ? seasonOpenAt(sessions, now)
+      : opts.seasonOpenAt;
   const { current, longest } = computeStreaks(
     sessions.map((m) => isoWeekIndex(m.startedAt)),
     isoWeekIndex(now),
+    openAt === null ? null : isoWeekIndex(openAt),
   );
 
   return {

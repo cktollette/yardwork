@@ -371,3 +371,41 @@ describe('MowDetailScreen - loading, error, and gone', () => {
     expect(json(tree)).not.toMatch(/[^\x00-\x7F]/);
   });
 });
+
+describe('MowDetailScreen - season opener', () => {
+  // The opener is this calendar year's: pin the clock to the fixtures' year.
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockReturnValue(new Date(2026, 11, 9, 12).getTime());
+  });
+  afterEach(() => {
+    (Date.now as jest.Mock).mockRestore();
+  });
+
+  it('reads the log only for a pre-emergent, and shows the Season row on the opener', async () => {
+    const opener = mow({ job: 'pre_emergent', preEmergent: { product: 'Prodiamine' } });
+    mowRepository.getMowById.mockResolvedValue(opener);
+    mowRepository.listMows.mockResolvedValue([opener]);
+    const tree = await renderDetail();
+    expect(mowRepository.listMows).toHaveBeenCalledTimes(1);
+    expect(json(tree)).toContain('"Season"');
+    expect(json(tree)).toContain('"2026 season opener"');
+    expect(json(tree).indexOf('"Season"')).toBeLessThan(json(tree).indexOf('"Product"'));
+  });
+
+  it('a later pre-emergent has no Season row', async () => {
+    const later = mow({ job: 'pre_emergent' });
+    mowRepository.getMowById.mockResolvedValue(later);
+    mowRepository.listMows.mockResolvedValue([
+      later,
+      mow({ id: 'first', job: 'pre_emergent', startedAt: new Date(2026, 2, 5).getTime() }),
+    ]);
+    const tree = await renderDetail();
+    expect(json(tree)).not.toContain('season opener');
+  });
+
+  it('a mow never reads the log', async () => {
+    mowRepository.getMowById.mockResolvedValue(FULL);
+    await renderDetail();
+    expect(mowRepository.listMows).not.toHaveBeenCalled();
+  });
+});

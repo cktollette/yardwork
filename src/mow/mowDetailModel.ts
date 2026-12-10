@@ -13,6 +13,7 @@ import {
 import { formatHoc } from './hoc';
 import { isLeafCleanup, jobNoun, leafMethodLabel, leafMethodsOf, sessionJob } from './job';
 import { formatRate, preEmergentOf } from './preEmergent';
+import { seasonOpenerLabel } from './seasonOpener';
 import type { Mow, Zone } from './models';
 import { sessionBadgeLabels } from './tools';
 
@@ -38,8 +39,9 @@ export interface MowDetailModel {
   /** steps, miles, bags. 0 to 3 cells. */
   effortCells: StatCell[];
   /**
-   * A pre-emergent's rows, in order, above Weather: Product, Rate, Watered in
-   * (each only when recorded). Empty for any other job.
+   * A pre-emergent's rows, in order, above Weather: Season (the season opener
+   * only), Product, Rate, Watered in (each only when recorded). Empty for any
+   * other job.
    */
   jobRows: { label: string; value: string }[];
   /** e.g. "58F - Clear", or null. */
@@ -67,7 +69,11 @@ const isFiniteNumber = (n: unknown): n is number => typeof n === 'number' && Num
 const nonEmpty = (s: unknown): string | null =>
   typeof s === 'string' && s.trim() ? s.trim() : null;
 
-export function buildMowDetailModel(mow: Mow, zones: Zone[]): MowDetailModel {
+export function buildMowDetailModel(
+  mow: Mow,
+  zones: Zone[],
+  options: { seasonOpener?: boolean } = {},
+): MowDetailModel {
   const leaf = isLeafCleanup(mow);
   const job = sessionJob(mow);
   const noun = jobNoun(job);
@@ -121,6 +127,9 @@ export function buildMowDetailModel(mow: Mow, zones: Zone[]): MowDetailModel {
 
   const jobRows: { label: string; value: string }[] = [];
   if (job === 'pre_emergent') {
+    if (options.seasonOpener) {
+      jobRows.push({ label: 'Season', value: seasonOpenerLabel(mow.startedAt) });
+    }
     const details = preEmergentOf(mow);
     if (details.product) jobRows.push({ label: 'Product', value: details.product });
     if (details.rate) jobRows.push({ label: 'Rate', value: formatRate(details.rate) });
