@@ -1,13 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import Card, { CARD_PADDING } from '../components/Card';
@@ -21,7 +13,23 @@ import WhenFields from './WhenFields';
 import BagsField from './BagsField';
 import ToolTypePicker from './ToolTypePicker';
 import { JobPicker, LeafMethodPicker } from './JobPicker';
-import { leafMethodsOf, sessionJob, type LeafMethod, type SessionJob } from './job';
+import {
+  jobNoun,
+  jobTitle,
+  leafMethodsOf,
+  sessionJob,
+  type LeafMethod,
+  type SessionJob,
+} from './job';
+import PreEmergentFields, { rateInvalid, type PreEmergentFormState } from './PreEmergentFields';
+import {
+  buildPreEmergent,
+  DEFAULT_RATE_UNIT,
+  hasPreEmergentFields,
+  parseRate,
+  preEmergentOf,
+  type PreEmergentDetails,
+} from './preEmergent';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
 import ZonePicker, { type PickerZone } from './ZonePicker';
 import type { MowEdit } from './editMow';
@@ -41,11 +49,67 @@ function sameMethods(a: LeafMethod[], b: LeafMethod[]): boolean {
 
 type Props = RootStackScreenProps<'MowEdit'>;
 
-/** True when a saved mow carries a height of cut or tools, which a leaf cleanup drops. */
+/** True when a saved mow carries a height of cut or tools, which any other job drops. */
 function hasMowOnlyFields(mow: Mow): boolean {
   const hoc = typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches);
   const tools = Array.isArray(mow.toolTypes) && mow.toolTypes.length > 0;
   return hoc || tools;
+}
+
+/** The form state for a stored session's pre-emergent details. */
+function preEmergentForm(details: PreEmergentDetails): PreEmergentFormState {
+  return {
+    product: details.product ?? '',
+    rateText: details.rate ? String(details.rate.value) : '',
+    unit: details.rate?.unit ?? DEFAULT_RATE_UNIT,
+    wateredIn: details.wateredIn,
+  };
+}
+
+/** Order-sensitive equality of two stored detail objects (both normalized). */
+function sameDetails(
+  a: PreEmergentDetails | undefined,
+  b: PreEmergentDetails | undefined,
+): boolean {
+  return JSON.stringify(a ?? {}) === JSON.stringify(b ?? {});
+}
+
+/**
+ * What a job change would drop from the stored session, as the confirm says
+ * it, or null when nothing stored is lost (docs/design/pre-emergent.md, Mow
+ * edit). Leaf methods are not confirmed: they are three taps back.
+ */
+export function jobChangeConfirm(
+  mow: Mow,
+  to: SessionJob,
+): { title: string; body: string; keep: string } | null {
+  const from = sessionJob(mow);
+  if (from === to) return null;
+  if (from === 'pre_emergent') {
+    return hasPreEmergentFields(mow)
+      ? {
+          title: 'Change job?',
+          body: 'This drops the product, rate, and watered in from this session.',
+          keep: 'Cancel',
+        }
+      : null;
+  }
+  const mowFields = from === 'mow' && hasMowOnlyFields(mow);
+  const bags =
+    to === 'pre_emergent' &&
+    typeof mow.clippingBags === 'number' &&
+    Number.isFinite(mow.clippingBags);
+  if (!mowFields && !bags) return null;
+  const lost = mowFields
+    ? bags
+      ? 'the height of cut, tools, and bag count'
+      : 'the height of cut and tools'
+    : 'the bag count';
+  return {
+    title: `Change to ${jobNoun(to)}?`,
+    body: `This removes ${lost} saved on this ${jobNoun(from)}.`,
+    keep: `Keep as ${jobNoun(from)}`,
+  };
 }
 
 /**
@@ -76,6 +140,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
   const [toolTypes, setToolTypes] = useState<EquipmentType[]>([]);
   const [job, setJob] = useState<SessionJob>('mow');
   const [leafMethods, setLeafMethods] = useState<LeafMethod[]>([]);
+  const [preEmergent, setPreEmergent] = useState<PreEmergentFormState>(preEmergentForm({}));
   const [beforePhotoUri, setBeforePhotoUri] = useState<string | undefined>(undefined);
   const [afterPhotoUri, setAfterPhotoUri] = useState<string | undefined>(undefined);
   const [zones, setZones] = useState<PickerZone[]>([]);
@@ -128,6 +193,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
         // Tolerant reads: a malformed job is a mow, unknown methods are dropped.
         setJob(sessionJob(loaded));
         setLeafMethods(leafMethodsOf(loaded));
+        setPreEmergent(preEmergentForm(preEmergentOf(loaded)));
         // Load the property's zones and seed the coverage selection. Tolerant:
         // absent zoneIds -> all selected (whole lawn); present -> those that still
         // exist; if every referenced zone is gone, fall back to all. This seed
@@ -161,8 +227,10 @@ export default function MowEditScreen({ navigation, route }: Props) {
   // The screen names the session by the job chosen on it, like Save mow does.
   // (Relabelling here keeps the bag count and only renames it: an edit fixes
   // a mislabel, where Save mow's switch starts a different entry.)
-  const noun = job === 'leaf_cleanup' ? 'leaf cleanup' : 'mow';
-  const Noun = job === 'leaf_cleanup' ? 'Leaf cleanup' : 'Mow';
+  const noun = jobNoun(job);
+  const Noun = jobTitle(job);
+  // A rate that does not parse blocks Save until it is fixed or cleared.
+  const blocked = job === 'pre_emergent' && rateInvalid(preEmergent.rateText);
 
   // The header names what is being edited, following the job chips.
   useEffect(() => {
@@ -176,7 +244,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
   }, []);
 
   const handleSave = useCallback(async () => {
-    if (!mow || busy) return;
+    if (!mow || busy || blocked) return;
 
     // Compare against the loaded values so unchanged fields stay out of the
     // patch (a date-only edit must not round the stored duration).
@@ -207,8 +275,10 @@ export default function MowEditScreen({ navigation, route }: Props) {
     }
 
     // The job, only when it changed. applyMowEdit then drops the fields that
-    // belong to the other job (height of cut and tools, or the methods).
+    // belong to the other job (height of cut and tools, the methods, or the
+    // pre-emergent's details and bags).
     const isLeaf = job === 'leaf_cleanup';
+    const isMow = job === 'mow';
     if (job !== sessionJob(mow)) {
       patch.job = job;
     }
@@ -218,9 +288,23 @@ export default function MowEditScreen({ navigation, route }: Props) {
       patch.leafMethods = leafMethods;
     }
 
+    // Pre-emergent details: only on a pre-emergent, and only when they changed.
+    if (job === 'pre_emergent') {
+      const details = buildPreEmergent({
+        product: preEmergent.product,
+        rate: parseRate(preEmergent.rateText),
+        unit: preEmergent.unit,
+        wateredIn: preEmergent.wateredIn,
+      });
+      const stored = preEmergentOf(mow);
+      if (!sameDetails(details, Object.keys(stored).length > 0 ? stored : undefined)) {
+        patch.preEmergent = details;
+      }
+    }
+
     // Only include HOC when it actually changed; an explicit undefined clears it.
-    // Hidden (and so never sent) on a leaf cleanup.
-    if (!isLeaf && hocInches !== mow.hocInches) {
+    // Hidden (and so never sent) on any job but a mow.
+    if (isMow && hocInches !== mow.hocInches) {
       patch.hocInches = hocInches;
     }
 
@@ -230,7 +314,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
     }
 
     // Only include tools when the selection actually changed (mows only).
-    if (!isLeaf && !sameTypes(toolTypes, initialToolsRef.current)) {
+    if (isMow && !sameTypes(toolTypes, initialToolsRef.current)) {
       patch.toolTypes = toolTypes;
     }
 
@@ -270,18 +354,15 @@ export default function MowEditScreen({ navigation, route }: Props) {
       }
     };
 
-    // A mow changed to a leaf cleanup loses its height of cut and tools on
-    // save (applyMowEdit drops them). Say so first when either is stored. No
-    // confirm the other way: bags are kept, and methods are three taps back.
-    if (patch.job === 'leaf_cleanup' && hasMowOnlyFields(mow)) {
-      Alert.alert(
-        'Change to leaf cleanup?',
-        'This removes the height of cut and tools saved on this mow.',
-        [
-          { text: 'Keep as mow', style: 'cancel' },
-          { text: 'Change', style: 'destructive', onPress: () => void commit() },
-        ],
-      );
+    // A job change that drops stored fields (applyMowEdit drops them on save)
+    // says so first: a mow's height of cut and tools, a bag count going to a
+    // pre-emergent, or a pre-emergent's product, rate, and watered in.
+    const confirm = patch.job !== undefined ? jobChangeConfirm(mow, patch.job) : null;
+    if (confirm) {
+      Alert.alert(confirm.title, confirm.body, [
+        { text: confirm.keep, style: 'cancel' },
+        { text: 'Change', style: 'destructive', onPress: () => void commit() },
+      ]);
       return;
     }
 
@@ -298,6 +379,8 @@ export default function MowEditScreen({ navigation, route }: Props) {
     toolTypes,
     job,
     leafMethods,
+    preEmergent,
+    blocked,
     selectedZoneIds,
     zones,
     beforePhotoUri,
@@ -386,37 +469,47 @@ export default function MowEditScreen({ navigation, route }: Props) {
       <Card style={styles.rows}>
         <Eyebrow>OPTIONAL DETAILS</Eyebrow>
 
-        {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
-        {!isLeaf && (
-          <View style={styles.row}>
-            <HocField value={hocInches} onChange={setHocInches} disabled={busy} />
-          </View>
-        )}
-
-        <View style={[styles.row, !isLeaf && styles.rowRule]}>
-          <BagsField
-            value={clippingBags}
-            onChange={setClippingBags}
-            disabled={busy}
-            contents={isLeaf ? 'leaves' : 'clippings'}
-          />
-        </View>
-
-        {isLeaf ? (
-          <View style={[styles.row, styles.rowRule, styles.stacked]}>
-            <Text style={styles.rowLabel}>Method</Text>
-            <LeafMethodPicker selected={leafMethods} onToggle={toggleLeafMethod} disabled={busy} />
-          </View>
+        {job === 'pre_emergent' ? (
+          <PreEmergentFields value={preEmergent} onChange={setPreEmergent} disabled={busy} />
         ) : (
-          <View style={[styles.row, styles.rowRule, styles.stacked]}>
-            <Text style={styles.rowLabel}>Tools</Text>
-            <ToolTypePicker
-              selected={toolTypes}
-              onToggle={toggleTool}
-              disabled={busy}
-              accessibilityLabel="Jobs done"
-            />
-          </View>
+          <>
+            {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
+            {!isLeaf && (
+              <View style={styles.row}>
+                <HocField value={hocInches} onChange={setHocInches} disabled={busy} />
+              </View>
+            )}
+
+            <View style={[styles.row, !isLeaf && styles.rowRule]}>
+              <BagsField
+                value={clippingBags}
+                onChange={setClippingBags}
+                disabled={busy}
+                contents={isLeaf ? 'leaves' : 'clippings'}
+              />
+            </View>
+
+            {isLeaf ? (
+              <View style={[styles.row, styles.rowRule, styles.stacked]}>
+                <Text style={styles.rowLabel}>Method</Text>
+                <LeafMethodPicker
+                  selected={leafMethods}
+                  onToggle={toggleLeafMethod}
+                  disabled={busy}
+                />
+              </View>
+            ) : (
+              <View style={[styles.row, styles.rowRule, styles.stacked]}>
+                <Text style={styles.rowLabel}>Tools</Text>
+                <ToolTypePicker
+                  selected={toolTypes}
+                  onToggle={toggleTool}
+                  disabled={busy}
+                  accessibilityLabel="Jobs done"
+                />
+              </View>
+            )}
+          </>
         )}
 
         {/* Zone coverage: multi-zone lawns only (single-zone suppression). */}
@@ -453,7 +546,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
           label={busy ? 'Saving...' : 'Save changes'}
           variant="primary"
           fullWidth
-          disabled={busy}
+          disabled={busy || blocked}
           onPress={handleSave}
         />
         <Pressable

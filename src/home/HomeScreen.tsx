@@ -13,7 +13,7 @@ import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import { formatCompact, formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
-import { isLeafCleanup } from '../mow/job';
+import { isLeafCleanup, isMowJob, jobNoun, sessionJob } from '../mow/job';
 import { newPastMowDraft } from '../mow/pastMow';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
@@ -68,10 +68,7 @@ export default function HomeScreen({ navigation }: Props) {
 
   // Refreshes on focus so a just-saved mow shows up on return.
   const { status, data, reload } = useAsyncResource(() =>
-    Promise.all([
-      mowRepository.listMows(),
-      propertyRepository.getOrCreateDefault(),
-    ]),
+    Promise.all([mowRepository.listMows(), propertyRepository.getOrCreateDefault()]),
   );
   // The same shared store the in-progress banner reads.
   const timer = useInProgressTimer();
@@ -149,14 +146,22 @@ export default function HomeScreen({ navigation }: Props) {
       : streak > 0
         ? 'streakAtRisk'
         : 'streakLapsed';
-  // A week kept alive by leaf cleanup alone has a full ring but was not mowed:
-  // the pill says what was logged.
-  const onlyLeafThisWeek =
+  // A week kept alive by a leaf cleanup or a pre-emergent alone has a full
+  // ring but was not mowed: the pill says what was logged (leaves first).
+  const notMowedThisWeek =
     homeStatus === 'mowedThisWeek' &&
-    !hasMowInCurrentWeek(mows.filter((m) => !isLeafCleanup(m)), now);
-  const pill = onlyLeafThisWeek
-    ? { label: 'Leaves cleared this week', tone: 'positive' as const }
-    : STATUS_PILL[homeStatus];
+    !hasMowInCurrentWeek(
+      mows.filter((m) => isMowJob(m)),
+      now,
+    );
+  const pill = !notMowedThisWeek
+    ? STATUS_PILL[homeStatus]
+    : hasMowInCurrentWeek(
+          mows.filter((m) => isLeafCleanup(m)),
+          now,
+        )
+      ? { label: 'Leaves cleared this week', tone: 'positive' as const }
+      : { label: 'Pre-emergent down this week', tone: 'positive' as const };
 
   // The area THAT mow covered; the segment is dropped with no lawn drawn (or
   // when every zone it covered has since been deleted).
@@ -169,9 +174,11 @@ export default function HomeScreen({ navigation }: Props) {
   const duration = formatDuration(lastMow.durationSeconds);
   // The card is one button, so its label must carry the content (a bare
   // "open" label would hide the numbers from VoiceOver); the action is the hint.
-  // The hero shows the newest session, which may be a leaf cleanup.
-  const lastIsLeaf = isLeafCleanup(lastMow);
-  const heroLabel = `${lastIsLeaf ? 'Last leaf cleanup' : 'Last mow'} ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
+  // The hero shows the newest session, which may be a leaf cleanup or a
+  // pre-emergent.
+  const lastJob = sessionJob(lastMow);
+  const lastNoun = jobNoun(lastJob);
+  const heroLabel = `Last ${lastNoun} ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
 
   // The season row (D-103): Dec 1 to the end of Feb, when the season has a
   // mow, and not while a mow is running (the banner owns the bottom then).
@@ -198,7 +205,7 @@ export default function HomeScreen({ navigation }: Props) {
         >
           <Card style={styles.hero}>
             <View style={styles.heroMain}>
-              <Eyebrow>{lastIsLeaf ? 'LAST LEAF CLEANUP' : 'LAST MOW'}</Eyebrow>
+              <Eyebrow>{`LAST ${lastNoun.toUpperCase()}`}</Eyebrow>
               <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
                 {duration}
               </Text>
@@ -216,7 +223,7 @@ export default function HomeScreen({ navigation }: Props) {
           <View style={styles.actions}>
             {homeStatus === 'mowedThisWeek' ? (
               <Button
-                label={lastIsLeaf ? 'Share leaf cleanup' : 'Share last mow'}
+                label={lastJob === 'mow' ? 'Share last mow' : `Share ${lastNoun}`}
                 variant="primary"
                 fullWidth
                 onPress={() => setShareModel(buildShareCardModel(lastMow, property.zones))}
@@ -256,9 +263,7 @@ export default function HomeScreen({ navigation }: Props) {
           </Card>
         )}
       </ScrollView>
-      {shareModel && (
-        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
-      )}
+      {shareModel && <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />}
     </>
   );
 }

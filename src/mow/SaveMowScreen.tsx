@@ -1,12 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
 import Card, { CARD_PADDING } from '../components/Card';
@@ -18,10 +11,19 @@ import { formatDuration, formatMowDayHeading } from './format';
 import HocField from './HocField';
 import { mostRecentHoc } from './hoc';
 import BagsField from './BagsField';
+import PreEmergentFields, { rateInvalid, type PreEmergentFormState } from './PreEmergentFields';
+import { buildPreEmergent, DEFAULT_RATE_UNIT, parseRate } from './preEmergent';
 import { mostRecentBags } from './bags';
 import type { Mow, Zone } from './models';
 import { JobPicker, LeafMethodPicker } from './JobPicker';
-import { normalizeLeafMethods, sessionJob, type LeafMethod, type SessionJob } from './job';
+import {
+  jobNoun,
+  jobTitle,
+  normalizeLeafMethods,
+  sessionJob,
+  type LeafMethod,
+  type SessionJob,
+} from './job';
 import ToolTypePicker from './ToolTypePicker';
 import { mostRecentToolTypes, normalizeToolTypes } from './tools';
 import PhotoSlots, { type PhotoSlot } from './PhotoSlots';
@@ -69,6 +71,14 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   // mow mislabelled as a leaf cleanup silently leaves the mow stats.
   const [job, setJob] = useState<SessionJob>('mow');
   const [leafMethods, setLeafMethods] = useState<LeafMethod[]>([]);
+  // A pre-emergent's product, rate, and watered in. Kept while the job
+  // changes (the switch-back rule); written only on a pre-emergent.
+  const [preEmergent, setPreEmergent] = useState<PreEmergentFormState>({
+    product: '',
+    rateText: '',
+    unit: DEFAULT_RATE_UNIT,
+    wateredIn: undefined,
+  });
   // The log as read for the prefills, kept so the bags seed can follow the job.
   const [history, setHistory] = useState<Mow[]>([]);
   const [beforePhotoUri, setBeforePhotoUri] = useState<string | undefined>(undefined);
@@ -137,73 +147,107 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   }, []);
 
   const isLeaf = job === 'leaf_cleanup';
+  const isPre = job === 'pre_emergent';
+  const noun = jobNoun(job);
+  // A rate that does not parse blocks Save until it is fixed or cleared.
+  const blocked = isPre && rateInvalid(preEmergent.rateText);
   // Seed-on-tap from the last session of the SAME job, so a leaf cleanup's bag
   // count never seeds a mow's (or the reverse).
   const bagsSeed = mostRecentBags(history.filter((m) => sessionJob(m) === job));
 
-  const performSave = useCallback(async (session: DraftMow) => {
-    if (savingRef.current) return;
-    savingRef.current = true;
-    setSaving(true);
-    try {
-      // Every mow needs a Property (D-005); create the default on first save.
-      const property = await propertyRepository.getOrCreateDefault();
-      const trimmed = notes.trim();
-      const normalizedTools = normalizeToolTypes(toolTypes);
-      const normalizedMethods = normalizeLeafMethods(leafMethods);
-      // Height of cut and tools describe a mow; methods describe a leaf
-      // cleanup. Only the chosen job's fields are written (the other side may
-      // still hold a prefill or an earlier selection).
-      const jobFields = isLeaf
-        ? {
-            job: 'leaf_cleanup' as const,
-            ...(normalizedMethods ? { leafMethods: normalizedMethods } : {}),
-          }
-        : {
-            ...(hocInches != null ? { hocInches } : {}),
-            ...(normalizedTools ? { toolTypes: normalizedTools } : {}),
-          };
-      // "All zones selected" collapses to absent (whole lawn), never a
-      // full-membership array (that would be snapshotting; see models.ts). A
-      // strict subset is stored explicitly.
-      const isAllZones = selectedZoneIds.length === zones.length;
-      const zoneIds = isAllZones ? undefined : selectedZoneIds;
-      const saved = await mowRepository.saveMow({
-        propertyId: property.id,
-        startedAt: session.startedAt,
-        endedAt: session.endedAt,
-        durationSeconds: session.durationSeconds,
-        ...(trimmed ? { notes: trimmed } : {}),
-        ...jobFields,
-        ...(clippingBags != null ? { clippingBags } : {}),
-        ...(zoneIds && zoneIds.length > 0 ? { zoneIds } : {}),
-        // Picker temp URIs; the repository copies them into app-owned storage.
-        ...(beforePhotoUri ? { beforePhotoUri } : {}),
-        ...(afterPhotoUri ? { afterPhotoUri } : {}),
-      });
+  const performSave = useCallback(
+    async (session: DraftMow) => {
+      if (savingRef.current) return;
+      savingRef.current = true;
+      setSaving(true);
+      try {
+        // Every mow needs a Property (D-005); create the default on first save.
+        const property = await propertyRepository.getOrCreateDefault();
+        const trimmed = notes.trim();
+        const normalizedTools = normalizeToolTypes(toolTypes);
+        const normalizedMethods = normalizeLeafMethods(leafMethods);
+        // Height of cut and tools describe a mow; methods describe a leaf
+        // cleanup; product, rate, and watered in describe a pre-emergent, which
+        // has no bags. Only the chosen job's fields are written (the other side
+        // may still hold a prefill or an earlier selection).
+        const details = isPre
+          ? buildPreEmergent({
+              product: preEmergent.product,
+              rate: parseRate(preEmergent.rateText),
+              unit: preEmergent.unit,
+              wateredIn: preEmergent.wateredIn,
+            })
+          : undefined;
+        const jobFields = isPre
+          ? { job: 'pre_emergent' as const, ...(details ? { preEmergent: details } : {}) }
+          : isLeaf
+            ? {
+                job: 'leaf_cleanup' as const,
+                ...(normalizedMethods ? { leafMethods: normalizedMethods } : {}),
+              }
+            : {
+                ...(hocInches != null ? { hocInches } : {}),
+                ...(normalizedTools ? { toolTypes: normalizedTools } : {}),
+              };
+        // "All zones selected" collapses to absent (whole lawn), never a
+        // full-membership array (that would be snapshotting; see models.ts). A
+        // strict subset is stored explicitly.
+        const isAllZones = selectedZoneIds.length === zones.length;
+        const zoneIds = isAllZones ? undefined : selectedZoneIds;
+        const saved = await mowRepository.saveMow({
+          propertyId: property.id,
+          startedAt: session.startedAt,
+          endedAt: session.endedAt,
+          durationSeconds: session.durationSeconds,
+          ...(trimmed ? { notes: trimmed } : {}),
+          ...jobFields,
+          ...(clippingBags != null && !isPre ? { clippingBags } : {}),
+          ...(zoneIds && zoneIds.length > 0 ? { zoneIds } : {}),
+          // Picker temp URIs; the repository copies them into app-owned storage.
+          ...(beforePhotoUri ? { beforePhotoUri } : {}),
+          ...(afterPhotoUri ? { afterPhotoUri } : {}),
+        });
 
-      // Best-effort provenance captures, fire-and-forget: the save is already
-      // durable above. Deliberately NOT awaited: no capture failure may block,
-      // delay, or error a save. Weather is today's conditions, so a session
-      // logged by hand gets it only if it just ended.
-      if (shouldCaptureWeather(manual, saved.endedAt, Date.now(), MAX_CAPTURE_AGE_MS)) {
-        void captureWeatherForMow(saved.id);
+        // Best-effort provenance captures, fire-and-forget: the save is already
+        // durable above. Deliberately NOT awaited: no capture failure may block,
+        // delay, or error a save. Weather is today's conditions, so a session
+        // logged by hand gets it only if it just ended.
+        if (shouldCaptureWeather(manual, saved.endedAt, Date.now(), MAX_CAPTURE_AGE_MS)) {
+          void captureWeatherForMow(saved.id);
+        }
+        void captureActivityForMow(saved);
+        // Anonymous usage event: counts and categories only, never the record.
+        analytics.track(mowSavedEvent(saved));
+
+        // The flow ends on the celebration step. `replace`, so Mow saved takes
+        // this form's place in the stack: there is no way back to a form whose
+        // mow is already saved. (The one-time "Trace your lawn?" nudge now fires
+        // from Mow saved's Done.)
+        navigation.replace('MowSaved', { mowId: saved.id });
+      } catch {
+        savingRef.current = false;
+        setSaving(false);
+        Alert.alert(`Could not save ${noun}`, 'Please try again.');
       }
-      void captureActivityForMow(saved);
-      // Anonymous usage event: counts and categories only, never the record.
-      analytics.track(mowSavedEvent(saved));
-
-      // The flow ends on the celebration step. `replace`, so Mow saved takes
-      // this form's place in the stack: there is no way back to a form whose
-      // mow is already saved. (The one-time "Trace your lawn?" nudge now fires
-      // from Mow saved's Done.)
-      navigation.replace('MowSaved', { mowId: saved.id });
-    } catch {
-      savingRef.current = false;
-      setSaving(false);
-      Alert.alert(isLeaf ? 'Could not save leaf cleanup' : 'Could not save mow', 'Please try again.');
-    }
-  }, [notes, hocInches, clippingBags, toolTypes, isLeaf, leafMethods, selectedZoneIds, zones, beforePhotoUri, afterPhotoUri, manual, navigation]);
+    },
+    [
+      notes,
+      hocInches,
+      clippingBags,
+      toolTypes,
+      isLeaf,
+      isPre,
+      noun,
+      preEmergent,
+      leafMethods,
+      selectedZoneIds,
+      zones,
+      beforePhotoUri,
+      afterPhotoUri,
+      manual,
+      navigation,
+    ],
+  );
 
   const handleDiscard = useCallback(() => {
     navigation.goBack();
@@ -218,6 +262,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   // hand is checked instead (a date, a duration of 1 minute or more, ended by
   // now) and saves with no confirm: its minutes were typed, not mis-tapped.
   const handleSave = useCallback(() => {
+    if (blocked) return;
     if (manual) {
       // A recovered draft saved untouched keeps its own times: the fields drop
       // its seconds, round its duration, and cannot hold its paused time.
@@ -240,10 +285,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       return;
     }
     if (needsShortMowConfirmation(draft.durationSeconds)) {
-      const wallclockSeconds = Math.max(
-        0,
-        Math.floor((draft.endedAt - draft.startedAt) / 1000),
-      );
+      const wallclockSeconds = Math.max(0, Math.floor((draft.endedAt - draft.startedAt) / 1000));
       Alert.alert(
         shortMowConfirmationTitle(draft.durationSeconds, wallclockSeconds, job),
         undefined,
@@ -255,7 +297,18 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       return;
     }
     void performSave(draft);
-  }, [manual, dateField, timeField, minutesField, initialWhen, draft, job, performSave, handleDiscard]);
+  }, [
+    blocked,
+    manual,
+    dateField,
+    timeField,
+    minutesField,
+    initialWhen,
+    draft,
+    job,
+    performSave,
+    handleDiscard,
+  ]);
 
   // Summary meta follows the live zone selection; null with no lawn drawn.
   const coverage = coverageSummary(zones, selectedZoneIds);
@@ -280,7 +333,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
             onTimeField={setTimeField}
             onMinutesField={setMinutesField}
             fallbackMs={draft.startedAt}
-            noun={isLeaf ? 'Leaf cleanup' : 'Mow'}
+            noun={jobTitle(job)}
             disabled={saving}
             maximumDate={new Date()}
           />
@@ -319,42 +372,48 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       <Card style={styles.details}>
         <Eyebrow>OPTIONAL DETAILS</Eyebrow>
 
-        {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
-        {!isLeaf && (
-          <View style={styles.row}>
-            <HocField value={hocInches} onChange={setHocInches} disabled={saving} />
-          </View>
-        )}
-
-        <View style={[styles.row, !isLeaf && styles.rowRule]}>
-          <BagsField
-            value={clippingBags}
-            seed={bagsSeed}
-            onChange={setClippingBags}
-            disabled={saving}
-            contents={isLeaf ? 'leaves' : 'clippings'}
-          />
-        </View>
-
-        {isLeaf ? (
-          <View style={[styles.row, styles.rowRule, styles.stacked]}>
-            <Text style={styles.rowLabel}>Method</Text>
-            <LeafMethodPicker
-              selected={leafMethods}
-              onToggle={toggleLeafMethod}
-              disabled={saving}
-            />
-          </View>
+        {isPre ? (
+          <PreEmergentFields value={preEmergent} onChange={setPreEmergent} disabled={saving} />
         ) : (
-          <View style={[styles.row, styles.rowRule, styles.stacked]}>
-            <Text style={styles.rowLabel}>Tools</Text>
-            <ToolTypePicker
-              selected={toolTypes}
-              onToggle={toggleTool}
-              disabled={saving}
-              accessibilityLabel="Jobs done"
-            />
-          </View>
+          <>
+            {/* Height of cut is a mow's detail; a leaf cleanup has none. */}
+            {!isLeaf && (
+              <View style={styles.row}>
+                <HocField value={hocInches} onChange={setHocInches} disabled={saving} />
+              </View>
+            )}
+
+            <View style={[styles.row, !isLeaf && styles.rowRule]}>
+              <BagsField
+                value={clippingBags}
+                seed={bagsSeed}
+                onChange={setClippingBags}
+                disabled={saving}
+                contents={isLeaf ? 'leaves' : 'clippings'}
+              />
+            </View>
+
+            {isLeaf ? (
+              <View style={[styles.row, styles.rowRule, styles.stacked]}>
+                <Text style={styles.rowLabel}>Method</Text>
+                <LeafMethodPicker
+                  selected={leafMethods}
+                  onToggle={toggleLeafMethod}
+                  disabled={saving}
+                />
+              </View>
+            ) : (
+              <View style={[styles.row, styles.rowRule, styles.stacked]}>
+                <Text style={styles.rowLabel}>Tools</Text>
+                <ToolTypePicker
+                  selected={toolTypes}
+                  onToggle={toggleTool}
+                  disabled={saving}
+                  accessibilityLabel="Jobs done"
+                />
+              </View>
+            )}
+          </>
         )}
 
         {/* Zone coverage: only for multi-zone lawns; a one-choice chooser is
@@ -382,17 +441,17 @@ export default function SaveMowScreen({ navigation, route }: Props) {
             multiline
             textAlignVertical="top"
             editable={!saving}
-            accessibilityLabel={isLeaf ? 'Leaf cleanup notes' : 'Mow notes'}
+            accessibilityLabel={`${jobTitle(job)} notes`}
           />
         </View>
       </Card>
 
       <View style={styles.actions}>
         <Button
-          label={saving ? 'Saving...' : isLeaf ? 'Save leaf cleanup' : 'Save mow'}
+          label={saving ? 'Saving...' : `Save ${noun}`}
           variant="primary"
           fullWidth
-          disabled={saving}
+          disabled={saving || blocked}
           onPress={handleSave}
         />
         <Button

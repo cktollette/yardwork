@@ -11,7 +11,8 @@ import {
   formatWeekday,
 } from './format';
 import { formatHoc } from './hoc';
-import { isLeafCleanup, leafMethodLabel, leafMethodsOf } from './job';
+import { isLeafCleanup, jobNoun, leafMethodLabel, leafMethodsOf, sessionJob } from './job';
+import { formatRate, preEmergentOf } from './preEmergent';
 import type { Mow, Zone } from './models';
 import { sessionBadgeLabels } from './tools';
 
@@ -25,9 +26,9 @@ import { sessionBadgeLabels } from './tools';
 export interface MowDetailModel {
   /** Header title: the session's date, e.g. "Nov 28, 2026". */
   title: string;
-  /** "mow" or "leaf cleanup", for labels built by the screen. */
-  noun: 'mow' | 'leaf cleanup';
-  /** Summary eyebrow: "MOW TIME" or "LEAF CLEANUP TIME". */
+  /** "mow", "leaf cleanup", or "pre-emergent", for labels built by the screen. */
+  noun: string;
+  /** Summary eyebrow: "MOW TIME", "LEAF CLEANUP TIME", or "PRE-EMERGENT TIME". */
   eyebrow: string;
   duration: string;
   /** e.g. "Saturday - started 9:14 AM". */
@@ -36,6 +37,11 @@ export interface MowDetailModel {
   lawnCells: StatCell[];
   /** steps, miles, bags. 0 to 3 cells. */
   effortCells: StatCell[];
+  /**
+   * A pre-emergent's rows, in order, above Weather: Product, Rate, Watered in
+   * (each only when recorded). Empty for any other job.
+   */
+  jobRows: { label: string; value: string }[];
   /** e.g. "58F - Clear", or null. */
   weather: string | null;
   /** Covered zone names, e.g. "Front, Back". Null on a lawn with fewer than 2 zones. */
@@ -53,7 +59,7 @@ export interface MowDetailModel {
   artZones: Zone[];
   /** e.g. "Whole lawn - Front, Back", "Whole lawn", or "Front". Null with no art. */
   artCaption: string | null;
-  /** "Share mow" or "Share leaf cleanup". */
+  /** "Share mow", "Share leaf cleanup", or "Share pre-emergent". */
   shareLabel: string;
 }
 
@@ -63,7 +69,8 @@ const nonEmpty = (s: unknown): string | null =>
 
 export function buildMowDetailModel(mow: Mow, zones: Zone[]): MowDetailModel {
   const leaf = isLeafCleanup(mow);
-  const noun = leaf ? 'leaf cleanup' : 'mow';
+  const job = sessionJob(mow);
+  const noun = jobNoun(job);
 
   const lawnCells: StatCell[] = [];
   const area = coveredAreaSqFt(mow.zoneIds, zones);
@@ -73,7 +80,7 @@ export function buildMowDetailModel(mow: Mow, zones: Zone[]): MowDetailModel {
   if (pace !== null && Number.isFinite(pace)) {
     lawnCells.push({ value: formatThousands(pace), label: 'sq ft/min' });
   }
-  if (!leaf && isFiniteNumber(mow.hocInches)) {
+  if (job === 'mow' && isFiniteNumber(mow.hocInches)) {
     lawnCells.push({ value: formatHoc(mow.hocInches), label: 'height of cut' });
   }
 
@@ -84,7 +91,7 @@ export function buildMowDetailModel(mow: Mow, zones: Zone[]): MowDetailModel {
   if (isFiniteNumber(mow.activity?.distanceMi)) {
     effortCells.push({ value: mow.activity.distanceMi.toFixed(2), label: 'miles' });
   }
-  if (isFiniteNumber(mow.clippingBags)) {
+  if (job !== 'pre_emergent' && isFiniteNumber(mow.clippingBags)) {
     effortCells.push({ value: mow.clippingBags, label: mow.clippingBags === 1 ? 'bag' : 'bags' });
   }
 
@@ -112,24 +119,40 @@ export function buildMowDetailModel(mow: Mow, zones: Zone[]): MowDetailModel {
   const tools = leaf ? leafMethodsOf(mow).map(leafMethodLabel) : sessionBadgeLabels(mow);
   const notes = nonEmpty(mow.notes);
 
+  const jobRows: { label: string; value: string }[] = [];
+  if (job === 'pre_emergent') {
+    const details = preEmergentOf(mow);
+    if (details.product) jobRows.push({ label: 'Product', value: details.product });
+    if (details.rate) jobRows.push({ label: 'Rate', value: formatRate(details.rate) });
+    if (details.wateredIn !== undefined) {
+      jobRows.push({ label: 'Watered in', value: details.wateredIn ? 'Yes' : 'No' });
+    }
+  }
+
   return {
     title: formatMowDate(mow.startedAt),
     noun,
-    eyebrow: leaf ? 'LEAF CLEANUP TIME' : 'MOW TIME',
+    eyebrow: `${noun.toUpperCase()} TIME`,
     duration: formatDuration(mow.durationSeconds),
     startedLine: `${formatWeekday(mow.startedAt)} - started ${formatClockTime(mow.startedAt)}`,
     lawnCells,
     effortCells,
+    jobRows,
     weather,
     zones: zonesRow,
     toolsLabel: leaf ? 'Method' : 'Tools',
     tools,
     notes,
-    hasDetails: weather !== null || zonesRow !== null || tools.length > 0 || notes !== null,
+    hasDetails:
+      jobRows.length > 0 ||
+      weather !== null ||
+      zonesRow !== null ||
+      tools.length > 0 ||
+      notes !== null,
     beforePhotoUri: nonEmpty(mow.beforePhotoUri),
     afterPhotoUri: nonEmpty(mow.afterPhotoUri),
     artZones,
     artCaption,
-    shareLabel: leaf ? 'Share leaf cleanup' : 'Share mow',
+    shareLabel: `Share ${noun}`,
   };
 }

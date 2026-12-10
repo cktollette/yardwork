@@ -758,3 +758,143 @@ describe('MowEditScreen - redesign', () => {
     expect(json(tree)).toContain('This mow is no longer in your log.');
   });
 });
+
+describe('MowEditScreen - pre-emergent', () => {
+  const chip = (tree: ReactTestRenderer, accessibilityLabel: string) =>
+    tree.root.find(
+      (n) =>
+        n.props.accessibilityLabel === accessibilityLabel &&
+        n.props.accessibilityState !== undefined,
+    );
+  async function press(tree: ReactTestRenderer, accessibilityLabel: string): Promise<void> {
+    await act(async () => {
+      chip(tree, accessibilityLabel).props.onPress();
+    });
+  }
+  async function saveChanges(tree: ReactTestRenderer): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ label: 'Save changes' }).props.onPress();
+    });
+  }
+  async function type(tree: ReactTestRenderer, label: string, value: string): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: label }).props.onChangeText(value);
+    });
+  }
+  const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
+  const PRE = () =>
+    mow({
+      job: 'pre_emergent',
+      preEmergent: {
+        product: 'Prodiamine',
+        rate: { value: 0.37, unit: 'oz_per_k' },
+        wateredIn: true,
+      },
+    });
+  beforeEach(() => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  });
+  afterEach(() => {
+    (Alert.alert as jest.Mock & { mockRestore?: () => void }).mockRestore?.();
+  });
+
+  it('opens on Pre-emergent with its details filled in, and no HOC, bags, or tools', async () => {
+    mowRepository.getMowById.mockResolvedValue(PRE());
+    const tree = await renderDetail();
+    expect(chip(tree, 'Job: Pre-emergent').props.accessibilityState.selected).toBe(true);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Product' }).props.value).toBe('Prodiamine');
+    expect(tree.root.findByProps({ accessibilityLabel: 'Rate' }).props.value).toBe('0.37');
+    expect(tree.root.findByProps({ label: 'oz' }).props.selected).toBe(true);
+    for (const gone of ['Height of cut', 'Tools', 'Add bags']) {
+      expect(json(tree)).not.toContain(`"${gone}"`);
+    }
+    expect(navigation.setOptions).toHaveBeenLastCalledWith({ title: 'Edit pre-emergent' });
+  });
+
+  it('an untouched pre-emergent produces no patch', async () => {
+    mowRepository.getMowById.mockResolvedValue(PRE());
+    const tree = await renderDetail();
+    await saveChanges(tree);
+    expect(mowRepository.update).not.toHaveBeenCalled();
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('sends the changed details whole', async () => {
+    mowRepository.getMowById.mockResolvedValue(PRE());
+    const tree = await renderDetail();
+    await type(tree, 'Rate', '0.5');
+    await saveChanges(tree);
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', {
+      preEmergent: {
+        product: 'Prodiamine',
+        rate: { value: 0.5, unit: 'oz_per_k' },
+        wateredIn: true,
+      },
+    });
+  });
+
+  it('a bad rate blocks Save', async () => {
+    mowRepository.getMowById.mockResolvedValue(PRE());
+    const tree = await renderDetail();
+    await type(tree, 'Rate', 'abc');
+    expect(json(tree)).toContain('Enter a rate like 0.37');
+    expect(tree.root.findByProps({ label: 'Save changes' }).props.disabled).toBe(true);
+    await saveChanges(tree);
+    expect(mowRepository.update).not.toHaveBeenCalled();
+  });
+
+  it('leaving a pre-emergent with details asks first, in the spec copy', async () => {
+    mowRepository.getMowById.mockResolvedValue(PRE());
+    const tree = await renderDetail();
+    await press(tree, 'Job: Mow');
+    await saveChanges(tree);
+    expect(mowRepository.update).not.toHaveBeenCalled();
+    const [title, body, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+    expect(title).toBe('Change job?');
+    expect(body).toBe('This drops the product, rate, and watered in from this session.');
+    expect(buttons.map((b: { text: string }) => b.text)).toEqual(['Cancel', 'Change']);
+    await act(async () => {
+      buttons[1].onPress();
+    });
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', { job: 'mow' });
+  });
+
+  it('a pre-emergent with no details changes job with no confirm', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ job: 'pre_emergent' }));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Leaf cleanup');
+    await saveChanges(tree);
+    expect(Alert.alert).not.toHaveBeenCalled();
+    expect(mowRepository.update).toHaveBeenCalledWith('mow-1', { job: 'leaf_cleanup' });
+  });
+
+  it('a mow with a HOC and bags becoming a pre-emergent names both', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ hocInches: 2.5, clippingBags: 2 }));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Pre-emergent');
+    await type(tree, 'Product', 'Barricade');
+    await saveChanges(tree);
+    const [title, body, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+    expect(title).toBe('Change to pre-emergent?');
+    expect(body).toBe('This removes the height of cut, tools, and bag count saved on this mow.');
+    expect(buttons[0].text).toBe('Keep as mow');
+    await act(async () => {
+      buttons[1].onPress();
+    });
+    expect(mowRepository.update).toHaveBeenCalledWith(
+      'mow-1',
+      expect.objectContaining({ job: 'pre_emergent', preEmergent: { product: 'Barricade' } }),
+    );
+  });
+
+  it('a leaf cleanup with bags becoming a pre-emergent names the bags', async () => {
+    mowRepository.getMowById.mockResolvedValue(mow({ job: 'leaf_cleanup', clippingBags: 4 }));
+    const tree = await renderDetail();
+    await press(tree, 'Job: Pre-emergent');
+    await saveChanges(tree);
+    const [title, body, buttons] = (Alert.alert as jest.Mock).mock.calls.at(-1);
+    expect(title).toBe('Change to pre-emergent?');
+    expect(body).toBe('This removes the bag count saved on this leaf cleanup.');
+    expect(buttons[0].text).toBe('Keep as leaf cleanup');
+  });
+});

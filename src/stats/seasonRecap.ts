@@ -1,6 +1,6 @@
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { formatCompact, formatMowDay, formatThousands } from '../mow/format';
-import { isLeafCleanup } from '../mow/job';
+import { isMowJob } from '../mow/job';
 import type { Mow, Zone } from '../mow/models';
 import { deriveStats } from './deriveStats';
 
@@ -59,7 +59,7 @@ export function deriveSeasonRecap(
     }
     return s.startedAt >= start && s.startedAt < end;
   });
-  const mowStarts = season.filter((s) => !isLeafCleanup(s)).map((s) => s.startedAt);
+  const mowStarts = season.filter((s) => isMowJob(s)).map((s) => s.startedAt);
   if (mowStarts.length === 0) return null;
 
   const totalArea = totalAreaSqFt(zones as Zone[]);

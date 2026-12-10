@@ -76,10 +76,7 @@ async function renderSaveWith(d: DraftMow): Promise<ReactTestRenderer> {
   let tree!: ReactTestRenderer;
   await act(async () => {
     tree = create(
-      <SaveMowScreen
-        navigation={navigation as never}
-        route={{ params: { draft: d } } as never}
-      />,
+      <SaveMowScreen navigation={navigation as never} route={{ params: { draft: d } } as never} />,
     );
   });
   return tree;
@@ -193,7 +190,9 @@ describe('SaveMowScreen — clippings bags (seed-on-tap, no auto-fill)', () => {
 
     // The field shows the "Add bags" affordance, not a pre-filled stepper.
     expect(tree.root.findByProps({ accessibilityLabel: 'Add clippings bags' })).toBeTruthy();
-    expect(tree.root.findAllByProps({ accessibilityLabel: 'Increase clippings bags' })).toHaveLength(0);
+    expect(
+      tree.root.findAllByProps({ accessibilityLabel: 'Increase clippings bags' }),
+    ).toHaveLength(0);
 
     await pressSave(tree);
     expect('clippingBags' in savedPayload()).toBe(false);
@@ -233,7 +232,11 @@ describe('SaveMowScreen — clippings bags (seed-on-tap, no auto-fill)', () => {
 });
 
 describe('SaveMowScreen — before/after photos', () => {
-  function setPhoto(tree: ReactTestRenderer, slot: 'before' | 'after', uri: string | undefined): void {
+  function setPhoto(
+    tree: ReactTestRenderer,
+    slot: 'before' | 'after',
+    uri: string | undefined,
+  ): void {
     act(() => {
       tree.root.findByType('PhotoSlots' as never).props.onChange(slot, uri);
     });
@@ -267,7 +270,13 @@ describe('SaveMowScreen — before/after photos', () => {
 });
 
 describe('SaveMowScreen — zone coverage', () => {
-  const TWO_ZONES = { id: 'prop-1', zones: [{ id: 'z1', name: 'Front' }, { id: 'z2', name: 'Back' }] };
+  const TWO_ZONES = {
+    id: 'prop-1',
+    zones: [
+      { id: 'z1', name: 'Front' },
+      { id: 'z2', name: 'Back' },
+    ],
+  };
   const zonePicker = (tree: ReactTestRenderer) => tree.root.findByType('ZonePicker' as never);
   function savedPayload(): Record<string, unknown> {
     return (mowRepository.saveMow as jest.Mock).mock.calls[0][0];
@@ -280,7 +289,10 @@ describe('SaveMowScreen — zone coverage', () => {
   });
 
   it('does not show the selector for a single-zone lawn', async () => {
-    propertyRepository.getOrCreateDefault.mockResolvedValue({ id: 'prop-1', zones: [{ id: 'z1', name: 'Front' }] });
+    propertyRepository.getOrCreateDefault.mockResolvedValue({
+      id: 'prop-1',
+      zones: [{ id: 'z1', name: 'Front' }],
+    });
     const tree = await renderSave(600);
     expect(tree.root.findAllByType('ZonePicker' as never)).toHaveLength(0);
   });
@@ -409,7 +421,9 @@ describe('SaveMowScreen - after a save', () => {
     expect(saving.props.disabled).toBe(true);
     expect(tree.root.findByProps({ label: 'Discard' }).props.disabled).toBe(true);
     expect(tree.root.findByProps({ accessibilityLabel: 'Mow notes' }).props.editable).toBe(false);
-    expect(tree.root.findByProps({ accessibilityLabel: 'Add clippings bags' }).props.disabled).toBe(true);
+    expect(tree.root.findByProps({ accessibilityLabel: 'Add clippings bags' }).props.disabled).toBe(
+      true,
+    );
     expect(tree.root.findByType('PhotoSlots' as never).props.disabled).toBe(true);
     expect(navigation.replace).not.toHaveBeenCalled();
 
@@ -753,7 +767,9 @@ describe('SaveMowScreen - leaf cleanup job', () => {
     await pressAdd(tree, 'Add leaf bags');
     await pressLabel(tree, 'Save leaf cleanup');
 
-    expect(savedPayload()).toEqual(expect.objectContaining({ job: 'leaf_cleanup', clippingBags: 9 }));
+    expect(savedPayload()).toEqual(
+      expect.objectContaining({ job: 'leaf_cleanup', clippingBags: 9 }),
+    );
   });
 
   it('a mow seeds its bags from the last mow, not from a newer leaf cleanup', async () => {
@@ -899,7 +915,7 @@ describe('SaveMowScreen - logged by hand (manual)', () => {
     expect(mowRepository.saveMow).not.toHaveBeenCalled();
   });
 
-  it('a past session gets no weather (it would be today\'s), but still asks for activity', async () => {
+  it("a past session gets no weather (it would be today's), but still asks for activity", async () => {
     const t = await renderManual(newEntry());
     await pickDate(t, 'mow-date-picker', new Date(2026, 11, 5, 0, 0));
     await typeMinutes(t, '45');
@@ -950,7 +966,11 @@ describe('SaveMowScreen - logged by hand (manual)', () => {
     await pressSave(t);
     const start = new Date(2026, 11, 8, 17, 20).getTime();
     expect(mowRepository.saveMow).toHaveBeenCalledWith(
-      expect.objectContaining({ startedAt: start, endedAt: start + 40 * MIN, durationSeconds: 2400 }),
+      expect.objectContaining({
+        startedAt: start,
+        endedAt: start + 40 * MIN,
+        durationSeconds: 2400,
+      }),
     );
   });
 
@@ -973,5 +993,162 @@ describe('SaveMowScreen - logged by hand (manual)', () => {
     expect(mowRepository.saveMow).toHaveBeenCalledWith(
       expect.objectContaining({ job: 'leaf_cleanup', durationSeconds: 1800 }),
     );
+  });
+});
+
+describe('SaveMowScreen - pre-emergent job', () => {
+  async function choosePre(tree: ReactTestRenderer): Promise<void> {
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Job: Pre-emergent' }).props.onPress();
+    });
+  }
+  const text = (t: ReactTestRenderer) => JSON.stringify(t.toJSON());
+  async function type(t: ReactTestRenderer, label: string, value: string): Promise<void> {
+    await act(async () => {
+      t.root.findByProps({ accessibilityLabel: label }).props.onChangeText(value);
+    });
+  }
+  async function pressSavePre(t: ReactTestRenderer): Promise<void> {
+    await act(async () => {
+      t.root.findByProps({ label: 'Save pre-emergent' }).props.onPress();
+    });
+  }
+
+  beforeEach(() => {
+    // A mow history with a HOC, tools, and bags: none of it may reach a pre-emergent.
+    mowRepository.listMows.mockResolvedValue([
+      {
+        id: 'old',
+        propertyId: 'prop-1',
+        startedAt: 1,
+        endedAt: 2,
+        durationSeconds: 1,
+        hocInches: 2.5,
+        toolTypes: ['mower'],
+        clippingBags: 2,
+      },
+    ]);
+  });
+
+  it('offers three job chips in order', async () => {
+    const t = await renderSave(1800);
+    const labels = t.root
+      .findAll(
+        (n) =>
+          typeof n.props.accessibilityLabel === 'string' &&
+          n.props.accessibilityLabel.startsWith('Job: ') &&
+          typeof n.props.onPress === 'function' &&
+          n.props.label,
+      )
+      .map((n) => n.props.label);
+    expect(labels).toEqual(['Mow', 'Leaf cleanup', 'Pre-emergent']);
+  });
+
+  it('swaps height of cut, bags, and tools for product, rate, and watered in', async () => {
+    const t = await renderSave(1800);
+    await choosePre(t);
+    for (const gone of ['Height of cut', 'Tools', 'Method', 'Add bags']) {
+      expect(text(t)).not.toContain(`"${gone}"`);
+    }
+    for (const row of ['Product', 'Rate', 'Watered in', 'per 1,000 sq ft', 'lb', 'oz', 'fl oz']) {
+      expect(text(t)).toContain(`"${row}"`);
+    }
+    expect(t.root.findByProps({ accessibilityLabel: 'Product' }).props.placeholder).toBe(
+      'Name on the bag',
+    );
+    // lb is chosen by default; watered in starts unanswered.
+    expect(t.root.findByProps({ label: 'lb' }).props.selected).toBe(true);
+    expect(
+      t.root.findAllByProps({ accessibilityLabel: 'Pre-emergent notes' }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it('saves the job and its details, and none of the prefilled mow details', async () => {
+    const t = await renderSave(1800);
+    await choosePre(t);
+    await type(t, 'Product', '  Prodiamine 65 WDG ');
+    await type(t, 'Rate', '.37');
+    await act(async () => {
+      t.root.findByProps({ label: 'oz' }).props.onPress();
+    });
+    // Watered in: Yes.
+    const yes = t.root.findAll(
+      (n) => n.props.accessibilityRole === 'radio' && n.props.accessibilityLabel === 'Yes',
+    )[0];
+    await act(async () => {
+      yes.props.onPress();
+    });
+    await pressSavePre(t);
+
+    const saved = mowRepository.saveMow.mock.calls[0][0];
+    expect(saved).toMatchObject({
+      job: 'pre_emergent',
+      preEmergent: {
+        product: 'Prodiamine 65 WDG',
+        rate: { value: 0.37, unit: 'oz_per_k' },
+        wateredIn: true,
+      },
+    });
+    for (const key of ['hocInches', 'toolTypes', 'clippingBags', 'leafMethods']) {
+      expect(key in saved).toBe(false);
+    }
+    expect(analytics.track).toHaveBeenCalledWith(
+      expect.objectContaining({ properties: expect.objectContaining({ job: 'pre_emergent' }) }),
+    );
+  });
+
+  it('a pre-emergent with nothing entered saves the job alone', async () => {
+    const t = await renderSave(1800);
+    await choosePre(t);
+    await pressSavePre(t);
+    const saved = mowRepository.saveMow.mock.calls[0][0];
+    expect(saved.job).toBe('pre_emergent');
+    expect('preEmergent' in saved).toBe(false);
+  });
+
+  it('a rate that does not parse shows the line and blocks Save until fixed or cleared', async () => {
+    const t = await renderSave(1800);
+    await choosePre(t);
+    await type(t, 'Rate', '120');
+    expect(text(t)).toContain('Enter a rate like 0.37');
+    expect(t.root.findByProps({ label: 'Save pre-emergent' }).props.disabled).toBe(true);
+    await pressSavePre(t);
+    expect(mowRepository.saveMow).not.toHaveBeenCalled();
+
+    await type(t, 'Rate', '');
+    expect(text(t)).not.toContain('Enter a rate like 0.37');
+    expect(t.root.findByProps({ label: 'Save pre-emergent' }).props.disabled).toBe(false);
+  });
+
+  it('keeps what was typed when switching job and back', async () => {
+    const t = await renderSave(1800);
+    await choosePre(t);
+    await type(t, 'Product', 'Barricade');
+    await act(async () => {
+      t.root.findByProps({ accessibilityLabel: 'Job: Mow' }).props.onPress();
+    });
+    await choosePre(t);
+    expect(t.root.findByProps({ accessibilityLabel: 'Product' }).props.value).toBe('Barricade');
+  });
+
+  it('a mow does not store anything typed while the pre-emergent chip was chosen', async () => {
+    const t = await renderSave(1800);
+    await choosePre(t);
+    await type(t, 'Product', 'Barricade');
+    await act(async () => {
+      t.root.findByProps({ accessibilityLabel: 'Job: Mow' }).props.onPress();
+    });
+    await pressSave(t);
+    const saved = mowRepository.saveMow.mock.calls[0][0];
+    expect('job' in saved).toBe(false);
+    expect('preEmergent' in saved).toBe(false);
+  });
+
+  it('a failed write names the pre-emergent', async () => {
+    mowRepository.saveMow.mockRejectedValueOnce(new Error('disk'));
+    const t = await renderSave(1800);
+    await choosePre(t);
+    await pressSavePre(t);
+    expect(Alert.alert).toHaveBeenCalledWith('Could not save pre-emergent', 'Please try again.');
   });
 });

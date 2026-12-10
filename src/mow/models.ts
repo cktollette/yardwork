@@ -10,6 +10,7 @@ import type { EquipmentType } from '../equipment/models';
 import type { Weather } from '../weather/WeatherService';
 import type { Activity } from '../activity/ActivityService';
 import type { LeafMethod } from './job';
+import type { PreEmergentDetails } from './preEmergent';
 
 /** A `[longitude, latitude]` coordinate pair, GeoJSON axis order. */
 export type Position = [number, number];
@@ -119,14 +120,22 @@ export interface Mow {
    * treats anything malformed as a mow. A leaf cleanup counts toward the week
    * streak, hours, and distance, and stays out of mow-only stats (D-096).
    * Save-time editable. A leaf cleanup stores no `hocInches` and no `toolTypes`.
+   * v17 adds `'pre_emergent'`, counted the same way (not a mow); it stores no
+   * `hocInches`, `toolTypes`, `clippingBags`, or `leafMethods`.
    */
-  job?: 'leaf_cleanup';
+  job?: 'leaf_cleanup' | 'pre_emergent';
   /**
    * How the leaves were handled (sweeper / blower / mulching mower), deduped
    * and canonically ordered. Leaf cleanups only; absent means none recorded.
    * Never an empty array. See normalizeLeafMethods.
    */
   leafMethods?: LeafMethod[];
+  /**
+   * A pre-emergent application's product, rate, and watered in (v17).
+   * Pre-emergents only; absent when nothing was entered. Read it through
+   * preEmergentOf (src/mow/preEmergent.ts), which drops malformed parts.
+   */
+  preEmergent?: PreEmergentDetails;
   /**
    * Optional before/after photos of the lawn (D-057). Two independent, optional
    * slots — NOT a photo list. Each holds an APP-OWNED file URI (the picker's

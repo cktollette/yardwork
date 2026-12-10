@@ -75,7 +75,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 //     additive: absent reads as "a mow", so no data transform runs on upgrade
 //     and older records load cleanly. Readers go through sessionJob, which
 //     also reads a malformed value as a mow.
-export const SCHEMA_VERSION = 16;
+// v17: Mow.job gained `'pre_emergent'`, and Mow gained optional `preEmergent`
+//     ({ product?, rate?: { value, unit }, wateredIn? }). Purely additive: no
+//     data transform runs on upgrade and older records load cleanly. Readers go
+//     through sessionJob and preEmergentOf, which drop malformed parts.
+export const SCHEMA_VERSION = 17;
 export const SCHEMA_VERSION_KEY = '@yardwork/schema-version';
 
 /**

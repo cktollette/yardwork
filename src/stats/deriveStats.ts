@@ -14,15 +14,16 @@
  *    gate, distinct from total mow count). Fewer => null.
  * Lifetime counts and streaks always compute (empty log => 0).
  *
- * Leaf cleanups (D-096): the log holds sessions, and a session is a mow unless
- * its job says leaf cleanup. A leaf cleanup counts toward the week streak,
+ * Leaf cleanups and pre-emergents (D-096): the log holds sessions, and a
+ * session is a mow unless its job says otherwise (isMowJob). Either counts
+ * toward the week streak,
  * hours, and distance. It is not a mow, so it is left out of the mow count,
  * the cadence averages, area mowed, pace, average height of cut, and the
  * most-used tool. Every gate above counts mows only.
  */
 
 import type { EquipmentType } from '../equipment/models';
-import { isLeafCleanup } from '../mow/job';
+import { isMowJob } from '../mow/job';
 import { rankToolUsage, type ToolUsage } from '../mow/tools';
 
 const MS_PER_DAY = 86_400_000;
@@ -66,7 +67,7 @@ export interface StatsMow {
    */
   activity?: { distanceMi?: number };
   /**
-   * What the session was; only `'leaf_cleanup'` is not a mow (absent or
+   * What the session was; only `'leaf_cleanup'` and `'pre_emergent'` are not mows (absent or
    * anything else reads as a mow, see sessionJob). Typed loosely because it is
    * read tolerantly straight off storage.
    */
@@ -189,10 +190,10 @@ export function deriveStats(sessions: StatsMow[], opts: DeriveStatsOptions): Sta
   const { now } = opts;
   const area = opts.areaSqFt != null && opts.areaSqFt > 0 ? opts.areaSqFt : null;
 
-  // `sessions` is the whole log; `mows` is the log without leaf cleanups.
+  // `sessions` is the whole log; `mows` is the log without other jobs.
   // Hours, distance, and streaks read `sessions`. Everything else is a
   // statement about mowing and reads `mows` (D-096).
-  const mows = sessions.filter((s) => !isLeafCleanup(s));
+  const mows = sessions.filter((s) => isMowJob(s));
 
   const lifetimeMows = mows.length;
   const secondsOf = (list: StatsMow[]) =>

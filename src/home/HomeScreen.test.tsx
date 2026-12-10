@@ -221,6 +221,18 @@ describe('HomeScreen - hero', () => {
     expect(text(t)).toContain('1.4'); // hours: both sessions, 2 x 42:18
   });
 
+  it('a pre-emergent as the newest session: named in the hero and the share button, pill says what was logged', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'pre', job: 'pre_emergent', startedAt: THIS_WEEK }),
+      makeMow({ id: 'm', startedAt: LAST_WEEK }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('LAST PRE-EMERGENT');
+    expect(text(t)).toContain('Pre-emergent down this week');
+    expect(text(t)).toContain('Share pre-emergent');
+    expect(ring(t)).toMatchObject({ full: true });
+  });
+
   it('a week with a mow and a leaf cleanup still reads Mowed this week', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'leaf', job: 'leaf_cleanup' }),

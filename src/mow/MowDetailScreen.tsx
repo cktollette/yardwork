@@ -183,6 +183,16 @@ export default function MowDetailScreen({ navigation, route }: Props) {
   const hasPhoto = before !== null || after !== null;
 
   const detailRows: { key: string; node: (first: boolean) => ReactNode }[] = [];
+  for (const row of model.jobRows) {
+    detailRows.push({
+      key: row.label,
+      node: (first) => (
+        <DetailRow key={row.label} label={row.label} first={first}>
+          <Text style={styles.detailText}>{row.value}</Text>
+        </DetailRow>
+      ),
+    });
+  }
   if (model.weather !== null) {
     const weather = model.weather;
     detailRows.push({
@@ -294,9 +304,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
           onPress={() => void onShare()}
         />
       </ScrollView>
-      {shareModel && (
-        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
-      )}
+      {shareModel && <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />}
     </>
   );
 }
