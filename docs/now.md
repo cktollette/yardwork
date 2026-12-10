@@ -56,6 +56,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 4. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
+   Spec ready 2026-12-10: `docs/design/redesign.md`, Profile, "Usage data switch" (D-107): the
+   row, its state table, the storage key, and the exact site sentences to swap in.
 5. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
    (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
    `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
@@ -65,6 +67,11 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    change or give it its own build, then confirm a symbolicated `$exception` in PostHog. The
    PostHog project is named "Default project" (Kent saw no other), which is the Klippa project
    that also receives another product's web events.
+6. Smoke screenshots the agents can read (tooling, XS, from the design track 2026-12-10):
+   agent sandboxes cannot download Actions artifacts (blob storage host blocked), so the site
+   refresh and the digest cannot use them. After the smoke run, also force-push the PNGs to a
+   `smoke-screenshots` branch (orphan, one commit, overwritten each run) with the run id in the
+   commit message. Docs and CI only; nothing in the binary changes.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -466,15 +473,14 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
-2. Site raster refresh (screenshots, og.png). Phase 1 is in build 17, but agent sessions cannot
-   run the app to capture it: needs the UI smoke flows (merged 2026-12-09, see App track) or screenshots from
-   Kent's phone. Blocked until one of those exists.
-3. Spec the small App track UI item that has no design yet: the `Share anonymous usage data`
-   switch on Profile (item 4). From the app track, 2026-12-09: `Log a past mow` shipped without a
-   frame, as a text button under Home's filled action (every state but a mow in progress, the
-   empty state included) opening Save mow with a `WHEN` card (date, start time, duration, job)
-   in place of the timer summary; fold it into the spec.
-4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
+2. Site raster refresh (screenshots, og.png). Still blocked, for a new reason: the smoke
+   screenshots exist (run 48333981118, artifact `smoke-screenshots`), but the agent sandbox
+   cannot download Actions artifacts (the blob storage host is outside its network rules,
+   checked 2026-12-10). Unblocks when either the app track's smoke workflow also commits the
+   PNGs somewhere in the repo (for example a `smoke-screenshots` branch, which the digest could
+   use too), or Kent allows `*.blob.core.windows.net` in this environment's network settings.
+   The demo data is seeded, so the shots are fit for the site once reachable.
+3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
