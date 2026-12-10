@@ -144,6 +144,22 @@ describe('empty install', () => {
     press(t, 'Edit location');
     expect(json(t)).toContain('City'); // sheet opened
   });
+
+  it('arriving from the Home reminder row opens the location sheet once', async () => {
+    const setParams = jest.fn();
+    let t!: ReactTestRenderer;
+    await act(async () => {
+      t = create(
+        <ProfileScreen
+          navigation={{ navigate, setParams } as never}
+          route={{ params: { openLocation: true } } as never}
+        />,
+      );
+    });
+    await act(async () => {});
+    expect(json(t)).toContain('City');
+    expect(setParams).toHaveBeenCalledWith({ openLocation: undefined });
+  });
 });
 
 describe('seeded', () => {

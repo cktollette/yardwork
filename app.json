@@ -31,7 +31,8 @@
           "photosPermission": "Klippa adds photos of your lawn to a mow's before/after record.",
           "cameraPermission": "Klippa lets you photograph your lawn before and after a mow."
         }
-      ]
+      ],
+      "./plugins/withoutPushEntitlement"
     ],
     "ios": {
       "supportsTablet": true,

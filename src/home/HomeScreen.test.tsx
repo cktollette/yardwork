@@ -37,10 +37,27 @@ jest.mock('../share/ShareCardModal', () => {
     ),
   };
 });
+// The local-notification boundary and the asked-year flag: no native module,
+// no storage.
+jest.mock('../reminder/ExpoReminderService', () => ({
+  expoReminderService: {
+    getPermission: jest.fn(),
+    requestPermission: jest.fn(),
+    schedule: jest.fn(),
+    cancel: jest.fn(),
+    onTap: jest.fn(),
+  },
+}));
+jest.mock('../reminder/askedStore', () => ({
+  readAskedYear: jest.fn(),
+  writeAskedYear: jest.fn(),
+}));
 import {
   mowRepository,
   propertyRepository,
 } from '../mow/asyncStorageRepositories';
+import { expoReminderService } from '../reminder/ExpoReminderService';
+import { readAskedYear, writeAskedYear } from '../reminder/askedStore';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 
@@ -65,6 +82,9 @@ function Tabs() {
     <Tab.Navigator tabBar={() => null} screenOptions={{ headerShown: false }}>
       <Tab.Screen name="Home" component={HomeScreen} />
       <Tab.Screen name="Mow">{() => <Text>MOW_TAB_SCREEN</Text>}</Tab.Screen>
+      <Tab.Screen name="Profile">
+        {({ route }) => <Text>{`PROFILE openLocation=${String(route.params?.openLocation)}`}</Text>}
+      </Tab.Screen>
     </Tab.Navigator>
   );
 }
@@ -160,6 +180,11 @@ beforeEach(() => {
   jest.spyOn(Date, 'now').mockImplementation(() => NOW);
   setTimer(IDLE_TIMER);
   getProperty.mockResolvedValue(PROPERTY);
+  (expoReminderService.getPermission as jest.Mock).mockResolvedValue('undetermined');
+  (expoReminderService.schedule as jest.Mock).mockResolvedValue(undefined);
+  (expoReminderService.cancel as jest.Mock).mockResolvedValue(undefined);
+  (readAskedYear as jest.Mock).mockResolvedValue(null);
+  (writeAskedYear as jest.Mock).mockResolvedValue(undefined);
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -565,3 +590,104 @@ describe('HomeScreen - season recap row (D-103)', () => {
   });
 });
 
+
+describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', () => {
+  // Local-time dates: the window table is in local time.
+  const JAN_15 = new Date(2027, 0, 15, 12).getTime();
+  const MAR_5 = new Date(2027, 2, 5, 12).getTime();
+  const MAR_1_9AM = new Date(2027, 2, 1, 9).getTime();
+  const ZONED: Property = { ...PROPERTY, hardinessZone: '8a' };
+  const at = (now: number) => jest.spyOn(Date, 'now').mockImplementation(() => now);
+  const permission = expoReminderService.getPermission as jest.Mock;
+  const request = expoReminderService.requestPermission as jest.Mock;
+  const schedule = expoReminderService.schedule as jest.Mock;
+
+  it('before the window, with a zone and no answer yet, asks from a tap and schedules Mar 1 9 AM', async () => {
+    at(JAN_15);
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY, job: 'leaf_cleanup' })]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Pre-emergent reminder');
+    expect(text(t)).toContain("Get a heads-up when Zone 8a's window opens");
+    // Never asked on launch.
+    expect(request).not.toHaveBeenCalled();
+    request.mockResolvedValue('granted');
+    permission.mockResolvedValue('granted');
+    await pressText(t, 'Pre-emergent reminder');
+    await act(async () => {});
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(writeAskedYear).toHaveBeenCalledWith(2027);
+    expect(schedule).toHaveBeenCalledWith(
+      MAR_1_9AM,
+      expect.objectContaining({ title: 'Pre-emergent window is open' }),
+    );
+    expect(text(t)).toContain('Pre-emergent reminder set');
+    expect(text(t)).toContain('Mar 1 - Zone 8a');
+  });
+
+  it('a set reminder opens the location sheet to change the zone', async () => {
+    at(JAN_15);
+    permission.mockResolvedValue('granted');
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
+    const t = await renderHome();
+    // Every load keeps the scheduled reminder in line.
+    expect(schedule).toHaveBeenCalledWith(MAR_1_9AM, expect.anything());
+    await pressText(t, 'Pre-emergent reminder set');
+    expect(text(t)).toContain('PROFILE openLocation=true');
+  });
+
+  it('with no zone, asks for one in January and February', async () => {
+    at(JAN_15);
+    listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Set your hardiness zone to get one');
+    await pressText(t, 'Pre-emergent reminder');
+    expect(text(t)).toContain('PROFILE openLocation=true');
+  });
+
+  it('a denied permission shows no reminder row, and a past answer this year neither', async () => {
+    at(JAN_15);
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
+    permission.mockResolvedValue('denied');
+    expect(text(await renderHome())).not.toContain('Pre-emergent');
+    permission.mockResolvedValue('undetermined');
+    (readAskedYear as jest.Mock).mockResolvedValue(2027);
+    expect(text(await renderHome())).not.toContain('Pre-emergent');
+  });
+
+  it('once the window opens, the row says so and switches to the Mow tab', async () => {
+    at(MAR_5);
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: MAR_5 - DAY })]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Pre-emergent window is open');
+    expect(text(t)).toContain('Zone 8a - Mar 1 to Mar 25');
+    await pressText(t, 'Pre-emergent window is open');
+    expect(text(t)).toContain('MOW_TAB_SCREEN');
+  });
+
+  it('a pre-emergent already down this year hides the window row', async () => {
+    at(MAR_5);
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: MAR_5 - DAY, job: 'pre_emergent' })]);
+    expect(text(await renderHome())).not.toContain('Pre-emergent window is open');
+  });
+
+  it('is not shown while a mow is in progress', async () => {
+    at(JAN_15);
+    setTimer(start(JAN_15 - 60_000));
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
+    expect(text(await renderHome())).not.toContain('Pre-emergent reminder');
+  });
+
+  it('in December the recap keeps the row', async () => {
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Your 2026 season');
+    expect(text(t)).not.toContain('Pre-emergent reminder');
+  });
+});
