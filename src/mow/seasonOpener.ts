@@ -18,6 +18,8 @@ export function seasonOpener<T extends OpenerSession>(sessions: T[], now: number
   let best: T | null = null;
   for (const s of sessions) {
     if (!isPreEmergent(s) || !isFiniteNumber(s.startedAt)) continue;
+    // A session dated after `now` cannot have opened the season yet.
+    if (s.startedAt > now) continue;
     if (new Date(s.startedAt).getFullYear() !== year) continue;
     // Earliest start wins; an exact tie goes to the lower id, so the choice
     // never depends on the order the log was read in.

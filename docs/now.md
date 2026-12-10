@@ -23,8 +23,9 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 1. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
-   - Core (Track, v1, S): SHIPPED 2026-12-10 (PR 132, see Merged since build 19). Next PR: the
-     season opener (spec section 2), then the reminder (section 3, the native one).
+   - Core (Track, v1, S): SHIPPED 2026-12-10 (PR 132, see Merged since build 19).
+   - Opener part (b), spec section 2: SHIPPED 2026-12-10 (see Merged since build 19). Next PR:
+     the reminder (section 3, the native one).
    - Season Opener (Prove, v1, M), Kent's ask: use it to pull people back for the year. Two parts
      only. (a) One local notification when the user's pre-emergent window opens, from a
      grass-type and region date window; the current weather endpoint has no soil temperature, so
@@ -106,6 +107,19 @@ run the workflow by hand):
   of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+- The season opener (D-104, spec section 2). RISKY UI CHANGE for Mow saved. Derived, never
+  stored: the earliest pre-emergent of the current local calendar year (not one dated after
+  now). The current streak no longer counts weeks before the opener's week, so on the day the
+  first pre-emergent is logged a winter streak of leaf cleanups drops to 1 (say this once in the
+  digest); the longest streak is untouched. Mow saved for the opener reads `2027 season open`,
+  the ring label `SEASON WEEK`, and `Your streak starts fresh today.` (or `Season open since
+  Mar 2.` for a late log), with no best pace line. The share card reads `SEASON OPEN` over the
+  year with sq ft, time, and temp cells (`Share season open`, also from Home). Mow detail adds a
+  `Season` row (`2027 season opener`) and the Log card a `Season opener` pill. Verified by
+  types, 1448 unit tests (also run under America/Chicago), CI, and an independent review (its
+  should-fixes done: a future-dated pre-emergent zeroed the streak, the "today" line compared
+  weeks not days, the Season Recap now opts out of the cut, year-edge tests). Never run on a
+  phone.
   Check on device: (1) the three job chips on one line on your phone; (2) the Rate row: the
   decimal keypad, the unit chips and caption beside them; (3) the Watered in control; (4) the
   rows above the keyboard.
@@ -519,7 +533,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Needs your call
 
-- (empty)
+- Fall pre-emergent as the season opener. Per D-104 the first pre-emergent of the calendar year
+  opens the season, so someone whose first one of the year is a September Poa annua
+  application gets `2027 season open` in September and their summer streak drops to 1.
+  Recommend: only a pre-emergent dated January to June can open the season; a later one is an
+  ordinary pre-emergent. Small change, app track builds it on your yes.
 
 Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedback` mail yet.
 

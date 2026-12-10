@@ -45,7 +45,7 @@ export const MIN_MOWS_FOR_MOST_USED_TOOL = 3;
 
 /** The only shape deriveStats needs from a mow — Mow satisfies this structurally. */
 export interface StatsMow {
-  /** The session's id; only used to break a tie between two season openers. */
+  /** The session's id, passed through to the season opener lookup. */
   id?: string;
   /** epoch ms when the mow started */
   startedAt: number;

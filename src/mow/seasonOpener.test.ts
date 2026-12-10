@@ -177,3 +177,28 @@ describe('the opener elsewhere', () => {
     expect(buildLogCard(s('m', NOW), ZONES, { seasonOpener: true }).seasonPill).toBeNull();
   });
 });
+
+describe('the season edges', () => {
+  // Local-time constructors, so the year rule holds in any TZ.
+  const NEW_YEAR = new Date(2027, 0, 1, 12).getTime();
+
+  it('a pre-emergent from last December does not open this season', () => {
+    const lastYear = pre('dec', new Date(2026, 11, 31, 9).getTime());
+    expect(seasonOpener([lastYear], NEW_YEAR)).toBeNull();
+    expect(seasonOpenAt([lastYear], NEW_YEAR)).toBeNull();
+  });
+
+  it('a pre-emergent on January 1 opens the season', () => {
+    const jan1 = pre('jan1', new Date(2027, 0, 1, 9).getTime());
+    const dec = pre('dec', new Date(2026, 11, 31, 9).getTime());
+    expect(seasonOpener([dec, jan1], NEW_YEAR)?.id).toBe('jan1');
+  });
+
+  it('a pre-emergent dated after now does not open the season or zero the streak', () => {
+    const future = pre('later', NOW + 3 * DAY);
+    expect(seasonOpener([future], NOW)).toBeNull();
+    const thisWeek = s('m', NOW - DAY);
+    const stats = deriveStats([...WINTER, thisWeek, future], { now: NOW });
+    expect(stats.currentStreakWeeks).toBeGreaterThan(0);
+  });
+});

@@ -1,7 +1,7 @@
 import type { StatCell } from '../components/StatRow';
 import { coveredAreaSqFt } from '../lawn/zones';
 import { bestPaceYetSqFtPerMinute } from '../share/shareCardModel';
-import { deriveStats, hasMowInCurrentWeek, isoWeekIndex } from '../stats/deriveStats';
+import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
 import { bagsFilled } from './bags';
 import { formatDuration, formatMowDay } from './format';
 import { isSeasonOpener } from './seasonOpener';
@@ -104,17 +104,17 @@ export function buildMowSavedModel(
 
   // The season opener variant (docs/design/pre-emergent.md, section 2): the
   // first pre-emergent of this year opens the season and the streak restarts
-  // from its week. Logged in an earlier week (a late log), the ring shows the
+  // from its week. Logged on an earlier day (a late log), the ring shows the
   // real streak since then and the line says when the season opened.
   if (!isSeasonOpener(mow, allMows, now)) return standard;
   const year = new Date(mow.startedAt).getFullYear();
-  const openedThisWeek = isoWeekIndex(mow.startedAt) === isoWeekIndex(now);
+  const openedToday = new Date(mow.startedAt).toDateString() === new Date(now).toDateString();
   return {
     ...standard,
     title: `${year} season open`,
     shareLabel: 'Share season open',
     ringLabel: 'SEASON WEEK',
-    line: openedThisWeek
+    line: openedToday
       ? 'Your streak starts fresh today.'
       : `Season open since ${formatMowDay(mow.startedAt)}.`,
     bestPaceLabel: null,
