@@ -11,6 +11,7 @@ import { useTabBarClearance } from '../navigation/tabBarMetrics';
 import { colors, radii, spacing, typography } from '../theme';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
 import { buildLogCard, groupMowsByMonth } from './logFeed';
+import { seasonOpener } from './seasonOpener';
 import type { Mow, Zone } from './models';
 import { isIdle } from './mowSegments';
 import type { RootTabScreenProps } from './navigation';
@@ -23,8 +24,18 @@ type Props = RootTabScreenProps<'Log'>;
 const PHOTO_HEIGHT = 150;
 
 /** One session in the feed. Everything it shows comes from buildLogCard. */
-function FeedCard({ mow, zones, onPress }: { mow: Mow; zones: Zone[]; onPress: () => void }) {
-  const card = buildLogCard(mow, zones);
+function FeedCard({
+  mow,
+  zones,
+  seasonOpener,
+  onPress,
+}: {
+  mow: Mow;
+  zones: Zone[];
+  seasonOpener: boolean;
+  onPress: () => void;
+}) {
+  const card = buildLogCard(mow, zones, { seasonOpener });
   // A photo whose file will not load is treated as absent, never a blank block.
   const [failedUri, setFailedUri] = useState<string | null>(null);
   const photoUri = card.photoUri !== failedUri ? card.photoUri : null;
@@ -58,8 +69,9 @@ function FeedCard({ mow, zones, onPress }: { mow: Mow; zones: Zone[]; onPress: (
             testID="log-card-photo"
           />
         )}
-        {card.pills.length > 0 && (
+        {(card.pills.length > 0 || card.seasonPill !== null) && (
           <View style={styles.pills}>
+            {card.seasonPill !== null && <Pill label={card.seasonPill} tone="positive" />}
             {card.pills.map((label) => (
               <Pill key={label} label={label} />
             ))}
@@ -94,6 +106,8 @@ export default function MowListScreen({ navigation }: Props) {
   );
   const mows = data?.[0] ?? null;
   const sections = useMemo(() => (mows ? groupMowsByMonth(mows) : []), [mows]);
+  // The one session (at most) that opened this year's season.
+  const openerId = useMemo(() => (mows ? seasonOpener(mows, Date.now())?.id : undefined), [mows]);
 
   // A rejected read surfaces the error state instead of hanging on blank.
   if (status === 'error') {
@@ -160,6 +174,7 @@ export default function MowListScreen({ navigation }: Props) {
           <FeedCard
             mow={item}
             zones={zones}
+            seasonOpener={item.id === openerId}
             onPress={() => navigation.navigate('MowDetail', { mowId: item.id })}
           />
         )}

@@ -66,7 +66,8 @@ export function deriveSeasonRecap(
   // Same rules as Statistics: the season's sessions handed to deriveStats.
   const stats = deriveStats(
     season.map((s) => ({ ...s, coveredAreaSqFt: coveredAreaSqFt(s.zoneIds, zones) })),
-    { areaSqFt: totalArea > 0 ? totalArea : null, now },
+    // A past season: no current-year opener cut (the recap reads only the longest streak).
+    { areaSqFt: totalArea > 0 ? totalArea : null, now, seasonOpenAt: null },
   );
 
   return {

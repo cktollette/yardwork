@@ -19,6 +19,7 @@ import ShareCardModal from '../share/ShareCardModal';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
 import { colors, spacing, typography } from '../theme';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
+import { isSeasonOpener } from './seasonOpener';
 import { buildMowSavedModel } from './mowSavedModel';
 import type { RootStackScreenProps } from './navigation';
 
@@ -70,15 +71,22 @@ export default function MowSavedScreen({ navigation, route }: Props) {
   // re-read falls back to what is on screen (logged, never thrown).
   const handleShare = useCallback(async () => {
     if (data === null) return;
-    let { mow } = data;
+    let { mow, mows } = data;
     try {
       const fresh = await mowRepository.listMows();
       const freshMow = fresh.find((m) => m.id === mowId);
-      if (freshMow) mow = freshMow;
+      if (freshMow) {
+        mow = freshMow;
+        mows = fresh;
+      }
     } catch (e) {
       if (__DEV__) console.warn(`[mow-saved] share re-read failed, using held data: ${String(e)}`);
     }
-    setShareModel(buildShareCardModel(mow, data.property.zones));
+    setShareModel(
+      buildShareCardModel(mow, data.property.zones, {
+        seasonOpener: isSeasonOpener(mow, mows, Date.now()),
+      }),
+    );
   }, [data, mowId]);
 
   // popTo, not navigate: navigate would push a SECOND Tabs route.
@@ -156,7 +164,7 @@ export default function MowSavedScreen({ navigation, route }: Props) {
             band={RING_BAND}
             full={model.ringFull}
           />
-          <Eyebrow style={styles.ringLabel}>WEEK STREAK</Eyebrow>
+          <Eyebrow style={styles.ringLabel}>{model.ringLabel}</Eyebrow>
           <Text style={styles.title}>{model.title}</Text>
           <Text style={styles.line}>{model.line}</Text>
           {model.bestPaceLabel !== null && (

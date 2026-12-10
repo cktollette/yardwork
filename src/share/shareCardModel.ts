@@ -32,6 +32,8 @@ import { normalizeToolTypes } from '../mow/tools';
  *   time, temp; product and rate (docs/design/pre-emergent.md).
  * - a pre-emergent with no lawn: `PRE-EMERGENT TIME` over the duration; temp;
  *   product and rate.
+ * - the season opener: `SEASON OPEN` over the year; sq ft, time, temp; product
+ *   and rate.
  *
  * Copy is ASCII-only. Absent fields are omitted, never substituted: a stat with
  * no data is left out of `stats` and the rest share the width.
@@ -148,7 +150,19 @@ function coveredArtZones(mow: Mow, zones: ShareCardZone[]): LawnArtZone[] {
     .filter((z) => hasDrawableZone([z]));
 }
 
-export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCardModel {
+export interface ShareCardOptions {
+  /**
+   * The session is the current year's season opener (seasonOpener): the card
+   * reads `SEASON OPEN` over the year (docs/design/pre-emergent.md, section 2).
+   */
+  seasonOpener?: boolean;
+}
+
+export function buildShareCardModel(
+  mow: Mow,
+  zones: ShareCardZone[],
+  options: ShareCardOptions = {},
+): ShareCardModel {
   const leaf = isLeafCleanup(mow);
   const duration = formatDuration(mow.durationSeconds);
   const area = coveredAreaSqFt(mow.zoneIds, zones);
@@ -169,11 +183,17 @@ export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCard
   let cells: (ShareCardStat | null)[];
   let footer: string[];
   let footerSeparator = ', ';
+  let sheetTitle = `Share ${jobNoun(sessionJob(mow))}`;
 
   if (isPreEmergent(mow)) {
     footer = [productAndRate(preEmergentOf(mow))].filter((x) => x.length > 0);
     footerSeparator = ' - ';
-    if (areaCell !== null) {
+    if (options.seasonOpener) {
+      sheetTitle = 'Share season open';
+      eyebrow = 'SEASON OPEN';
+      heroValue = String(new Date(mow.startedAt).getFullYear());
+      cells = [areaCell, { value: duration, label: 'time' }, tempCell];
+    } else if (areaCell !== null) {
       eyebrow = 'PRE-EMERGENT';
       heroValue = areaCell.value;
       heroUnit = 'sq ft';
@@ -208,7 +228,7 @@ export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCard
   }
 
   return {
-    sheetTitle: `Share ${jobNoun(sessionJob(mow))}`,
+    sheetTitle,
     dateLabel: formatMowDate(mow.startedAt),
     eyebrow,
     heroValue,

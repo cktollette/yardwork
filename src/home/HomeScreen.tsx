@@ -15,6 +15,7 @@ import { formatCompact, formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
 import { isLeafCleanup, isMowJob, jobNoun, sessionJob } from '../mow/job';
 import { newPastMowDraft } from '../mow/pastMow';
+import { isSeasonOpener } from '../mow/seasonOpener';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
@@ -226,7 +227,13 @@ export default function HomeScreen({ navigation }: Props) {
                 label={lastJob === 'mow' ? 'Share last mow' : `Share ${lastNoun}`}
                 variant="primary"
                 fullWidth
-                onPress={() => setShareModel(buildShareCardModel(lastMow, property.zones))}
+                onPress={() =>
+                  setShareModel(
+                    buildShareCardModel(lastMow, property.zones, {
+                      seasonOpener: isSeasonOpener(lastMow, mows, Date.now()),
+                    }),
+                  )
+                }
               />
             ) : (
               <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
