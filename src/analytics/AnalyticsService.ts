@@ -17,8 +17,8 @@
 
 /** Properties of `mow_saved`: the one event the product metric is built on. */
 export interface MowSavedProperties {
-  /** What the session was. A leaf cleanup is not a mow (D-096). */
-  job: 'mow' | 'leaf_cleanup';
+  /** What the session was. A leaf cleanup or a pre-emergent is not a mow (D-096). */
+  job: 'mow' | 'leaf_cleanup' | 'pre_emergent';
   /** Whether a before or after photo is attached. Never the photo or its name. */
   has_photo: boolean;
   /** Tools used on a mow, or methods used on a leaf cleanup. A count only. */

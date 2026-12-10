@@ -4,7 +4,7 @@
  * confirm rather than block — real short mows still save.
  */
 
-import type { SessionJob } from './job';
+import { jobNoun, type SessionJob } from './job';
 
 /**
  * Mows below this many ACTIVE seconds get a soft "that was quick" confirmation.
@@ -39,8 +39,7 @@ export function needsShortMowConfirmation(durationSeconds: number): boolean {
  */
 export function isMostlyPaused(activeSeconds: number, wallclockSeconds: number): boolean {
   return (
-    activeSeconds < MIN_MOW_DURATION_SECONDS &&
-    wallclockSeconds >= MOSTLY_PAUSED_WALLCLOCK_SECONDS
+    activeSeconds < MIN_MOW_DURATION_SECONDS && wallclockSeconds >= MOSTLY_PAUSED_WALLCLOCK_SECONDS
   );
 }
 
@@ -54,16 +53,13 @@ export function shortMowConfirmationTitle(
   wallclockSeconds: number,
   job: SessionJob = 'mow',
 ): string {
-  const leaf = job === 'leaf_cleanup';
   if (isMostlyPaused(activeSeconds, wallclockSeconds)) {
     const minutes = Math.max(1, Math.floor(activeSeconds / 60));
     return `You were paused for most of this one. Save ${minutes} minute${
       minutes === 1 ? '' : 's'
-    } of ${leaf ? 'leaf cleanup' : 'mowing'}?`;
+    } of ${job === 'mow' ? 'mowing' : jobNoun(job)}?`;
   }
-  return `That was quick - save this ${formatShortDuration(activeSeconds)} ${
-    leaf ? 'leaf cleanup' : 'mow'
-  }?`;
+  return `That was quick - save this ${formatShortDuration(activeSeconds)} ${jobNoun(job)}?`;
 }
 
 /**

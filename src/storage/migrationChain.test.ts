@@ -8,6 +8,7 @@ import {
 import { EQUIPMENT_KEY, equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { SCHEMA_VERSION, SCHEMA_VERSION_KEY } from './schema';
 import { leafMethodsOf, sessionJob } from '../mow/job';
+import { preEmergentOf } from '../mow/preEmergent';
 import { deriveStats } from '../stats/deriveStats';
 import { totalAreaSqFt } from '../lawn/zones';
 import type { Position } from '../mow/models';
@@ -107,7 +108,7 @@ async function runStartupLoad(): Promise<void> {
   }
 }
 
-describe('schema migration chain — full startup load reaches current (v16)', () => {
+describe('schema migration chain — full startup load reaches current (v17)', () => {
   it('loads a v8 record (zones already populated per the #29 migration)', async () => {
     await seed(8, {
       id: 'prop-1',
@@ -416,11 +417,45 @@ describe('schema migration chain — full startup load reaches current (v16)', (
     expect(await AsyncStorage.getItem(SCHEMA_VERSION_KEY)).toBe(String(SCHEMA_VERSION));
   });
 
+  it('loads v17 pre-emergents intact, and drops malformed detail parts', async () => {
+    await AsyncStorage.setItem(SCHEMA_VERSION_KEY, '17');
+    await AsyncStorage.setItem(
+      PROPERTIES_KEY,
+      JSON.stringify([
+        { id: 'prop-1', name: 'My Lawn', createdAt: CREATED, zones: [{ id: 'lawn', name: 'Lawn', vertices: SQUARE, areaSqFt: 5000 }] },
+      ]),
+    );
+    const base = { propertyId: 'prop-1', endedAt: CREATED + 1800 * 1000, durationSeconds: 1800 };
+    const rate = { value: 0.37, unit: 'oz_per_k' };
+    await AsyncStorage.setItem(
+      MOWS_KEY,
+      JSON.stringify([
+        { ...base, id: 'pre', startedAt: CREATED + 2, job: 'pre_emergent', preEmergent: { product: 'Prodiamine', rate, wateredIn: true } },
+        { ...base, id: 'bad', startedAt: CREATED + 1, job: 'pre_emergent', preEmergent: { product: 7, rate: { value: 0.37, unit: 'kg' }, wateredIn: false } },
+        { ...base, id: 'plain', startedAt: CREATED },
+      ]),
+    );
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await runStartupLoad();
+
+    const [pre, bad, plain] = await mowRepository.listMows();
+    expect(sessionJob(pre)).toBe('pre_emergent');
+    expect(preEmergentOf(pre)).toEqual({ product: 'Prodiamine', rate, wateredIn: true });
+    expect(sessionJob(bad)).toBe('pre_emergent');
+    expect(preEmergentOf(bad)).toEqual({ wateredIn: false }); // malformed parts dropped
+    expect(sessionJob(plain)).toBe('mow');
+    // One mow, two pre-emergents: only the mow is counted as a mow.
+    expect(deriveStats(await mowRepository.listMows(), { now: CREATED }).lifetimeMows).toBe(1);
+    expect(await AsyncStorage.getItem(SCHEMA_VERSION_KEY)).toBe(String(SCHEMA_VERSION));
+    warn.mockRestore();
+  });
+
   // The core regression: the chain must advance the stored stamp to the current
   // version from ANY supported starting version (not just n-1). This is exactly
   // what the isolated per-PR tests never checked — each seeded its own fresh
   // version and read once, so the stamp-never-advances bug slipped through.
-  it.each([7, 8, 9, 10, 11, 12, 13, 14, 15, 16])(
+  it.each([7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17])(
     'advances the stored schema stamp to current after load (from v%i)',
     async (from) => {
       const property =

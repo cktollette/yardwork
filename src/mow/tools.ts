@@ -7,7 +7,7 @@
 
 import { EQUIPMENT_TYPES, equipmentTypeShortLabel } from '../equipment/catalog';
 import type { EquipmentType } from '../equipment/models';
-import { isLeafCleanup, leafCleanupBadgeLabels, type JobRecord } from './job';
+import { isLeafCleanup, isMowJob, leafCleanupBadgeLabels, type JobRecord } from './job';
 
 /** Canonical job-type order (mower, trimmer, edger, blower). */
 const TYPE_ORDER: EquipmentType[] = EQUIPMENT_TYPES.map((t) => t.value);
@@ -77,9 +77,12 @@ export function rankToolUsage(mows: ToolsMow[]): ToolUsage[] {
 /**
  * The log card's pills for one session: a leaf cleanup shows its job and
  * methods ("Leaf cleanup", "Blower"); a mow shows its tools ("Mow", "Trim").
- * A leaf cleanup never shows tools, even if a malformed record carries some.
+ * A leaf cleanup never shows tools, even if a malformed record carries some;
+ * neither does a pre-emergent (its pills are its product and rate, see
+ * logFeed).
  */
 export function sessionBadgeLabels(record: ToolsMow & JobRecord): string[] {
   if (isLeafCleanup(record)) return leafCleanupBadgeLabels(record);
+  if (!isMowJob(record)) return [];
   return (normalizeToolTypes(record.toolTypes) ?? []).map(equipmentTypeShortLabel);
 }

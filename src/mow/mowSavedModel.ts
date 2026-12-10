@@ -4,7 +4,7 @@ import { bestPaceYetSqFtPerMinute } from '../share/shareCardModel';
 import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
 import { bagsFilled } from './bags';
 import { formatDuration } from './format';
-import { isLeafCleanup } from './job';
+import { isLeafCleanup, isMowJob, jobNoun, jobTitle, sessionJob } from './job';
 import type { Mow, Zone } from './models';
 
 /**
@@ -14,9 +14,9 @@ import type { Mow, Zone } from './models';
  * math is deterministic.
  */
 export interface MowSavedModel {
-  /** "Mow saved", or "Leaf cleanup saved" for a leaf cleanup. */
+  /** "Mow saved", "Leaf cleanup saved", or "Pre-emergent saved". */
   title: string;
-  /** The share button: "Share mow" or "Share leaf cleanup". */
+  /** The share button: "Share mow", "Share leaf cleanup", or "Share pre-emergent". */
   shareLabel: string;
   /** The CURRENT week streak after this save. */
   streak: number;
@@ -40,12 +40,12 @@ export interface MowSavedModel {
  * The line under the title for a given current streak. Shared by both jobs: a
  * leaf cleanup counts toward the streak like a mow.
  */
-export function mowSavedLine(streak: number, leaf = false): string {
+export function mowSavedLine(streak: number, notMow = false): string {
   // An old-dated session (e.g. a recovered one) can leave the current streak
-  // at 0. A leaf cleanup this week would start one too, so its line does not
-  // say "mow".
+  // at 0. A leaf cleanup or a pre-emergent this week would start one too, so
+  // its line does not say "mow".
   if (streak <= 0) {
-    return leaf
+    return notMow
       ? 'Logged. Log a session this week to start a streak.'
       : 'Logged. Mow this week to start a streak.';
   }
@@ -61,6 +61,7 @@ export function buildMowSavedModel(
 ): MowSavedModel {
   const streak = deriveStats(allMows, { now }).currentStreakWeeks;
   const leaf = isLeafCleanup(mow);
+  const job = sessionJob(mow);
 
   const cells: StatCell[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
   // The middle cell is activity-aware (D-100), the same rule as the Log card:
@@ -81,14 +82,15 @@ export function buildMowSavedModel(
     cells.push({ value: miles.toFixed(1), label: 'miles' });
   }
 
+  // Null for any session that is not a mow (it has no pace).
   const bestPace = bestPaceYetSqFtPerMinute(mow, zones, allMows);
 
   return {
-    title: leaf ? 'Leaf cleanup saved' : 'Mow saved',
-    shareLabel: leaf ? 'Share leaf cleanup' : 'Share mow',
+    title: `${jobTitle(job)} saved`,
+    shareLabel: `Share ${jobNoun(job)}`,
     streak,
     ringFull: hasMowInCurrentWeek(allMows, now),
-    line: mowSavedLine(streak, leaf),
+    line: mowSavedLine(streak, !isMowJob(mow)),
     bestPaceLabel:
       bestPace !== null
         ? `Best pace yet - ${Math.round(bestPace).toLocaleString('en-US')} sq ft/min`

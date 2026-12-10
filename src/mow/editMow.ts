@@ -1,7 +1,8 @@
 import type { EquipmentType } from '../equipment/models';
 import { clampBags } from './bags';
 import { clampHoc } from './hoc';
-import { isLeafCleanup, normalizeLeafMethods, type LeafMethod, type SessionJob } from './job';
+import { normalizeLeafMethods, sessionJob, type LeafMethod, type SessionJob } from './job';
+import { normalizePreEmergent, type PreEmergentDetails } from './preEmergent';
 import type { Mow } from './models';
 import { normalizeToolTypes } from './tools';
 
@@ -17,13 +18,18 @@ import { normalizeToolTypes } from './tools';
  *    patch value is `undefined`. A patch value of `0` sets zero, not clears.
  *  - `toolTypes` sets the job types performed (deduped/ordered), or clears them
  *    when the patch value is empty/undefined.
- *  - `job` sets what the session was. `'leaf_cleanup'` stores the field; `'mow'`
- *    or `undefined` removes it (absent = a mow, never a stored `'mow'`).
+ *  - `job` sets what the session was. `'leaf_cleanup'` and `'pre_emergent'`
+ *    store the field; `'mow'` or `undefined` removes it (absent = a mow, never
+ *    a stored `'mow'`).
  *  - `leafMethods` sets how the leaves were handled (deduped/ordered), or clears
  *    them when empty/undefined.
+ *  - `preEmergent` sets the product, rate, and watered in (empty parts
+ *    dropped), or clears them when `undefined` or empty.
  *  - The result is then made consistent with its job: a leaf cleanup keeps no
- *    `hocInches` and no `toolTypes`, and a mow keeps no `leafMethods`, whatever
- *    the patch or the stored record carried.
+ *    `hocInches` and no `toolTypes`; a pre-emergent keeps neither, and no bags
+ *    and no `leafMethods`; only a pre-emergent keeps `preEmergent`, and only a
+ *    leaf cleanup keeps `leafMethods`, whatever the patch or the stored record
+ *    carried.
  *  - `zoneIds` sets which zones the mow covered (deduped), or clears to "whole
  *    lawn" (absent) when the value is empty/undefined. The save/edit flow
  *    collapses an all-zones selection to `undefined` before calling this, so a
@@ -68,6 +74,12 @@ export interface MowEdit {
    * key to leave them as-is.
    */
   leafMethods?: LeafMethod[];
+  /**
+   * New pre-emergent details. An explicit `undefined` (or nothing entered)
+   * clears them. Dropped unless the session ends up a pre-emergent. Omit the
+   * key to leave them as-is.
+   */
+  preEmergent?: PreEmergentDetails;
   /**
    * New zone coverage (deduped). An empty array or `undefined` clears it to
    * "whole lawn" (absent). Omit the key to leave coverage as-is — the edit flow
@@ -136,7 +148,7 @@ export function applyMowEdit(mow: Mow, patch: MowEdit): Mow {
   }
 
   if ('job' in patch) {
-    if (patch.job === 'leaf_cleanup') next.job = 'leaf_cleanup';
+    if (patch.job === 'leaf_cleanup' || patch.job === 'pre_emergent') next.job = patch.job;
     else delete next.job;
   }
 
@@ -146,15 +158,24 @@ export function applyMowEdit(mow: Mow, patch: MowEdit): Mow {
     else delete next.leafMethods;
   }
 
+  if ('preEmergent' in patch) {
+    const details = normalizePreEmergent(patch.preEmergent);
+    if (details) next.preEmergent = details;
+    else delete next.preEmergent;
+  }
+
   // Keep the record consistent with its job. Height of cut and tools describe
-  // a mow; methods describe a leaf cleanup. Switching the job drops the other
-  // side's fields rather than leaving values no screen shows.
-  if (isLeafCleanup(next)) {
+  // a mow; methods describe a leaf cleanup; product, rate, and watered in
+  // describe a pre-emergent, which has no bags. Switching the job drops the
+  // other side's fields rather than leaving values no screen shows.
+  const job = sessionJob(next);
+  if (job !== 'mow') {
     delete next.hocInches;
     delete next.toolTypes;
-  } else {
-    delete next.leafMethods;
   }
+  if (job !== 'leaf_cleanup') delete next.leafMethods;
+  if (job === 'pre_emergent') delete next.clippingBags;
+  else delete next.preEmergent;
 
   // Zone coverage: a non-empty (deduped) array sets it; empty/undefined clears
   // to "whole lawn" (absent). The screen collapses an all-zones selection to

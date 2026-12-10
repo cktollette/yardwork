@@ -1,4 +1,5 @@
 import type { AnalyticsEvent, MowSavedProperties } from './AnalyticsService';
+import { sessionJob } from '../mow/job';
 
 /**
  * Pure builders and the runtime guard for usage events. No I/O.
@@ -33,12 +34,18 @@ function isNonEmptyString(value: unknown): boolean {
  * nothing from it verbatim: no note text, no photo URI, no height, no zone.
  */
 export function mowSavedProperties(mow: MowSavedSource): MowSavedProperties {
-  const isLeaf = mow.job === 'leaf_cleanup';
+  // The job as a category only. A pre-emergent sends nothing of its product,
+  // rate, or watered in (docs/design/pre-emergent.md).
+  const job = sessionJob(mow);
+  const isMow = job === 'mow';
   return {
-    job: isLeaf ? 'leaf_cleanup' : 'mow',
+    job,
     has_photo: isNonEmptyString(mow.beforePhotoUri) || isNonEmptyString(mow.afterPhotoUri),
-    tool_count: Math.min(isLeaf ? count(mow.leafMethods) : count(mow.toolTypes), 20),
-    has_hoc: !isLeaf && typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches),
+    tool_count: Math.min(
+      job === 'leaf_cleanup' ? count(mow.leafMethods) : isMow ? count(mow.toolTypes) : 0,
+      20,
+    ),
+    has_hoc: isMow && typeof mow.hocInches === 'number' && Number.isFinite(mow.hocInches),
     has_notes: isNonEmptyString(mow.notes),
   };
 }
@@ -76,9 +83,10 @@ const oneOf =
 const SPEC: Record<AnalyticsEvent['name'], Record<string, Check>> = {
   'Application Opened': { from_background: isBoolean },
   mow_saved: {
-    job: oneOf('mow', 'leaf_cleanup'),
+    job: oneOf('mow', 'leaf_cleanup', 'pre_emergent'),
     has_photo: isBoolean,
-    tool_count: (v) => typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_TOOL_COUNT,
+    tool_count: (v) =>
+      typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_TOOL_COUNT,
     has_hoc: isBoolean,
     has_notes: isBoolean,
   },

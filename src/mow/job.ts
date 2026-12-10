@@ -1,18 +1,21 @@
 /**
  * Pure logic for a session's JOB: what the logged session was. Every record in
  * the log is a Mow record (the primary object); the job says whether it was a
- * mow (the default) or a leaf cleanup. No UI, no persistence.
+ * mow (the default), a leaf cleanup, or a pre-emergent application. No UI, no
+ * persistence.
  *
  * Not to be confused with `toolTypes` (the tools used on a mow: mow / trim /
  * edge / blow). A leaf cleanup records its METHODS instead.
  *
  * What a leaf cleanup counts toward (D-096): the week streak, hours, and
  * distance, like any session. It is not a mow, so it stays out of the mow
- * count, mowing cadence, area mowed, pace, and average height of cut.
+ * count, mowing cadence, area mowed, pace, and average height of cut. A
+ * pre-emergent follows the same rule (docs/design/pre-emergent.md). Ask
+ * `isMowJob`, never `!isLeafCleanup`, so no non-mow job is counted as a mow.
  */
 
 /** What a logged session was. */
-export type SessionJob = 'mow' | 'leaf_cleanup';
+export type SessionJob = 'mow' | 'leaf_cleanup' | 'pre_emergent';
 
 /** How the leaves were handled. A cleanup may use more than one. */
 export type LeafMethod = 'sweeper' | 'blower' | 'mulching_mower';
@@ -20,6 +23,7 @@ export type LeafMethod = 'sweeper' | 'blower' | 'mulching_mower';
 export const SESSION_JOBS: readonly { value: SessionJob; label: string }[] = [
   { value: 'mow', label: 'Mow' },
   { value: 'leaf_cleanup', label: 'Leaf cleanup' },
+  { value: 'pre_emergent', label: 'Pre-emergent' },
 ];
 
 /** Canonical method order, with display labels. */
@@ -32,6 +36,7 @@ export const LEAF_METHODS: readonly { value: LeafMethod; label: string }[] = [
 const METHOD_ORDER: LeafMethod[] = LEAF_METHODS.map((m) => m.value);
 
 export const LEAF_CLEANUP_LABEL = 'Leaf cleanup';
+export const PRE_EMERGENT_LABEL = 'Pre-emergent';
 
 /** The minimal shape these helpers need from a stored record. */
 export interface JobRecord {
@@ -40,16 +45,40 @@ export interface JobRecord {
 }
 
 /**
- * The job of a stored record. Tolerant read: only the exact stored value
- * `'leaf_cleanup'` is a leaf cleanup; absent, `'mow'`, or anything malformed
- * reads as a mow (every record before v16 is one).
+ * The job of a stored record. Tolerant read: only the exact stored values
+ * `'leaf_cleanup'` and `'pre_emergent'` name a job; absent, `'mow'`, or
+ * anything malformed reads as a mow (every record before v16 is one).
  */
 export function sessionJob(record: JobRecord): SessionJob {
-  return record.job === 'leaf_cleanup' ? 'leaf_cleanup' : 'mow';
+  if (record.job === 'leaf_cleanup') return 'leaf_cleanup';
+  if (record.job === 'pre_emergent') return 'pre_emergent';
+  return 'mow';
+}
+
+/** Whether a session counts as a mow (mow count, cadence, area mowed, pace, HOC, tools). */
+export function isMowJob(record: JobRecord): boolean {
+  return sessionJob(record) === 'mow';
 }
 
 export function isLeafCleanup(record: JobRecord): boolean {
   return sessionJob(record) === 'leaf_cleanup';
+}
+
+export function isPreEmergent(record: JobRecord): boolean {
+  return sessionJob(record) === 'pre_emergent';
+}
+
+/** The job as a noun in copy: `mow`, `leaf cleanup`, `pre-emergent`. */
+export function jobNoun(job: SessionJob): string {
+  if (job === 'leaf_cleanup') return 'leaf cleanup';
+  if (job === 'pre_emergent') return 'pre-emergent';
+  return 'mow';
+}
+
+/** The job as a capitalized noun: `Mow`, `Leaf cleanup`, `Pre-emergent`. */
+export function jobTitle(job: SessionJob): string {
+  const noun = jobNoun(job);
+  return noun.charAt(0).toUpperCase() + noun.slice(1);
 }
 
 export function leafMethodLabel(method: LeafMethod): string {

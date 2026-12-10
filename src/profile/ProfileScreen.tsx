@@ -11,7 +11,7 @@ import { useAsyncResource } from '../components/useAsyncResource';
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
 import LawnAvatar from '../lawn/LawnAvatar';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
-import { isLeafCleanup } from '../mow/job';
+import { isLeafCleanup, isMowJob } from '../mow/job';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import type { RootTabScreenProps } from '../mow/navigation';
 import { deriveStats } from '../stats/deriveStats';
@@ -115,7 +115,7 @@ export default function ProfileScreen({ navigation }: Props) {
     { areaSqFt, now: Date.now() },
   );
   // Newest-first. "Last mow" means a mow: a leaf cleanup is skipped.
-  const lastMowStartedAt = mows.find((m) => !isLeafCleanup(m))?.startedAt ?? null;
+  const lastMowStartedAt = mows.find((m) => isMowJob(m))?.startedAt ?? null;
   const lastLeafStartedAt = mows.find((m) => isLeafCleanup(m))?.startedAt ?? null;
 
   // Miles need captured activity. Without any, the cell is left out and the

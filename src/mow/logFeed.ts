@@ -8,7 +8,15 @@ import {
   formatThousands,
 } from './format';
 import { formatHoc } from './hoc';
-import { isLeafCleanup, LEAF_CLEANUP_LABEL, leafMethodLabel, leafMethodsOf } from './job';
+import {
+  isLeafCleanup,
+  isPreEmergent,
+  LEAF_CLEANUP_LABEL,
+  leafMethodLabel,
+  leafMethodsOf,
+  PRE_EMERGENT_LABEL,
+} from './job';
+import { formatRate, preEmergentOf } from './preEmergent';
 import type { Mow, Zone } from './models';
 import { sessionBadgeLabels } from './tools';
 
@@ -60,15 +68,18 @@ function plural(n: number, one: string, many: string): string {
 }
 
 /**
- * The count on the right of a month heading. A leaf cleanup is not a mow
- * (D-096), so it is counted on its own, never folded into the mow count.
+ * The count on the right of a month heading. A leaf cleanup and a pre-emergent
+ * are not mows (D-096), so each is counted on its own after the mows, never
+ * folded into the mow count: `3 mows - 1 leaf cleanup - 1 pre-emergent`.
  */
 export function monthCountLabel(sessions: Mow[]): string {
   const leaf = sessions.filter(isLeafCleanup).length;
-  const mows = sessions.length - leaf;
+  const pre = sessions.filter(isPreEmergent).length;
+  const mows = sessions.length - leaf - pre;
   const parts: string[] = [];
-  if (mows > 0 || leaf === 0) parts.push(plural(mows, 'mow', 'mows'));
+  if (mows > 0 || (leaf === 0 && pre === 0)) parts.push(plural(mows, 'mow', 'mows'));
   if (leaf > 0) parts.push(plural(leaf, 'leaf cleanup', 'leaf cleanups'));
+  if (pre > 0) parts.push(plural(pre, 'pre-emergent', 'pre-emergents'));
   return parts.join(' - ');
 }
 
@@ -107,6 +118,7 @@ export function groupMowsByMonth(sessions: Mow[]): LogSection[] {
 /** What one feed card shows for a session, given the lawn's current zones. */
 export function buildLogCard(mow: Mow, zones: Pick<Zone, 'id' | 'areaSqFt'>[]): LogCardModel {
   const leaf = isLeafCleanup(mow);
+  const pre = isPreEmergent(mow);
 
   const stats: LogStat[] = [{ value: formatDuration(mow.durationSeconds), label: 'time' }];
   // The middle stat is activity-aware (D-100): a mow shows the area it covered,
@@ -121,15 +133,24 @@ export function buildLogCard(mow: Mow, zones: Pick<Zone, 'id' | 'areaSqFt'>[]): 
   if (isFiniteNumber(miles)) stats.push({ value: miles.toFixed(2), label: 'miles' });
 
   const pills: string[] = [];
-  if (!leaf && isFiniteNumber(mow.hocInches)) pills.push(formatHoc(mow.hocInches));
-  if (isFiniteNumber(mow.weather?.tempF)) pills.push(formatTemp(mow.weather.tempF));
-  // The job is named in the heading row, so a leaf cleanup's pills are only
-  // its methods; a mow's are its tools.
-  pills.push(...(leaf ? leafMethodsOf(mow).map(leafMethodLabel) : sessionBadgeLabels(mow)));
+  if (pre) {
+    // A pre-emergent's pills are what went down: product, rate, and watered in
+    // (only when answered yes).
+    const details = preEmergentOf(mow);
+    if (details.product) pills.push(details.product);
+    if (details.rate) pills.push(formatRate(details.rate));
+    if (details.wateredIn === true) pills.push('Watered in');
+  } else {
+    if (!leaf && isFiniteNumber(mow.hocInches)) pills.push(formatHoc(mow.hocInches));
+    if (isFiniteNumber(mow.weather?.tempF)) pills.push(formatTemp(mow.weather.tempF));
+    // The job is named in the heading row, so a leaf cleanup's pills are only
+    // its methods; a mow's are its tools.
+    pills.push(...(leaf ? leafMethodsOf(mow).map(leafMethodLabel) : sessionBadgeLabels(mow)));
+  }
 
   const notes = typeof mow.notes === 'string' && mow.notes.trim() ? mow.notes.trim() : null;
   const heading = formatMowDayHeading(mow.startedAt);
-  const jobLabel = leaf ? LEAF_CLEANUP_LABEL : null;
+  const jobLabel = leaf ? LEAF_CLEANUP_LABEL : pre ? PRE_EMERGENT_LABEL : null;
 
   return {
     heading,

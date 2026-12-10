@@ -3,7 +3,16 @@ import { hasDrawableZone, type LawnArtZone } from '../lawn/lawnArtGeometry';
 import { equipmentTypeLabel } from '../equipment/catalog';
 import { bagsFilled } from '../mow/bags';
 import { formatDuration, formatMowDate, formatTemp, formatThousands } from '../mow/format';
-import { isLeafCleanup, leafMethodLabel, leafMethodsOf } from '../mow/job';
+import {
+  isLeafCleanup,
+  isMowJob,
+  isPreEmergent,
+  jobNoun,
+  leafMethodLabel,
+  leafMethodsOf,
+  sessionJob,
+} from '../mow/job';
+import { preEmergentOf, productAndRate } from '../mow/preEmergent';
 import type { Mow, Zone } from '../mow/models';
 import { needsShortMowConfirmation } from '../mow/mowValidation';
 import { normalizeToolTypes } from '../mow/tools';
@@ -19,6 +28,10 @@ import { normalizeToolTypes } from '../mow/tools';
  *   time, miles, temp; methods.
  * - a leaf cleanup with no bags: `LEAF CLEANUP TIME` over the duration;
  *   sq ft, miles, temp; methods.
+ * - a pre-emergent with a lawn drawn: `PRE-EMERGENT` over the sq ft covered;
+ *   time, temp; product and rate (docs/design/pre-emergent.md).
+ * - a pre-emergent with no lawn: `PRE-EMERGENT TIME` over the duration; temp;
+ *   product and rate.
  *
  * Copy is ASCII-only. Absent fields are omitted, never substituted: a stat with
  * no data is left out of `stats` and the rest share the width.
@@ -31,20 +44,21 @@ export interface ShareCardStat {
 }
 
 export interface ShareCardModel {
-  /** The share sheet's title: `Share mow` or `Share leaf cleanup`. */
+  /** The share sheet's title: `Share mow`, `Share leaf cleanup`, or `Share pre-emergent`. */
   sheetTitle: string;
   dateLabel: string;
   /** Uppercase label over the hero, e.g. `MOW TIME`. */
   eyebrow: string;
-  /** The hero number: a duration (`42:18`) or a bag count (`4`). */
+  /** The hero number: a duration (`42:18`), a bag count (`4`), or sq ft (`6,200`). */
   heroValue: string;
-  /** `bags` / `bag` beside a bag count; null when the hero is a duration. */
+  /** `bags` / `bag` / `sq ft` beside the number; null when the hero is a duration. */
   heroUnit: string | null;
   /** 0 to 3 cells, in display order. */
   stats: ShareCardStat[];
   /**
-   * Tools for a mow, methods for a leaf cleanup, joined with commas. Shown on
-   * the no-photo card only. null => nothing at the left of the footer.
+   * Tools for a mow, methods for a leaf cleanup, joined with commas; product
+   * and rate for a pre-emergent, joined with ` - `. Shown on the no-photo card
+   * only. null => nothing at the left of the footer.
    */
   footerLabel: string | null;
   /** The covered zones that can be drawn, for the no-photo card. [] => no art. */
@@ -61,11 +75,12 @@ type ZoneArea = Pick<Zone, 'id' | 'areaSqFt'>;
 
 /**
  * Area covered per minute for one mow, or null when it can't be computed. A
- * leaf cleanup has no mowing pace (D-096): always null, so it never shows a
- * sq ft/min cell, never earns a best pace, and never sets the bar for one.
+ * leaf cleanup or a pre-emergent has no mowing pace (D-096): always null, so
+ * it never shows a sq ft/min cell, never earns a best pace, and never sets the
+ * bar for one.
  */
 export function perMowSqFtPerMinute(mow: Mow, zones: ZoneArea[]): number | null {
-  if (isLeafCleanup(mow)) return null;
+  if (!isMowJob(mow)) return null;
   const area = coveredAreaSqFt(mow.zoneIds, zones);
   const minutes = mow.durationSeconds / 60;
   return area > 0 && minutes > 0 ? area / minutes : null;
@@ -153,8 +168,21 @@ export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCard
   let heroUnit: string | null = null;
   let cells: (ShareCardStat | null)[];
   let footer: string[];
+  let footerSeparator = ', ';
 
-  if (leaf) {
+  if (isPreEmergent(mow)) {
+    footer = [productAndRate(preEmergentOf(mow))].filter((x) => x.length > 0);
+    footerSeparator = ' - ';
+    if (areaCell !== null) {
+      eyebrow = 'PRE-EMERGENT';
+      heroValue = areaCell.value;
+      heroUnit = 'sq ft';
+      cells = [{ value: duration, label: 'time' }, tempCell];
+    } else {
+      eyebrow = 'PRE-EMERGENT TIME';
+      cells = [tempCell];
+    }
+  } else if (leaf) {
     // At least one bag counts as bags, the Log card's rule (D-100).
     const bags = bagsFilled(mow.clippingBags);
     footer = leafMethodsOf(mow).map(leafMethodLabel);
@@ -180,13 +208,13 @@ export function buildShareCardModel(mow: Mow, zones: ShareCardZone[]): ShareCard
   }
 
   return {
-    sheetTitle: leaf ? 'Share leaf cleanup' : 'Share mow',
+    sheetTitle: `Share ${jobNoun(sessionJob(mow))}`,
     dateLabel: formatMowDate(mow.startedAt),
     eyebrow,
     heroValue,
     heroUnit,
     stats: cells.filter((c): c is ShareCardStat => c !== null),
-    footerLabel: footer.length > 0 ? footer.join(', ') : null,
+    footerLabel: footer.length > 0 ? footer.join(footerSeparator) : null,
     artZones: coveredArtZones(mow, zones),
     backgroundPhotoUri: mow.afterPhotoUri ?? null,
   };
