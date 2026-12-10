@@ -123,3 +123,16 @@ describe('preEmergentOf (tolerant read)', () => {
     expect(hasPreEmergentFields(pre({}))).toBe(false);
   });
 });
+
+describe('rate edge cases', () => {
+  it('a stored rate with more than 3 decimals loads rounded, one too small to keep is dropped', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const pre = (value: number) => ({
+      job: 'pre_emergent',
+      preEmergent: { rate: { value, unit: 'lb_per_k' } },
+    });
+    expect(preEmergentOf(pre(0.3755)).rate).toEqual({ value: 0.376, unit: 'lb_per_k' });
+    expect(preEmergentOf(pre(1e-7)).rate).toBeUndefined();
+    warn.mockRestore();
+  });
+});

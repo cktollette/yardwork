@@ -114,7 +114,7 @@ export default function ProfileScreen({ navigation }: Props) {
     mows.map((m) => ({ ...m, coveredAreaSqFt: coveredAreaSqFt(m.zoneIds, property.zones) })),
     { areaSqFt, now: Date.now() },
   );
-  // Newest-first. "Last mow" means a mow: a leaf cleanup is skipped.
+  // Newest-first. "Last mow" means a mow: other jobs are skipped.
   const lastMowStartedAt = mows.find((m) => isMowJob(m))?.startedAt ?? null;
   const lastLeafStartedAt = mows.find((m) => isLeafCleanup(m))?.startedAt ?? null;
 

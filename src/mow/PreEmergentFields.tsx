@@ -1,4 +1,5 @@
-import { StyleSheet, Text, TextInput, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AccessibilityInfo, StyleSheet, Text, TextInput, View } from 'react-native';
 import Chip from '../components/Chip';
 import SegmentedControl from '../components/SegmentedControl';
 import { colors, radii, spacing, typography } from '../theme';
@@ -21,6 +22,17 @@ export function rateInvalid(rateText: string): boolean {
   return rateText.trim() !== '' && parseRate(rateText) === null;
 }
 
+/**
+ * Whether to show the error line. Text that is still on its way to a rate
+ * (`0`, `0.`, `.`, `0.0`) is not flagged while the field has focus, so typing
+ * `0.37` never flashes the line; once the field is left it is.
+ */
+export function showRateError(rateText: string, focused: boolean): boolean {
+  if (!rateInvalid(rateText)) return false;
+  const typing = /^0*\.?0*$/.test(rateText.trim());
+  return !(typing && focused);
+}
+
 const WATERED_IN = [
   { value: 'yes', label: 'Yes' },
   { value: 'no', label: 'No' },
@@ -40,7 +52,12 @@ type Props = {
  */
 export default function PreEmergentFields({ value, onChange, disabled = false }: Props) {
   const set = (patch: Partial<PreEmergentFormState>) => onChange({ ...value, ...patch });
-  const invalid = rateInvalid(value.rateText);
+  const [rateFocused, setRateFocused] = useState(false);
+  const invalid = showRateError(value.rateText, rateFocused);
+  // VoiceOver does not read a live region on iOS: say the line once when it appears.
+  useEffect(() => {
+    if (invalid) AccessibilityInfo.announceForAccessibility(RATE_ERROR);
+  }, [invalid]);
   const watered = value.wateredIn === undefined ? undefined : value.wateredIn ? 'yes' : 'no';
 
   return (
@@ -68,6 +85,8 @@ export default function PreEmergentFields({ value, onChange, disabled = false }:
           style={[styles.input, styles.rateInput]}
           value={value.rateText}
           onChangeText={(rateText) => set({ rateText })}
+          onFocus={() => setRateFocused(true)}
+          onBlur={() => setRateFocused(false)}
           placeholder="0.0"
           placeholderTextColor={colors.textMuted}
           keyboardType="decimal-pad"
@@ -76,7 +95,7 @@ export default function PreEmergentFields({ value, onChange, disabled = false }:
           accessibilityHint={invalid ? RATE_ERROR : undefined}
         />
         {invalid && (
-          <Text style={styles.error} accessibilityLiveRegion="polite" testID="rate-error">
+          <Text style={styles.error} testID="rate-error">
             {RATE_ERROR}
           </Text>
         )}

@@ -23,9 +23,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 1. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
-   - Core (Track, v1, S): pre-emergent as a job type on the session record (product name, rate,
-     watered in), counting toward the streak like leaf cleanup. Product-neutral: no store, no
-     product list to maintain.
+   - Core (Track, v1, S): SHIPPED 2026-12-10 (PR 132, see Merged since build 19). Next PR: the
+     season opener (spec section 2), then the reminder (section 3, the native one).
    - Season Opener (Prove, v1, M), Kent's ask: use it to pull people back for the year. Two parts
      only. (a) One local notification when the user's pre-emergent window opens, from a
      grass-type and region date window; the current weather endpoint has no soil temperature, so
@@ -85,6 +84,31 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
 run the workflow by hand):
+
+- Pre-emergent as a third job (D-104, spec section 1; the season opener and the reminder come
+  next). RISKY UI CHANGE for the Save mow and Mow edit forms. Save mow and Mow edit have a third
+  job chip, `Pre-emergent`, after `Mow` and `Leaf cleanup`. It swaps height of cut, bags, and
+  tools for `Product` (`Name on the bag`), `Rate` (a decimal with `lb` / `oz` / `fl oz` chips and
+  `per 1,000 sq ft`; `lb` by default), and `Watered in` (`Yes` / `No`, unanswered at first, tap
+  again to clear); all optional. A rate that is not a positive number up to 99 with at most 3
+  decimals shows `Enter a rate like 0.37` and greys out Save until fixed or cleared (not while
+  `0.` is still being typed). It counts toward the streak, hours, miles, and the chart, never
+  as a mow: out of the mow count, cadence, area mowed, pace, best pace, average HOC, most-used
+  tool, and the Season Recap. Pre-emergent saved / Share pre-emergent; Mow detail reads
+  `PRE-EMERGENT TIME` with Product, Rate (`0.37 oz / 1,000 sq ft`), and Watered in rows; the Log
+  card says `PRE-EMERGENT` with product, rate, and `Watered in` pills, and the month heading
+  counts `1 pre-emergent` on its own; Home reads `LAST PRE-EMERGENT`, and a week with only a
+  pre-emergent reads `Pre-emergent down this week` (new copy, not in the spec). The share card
+  shows `PRE-EMERGENT` over the sq ft (or `PRE-EMERGENT TIME` over the time with no lawn) and
+  the product and rate in the footer. Mow edit confirms a job change that drops stored fields:
+  `Change job?` when leaving a pre-emergent with details, and `Change to pre-emergent?` when a
+  mow's HOC and tools or a bag count would go. Analytics sends `job: pre_emergent` and nothing
+  of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
+  CI, and an independent review (its should-fixes done before merge: the rate line flashing
+  while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+  Check on device: (1) the three job chips on one line on your phone; (2) the Rate row: the
+  decimal keypad, the unit chips and caption beside them; (3) the Watered in control; (4) the
+  rows above the keyboard.
 
 - Log a past mow (approved by Kent 2026-12-01). SMALL UI CHANGE. Home has a grey text
   button, `Log a past mow`, under its filled action (`Start mow` or `Share last mow`, and on the

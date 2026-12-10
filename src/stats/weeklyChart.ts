@@ -5,7 +5,7 @@
  *
  * Weeks are the SAME weeks the streak counts in (isoWeekIndex: Monday based,
  * UTC), and a session belongs to the week it started in. Every session counts,
- * leaf cleanups included, exactly as the streak counts them: a week the streak
+ * leaf cleanups and pre-emergents included, exactly as the streak counts them: a week the streak
  * runs through is never drawn as an empty week.
  */
 

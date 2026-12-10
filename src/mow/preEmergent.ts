@@ -121,14 +121,11 @@ export function preEmergentOf(record: JobRecord & { preEmergent?: unknown }): Pr
     const rate = r.rate as Record<string, unknown> | null;
     const value = rate && typeof rate === 'object' ? rate.value : undefined;
     const unit = rate && typeof rate === 'object' ? rate.unit : undefined;
-    if (
-      typeof value === 'number' &&
-      Number.isFinite(value) &&
-      value > 0 &&
-      value <= MAX_RATE &&
-      isUnit(unit)
-    ) {
-      out.rate = { value, unit };
+    // Rounded to the 3 decimals the field takes, so a stored value always
+    // loads back into the edit form as a rate it accepts.
+    const rounded = typeof value === 'number' ? Number(value.toFixed(3)) : NaN;
+    if (Number.isFinite(rounded) && rounded > 0 && rounded <= MAX_RATE && isUnit(unit)) {
+      out.rate = { value: rounded, unit };
     } else {
       warn('dropped a malformed rate');
     }

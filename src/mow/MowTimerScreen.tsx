@@ -166,7 +166,7 @@ export default function MowTimerScreen({ navigation }: Props) {
   const spokenStatus = running ? 'Mowing' : paused ? 'Paused' : 'Ready to mow';
 
   // One sub line per state. Ready reads off the newest mow (listMows is
-  // newest-first; a leaf cleanup is not a mow, so it is skipped) and is simply
+  // newest-first; another job is not a mow, so it is skipped) and is simply
   // omitted with no mows or while the read is out.
   const lastMow = lastMows.data?.find((m) => isMowJob(m));
   const subLine = running
