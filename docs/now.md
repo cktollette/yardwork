@@ -45,11 +45,9 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
 2. Local-time weeks for the streak and the chart: SHIPPED 2026-12-11 (D-109, see Merged since
    build 19).
-3. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
-   S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
-   winter, so it is worth little if it lands after green-up. The rule itself is not designed:
-   propose it in the PR and record the choice in `docs/decisions.md`. Build it after item 2, on
-   the local-time week.
+3. Dormant-season streak rule: SHIPPED 2026-12-11 (D-110, see Merged since build 19). Design
+   track: `docs/design/home.md` can now spec the dormant pill (shipped copy: `Streak on hold for
+   winter`, neutral).
 4. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
    a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
    `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
@@ -104,6 +102,14 @@ run the workflow by hand):
   of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+- Dormant-season streak rule (D-110). RISKY UI CHANGE for the Home pill (copy only). Weeks whose
+  Thursday falls in Dec, Jan, or Feb are dormant: an empty one neither counts nor breaks a
+  streak, so a November streak waits out the winter and keeps going in March (the first March
+  week is the usual grace week). A winter leaf cleanup or mow still adds its week. Longest
+  streaks bridge winter the same way, so some longest streaks grow on ship day (say so in the
+  digest). In a dormant week Home's at-risk pill reads `Streak on hold for winter` instead of
+  `Mow to keep your streak`. Verified by types, unit tests, CI, and an independent review. Never
+  run on a phone.
 - Local-time weeks (D-109). Weeks for the streak, the ring, the Home pill, and the Statistics
   chart now start at local Monday 00:00 instead of Monday 00:00 UTC (Sunday 6 or 7 pm in
   Texas), so a Sunday evening mow counts in the week it was mowed. SAY IN THE DIGEST: an existing

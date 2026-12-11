@@ -163,6 +163,35 @@ export function hasMowInCurrentWeek(mows: Pick<StatsMow, 'startedAt'>[], now: nu
   return mows.some((m) => isoWeekIndex(m.startedAt) === currentWeek);
 }
 
+/**
+ * The dormant season (D-110): weeks whose Thursday falls in December, January,
+ * or February, local (the ISO rule for which month a week belongs to). An empty dormant week neither counts nor breaks a streak, so
+ * a streak alive at the end of November waits out the winter; a session in a
+ * dormant week (a leaf cleanup, a winter mow) still counts it.
+ */
+const DORMANT_MONTHS = new Set([11, 0, 1]);
+
+/** Week `index`'s Monday as a local calendar date (the inverse of isoWeekIndex). */
+function weekMonday(index: number): Date {
+  // isoWeekIndex counts calendar Mondays on a UTC grid; 1970-01-05 was the
+  // first Monday, 4 days past the epoch.
+  const calendar = new Date(index * MS_PER_WEEK + 4 * MS_PER_DAY);
+  return new Date(calendar.getUTCFullYear(), calendar.getUTCMonth(), calendar.getUTCDate());
+}
+
+/** Whether week `index` is in the dormant season (Dec, Jan, Feb, by its Thursday). */
+export function isDormantWeek(index: number): boolean {
+  const monday = weekMonday(index);
+  const thursday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3);
+  return DORMANT_MONTHS.has(thursday.getMonth());
+}
+
+/** Whether every week strictly between `from` and `to` is dormant (and so skippable). */
+function onlyDormantBetween(from: number, to: number): boolean {
+  for (let w = from + 1; w < to; w++) if (!isDormantWeek(w)) return false;
+  return true;
+}
+
 function computeStreaks(
   weekIndices: number[],
   currentWeek: number,
@@ -173,27 +202,31 @@ function computeStreaks(
   const weeks = new Set(weekIndices);
   const sorted = [...weeks].sort((a, b) => a - b);
 
-  // Longest run of consecutive integers anywhere in history.
+  // Longest run anywhere in history: consecutive weeks, where empty dormant
+  // weeks between two logged weeks are stepped over (they add nothing).
   let longest = 1;
   let run = 1;
   for (let i = 1; i < sorted.length; i++) {
-    run = sorted[i] === sorted[i - 1] + 1 ? run + 1 : 1;
+    run = onlyDormantBetween(sorted[i - 1], sorted[i]) ? run + 1 : 1;
     if (run > longest) longest = run;
   }
 
   // Current streak with the grace-week rule: an empty *current* week does not
-  // break the streak (gap of 1 is tolerated), but a fully-elapsed empty week
-  // does (gap >= 2 => 0). A mow in the current week counts immediately.
+  // break the streak, but a fully-elapsed empty week does, unless it is
+  // dormant. A mow in the current week counts immediately.
   let current = 0;
   const pastOrPresent = sorted.filter((w) => w <= currentWeek);
   if (pastOrPresent.length > 0) {
     const anchor = pastOrPresent[pastOrPresent.length - 1];
-    if (currentWeek - anchor <= 1) {
+    if (anchor === currentWeek || onlyDormantBetween(anchor, currentWeek)) {
       let w = anchor;
       // The season cut: nothing before the opener's week counts.
-      while (weeks.has(w) && (floorWeek === null || w >= floorWeek)) {
-        current++;
+      while (floorWeek === null || w >= floorWeek) {
+        if (weeks.has(w)) current++;
+        else if (!isDormantWeek(w)) break;
         w--;
+        // Stop once nothing logged is left below: dormant weeks alone are no run.
+        if (w < sorted[0]) break;
       }
     }
   }
