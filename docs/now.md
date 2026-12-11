@@ -522,6 +522,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    answer spec questions in the spec, not in PRs. When the app track leaves a note here after a
    phase, fold it in and delete the note. Not drawn, and not needed unless a build asks: Mow
    edit, the Garage empty state, the share sheet (all specified in text).
+   `docs/design/pre-emergent.md` matches what shipped in #132 to #134 as of 2026-12-11 (the
+   built copy and confirms are folded in; the fall pre-emergent question is noted there as
+   open with Kent).
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
