@@ -342,9 +342,12 @@ describe('HomeScreen - state table', () => {
   });
 
   it('streak at risk: empty ring with the streak number, neutral pill, Start mow', async () => {
+    // In season: a December week is dormant (D-110) and reads "on hold" instead.
+    const OCT = new Date(2026, 9, 14, 12).getTime(); // Wednesday
+    jest.spyOn(Date, 'now').mockImplementation(() => OCT);
     listMows.mockResolvedValue([
-      makeMow({ id: 'a', startedAt: LAST_WEEK }),
-      makeMow({ id: 'b', startedAt: TWO_WEEKS_AGO }),
+      makeMow({ id: 'a', startedAt: OCT - 6 * DAY }),
+      makeMow({ id: 'b', startedAt: OCT - 13 * DAY }),
     ]);
     const t = await renderHome();
 
@@ -353,6 +356,18 @@ describe('HomeScreen - state table', () => {
     expect(text(t)).toContain('Mow to keep your streak');
     expect(textStyle(t, 'Mow to keep your streak').color).toBe(colors.ink);
     expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
+  });
+
+  it('dormant season: a live streak with nothing this week is on hold, not at risk', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', startedAt: LAST_WEEK }),
+      makeMow({ id: 'b', startedAt: TWO_WEEKS_AGO }),
+    ]);
+    const t = await renderHome();
+    expect(ring(t)).toMatchObject({ value: 2, full: false });
+    expect(text(t)).toContain('Streak on hold for winter');
+    expect(text(t)).not.toContain('Mow to keep your streak');
+    expect(textStyle(t, 'Streak on hold for winter').color).toBe(colors.ink);
   });
 
   it('streak lapsed: empty ring reading 0, neutral "Start a new streak" pill, Start mow', async () => {

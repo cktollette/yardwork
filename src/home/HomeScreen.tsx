@@ -31,7 +31,11 @@ import {
 import ShareCardModal from '../share/ShareCardModal';
 import { buildSeasonRecapModel } from '../share/seasonRecapModel';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
-import { deriveStats, hasMowInCurrentWeek } from '../stats/deriveStats';
+import {
+  deriveStats,
+  hasMowInCurrentWeek,
+  isDormantNow,
+} from '../stats/deriveStats';
 import { deriveSeasonRecap, recapSummary } from '../stats/seasonRecap';
 import { colors, spacing, typography } from '../theme';
 
@@ -190,14 +194,19 @@ export default function HomeScreen({ navigation }: Props) {
       mows.filter((m) => isMowJob(m)),
       now,
     );
-  const pill = !notMowedThisWeek
-    ? STATUS_PILL[homeStatus]
-    : hasMowInCurrentWeek(
-          mows.filter((m) => isLeafCleanup(m)),
-          now,
-        )
-      ? { label: 'Leaves cleared this week', tone: 'positive' as const }
-      : { label: 'Pre-emergent down this week', tone: 'positive' as const };
+  // In the dormant season (D-110) an empty week cannot break the streak, so
+  // the at-risk pill would nag about nothing: it says the streak is on hold.
+  const onHold = homeStatus === 'streakAtRisk' && isDormantNow(now);
+  const pill = onHold
+    ? { label: 'Streak on hold for winter', tone: 'neutral' as const }
+    : !notMowedThisWeek
+      ? STATUS_PILL[homeStatus]
+      : hasMowInCurrentWeek(
+            mows.filter((m) => isLeafCleanup(m)),
+            now,
+          )
+        ? { label: 'Leaves cleared this week', tone: 'positive' as const }
+        : { label: 'Pre-emergent down this week', tone: 'positive' as const };
 
   // The area THAT mow covered; the segment is dropped with no lawn drawn (or
   // when every zone it covered has since been deleted).

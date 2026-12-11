@@ -138,3 +138,11 @@ One line per decision: number, date, the call, reversibility. History before D-0
   not Monday 00:00 UTC (approved by Kent 2026-12-07). Existing streaks can gain or lose a week on
   the day it ships. Tests run pinned to America/Chicago (`JEST_TZ` overrides). Alternative
   rejected: a fixed US Central cut, which is wrong for anyone outside it. Reversible: cheap.
+- **D-110** (2026-12-11): Dormant-season streak rule. A week whose Thursday falls in December
+  through March (local) is dormant: empty, it neither counts nor breaks a streak (current
+  and longest); with a session, it counts as usual. Home's at-risk pill reads `Streak on hold for
+  winter` in a dormant week. The season opener still restarts the current streak. Alternatives
+  rejected: a window per hardiness zone or grass type (more inputs, and most users never set a
+  zone); a free pass of N weeks a year (hard to explain); ending in February (Texas Bermuda greens
+  up in April, after a mid-February pre-emergent opener). Northern Hemisphere only. Reversible:
+  cheap (derived, nothing stored).
