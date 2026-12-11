@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   CURRENT_INSTALL_ID_VERSION,
+  deleteInstallId,
   getInstallId,
   INSTALL_ID_KEY,
   randomUuid,
@@ -70,5 +71,33 @@ describe('getInstallId', () => {
     jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk'));
     await expect(getInstallId()).resolves.toMatch(UUID_V4);
     expect(warn).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('deleteInstallId (the usage data switch)', () => {
+  it('removes the stored ID, and the next one is new', async () => {
+    const first = await getInstallId();
+    await deleteInstallId();
+    expect(await AsyncStorage.getItem(INSTALL_ID_KEY)).toBeNull();
+    expect(await getInstallId()).not.toBe(first);
+  });
+
+  it('a create already running when the ID is deleted never leaves it on disk', async () => {
+    const realSet = AsyncStorage.setItem;
+    let release!: () => void;
+    jest.spyOn(AsyncStorage, 'getItem').mockResolvedValueOnce(null);
+    jest.spyOn(AsyncStorage, 'setItem').mockImplementationOnce(
+      (key: string, value: string) =>
+        new Promise<void>((resolve) => {
+          release = () => void realSet(key, value).then(resolve);
+        }),
+    );
+    const pending = getInstallId();
+    await Promise.resolve();
+    await Promise.resolve();
+    await deleteInstallId();
+    release();
+    await pending;
+    expect(await AsyncStorage.getItem(INSTALL_ID_KEY)).toBeNull();
   });
 });

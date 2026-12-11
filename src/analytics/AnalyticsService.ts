@@ -58,4 +58,10 @@ export interface AnalyticsService {
   captureException(error: unknown, context: ExceptionContext): Promise<void>;
   /** Send what is queued. Resolves when the attempt is over. Never rejects. */
   flush(): Promise<void>;
+  /**
+   * Apply the usage data switch (D-107). Off: nothing more is queued, the queue
+   * on disk is deleted unsent, and the install ID is deleted. On: queue from the
+   * next event. The caller saves the setting first. Never rejects.
+   */
+  setConsent(enabled: boolean): Promise<void>;
 }

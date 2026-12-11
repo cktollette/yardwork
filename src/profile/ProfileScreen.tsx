@@ -1,8 +1,19 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as Application from 'expo-application';
-import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Linking,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  Text,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
+import { applyConsent, readConsent, writeConsent } from '../analytics';
 import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
 import ListRow from '../components/ListRow';
@@ -54,12 +65,78 @@ async function sendFeedback(): Promise<void> {
   }
 }
 
-/** The feedback row in its own card, so it does not read as a fifth navigation section. */
-function FeedbackCard() {
+/** The public summary of what the app collects (site/trust.html). */
+export const TRUST_URL = 'https://getklippa.com/trust.html';
+
+async function openTrust(): Promise<void> {
+  try {
+    await Linking.openURL(TRUST_URL);
+  } catch {
+    Alert.alert('Could not open the page', 'Visit getklippa.com/trust.html to see what we collect.');
+  }
+}
+
+/**
+ * Feedback and the usage data switch (D-107) in one card, so neither reads as
+ * a fifth navigation section. Only the switch toggles; the row is not a button.
+ * The setting is saved first: a failed save flips the switch back and says so.
+ */
+function SettingsCard() {
+  // null until the saved value is read; an unreadable value reads as off.
+  const [sharing, setSharing] = useState<boolean | null>(null);
+  useEffect(() => {
+    let live = true;
+    void readConsent().then((on) => {
+      if (live) setSharing(on);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  // The last value on disk, so a failed save after quick taps flips back to it.
+  const saved = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (saved.current === null && sharing !== null) saved.current = sharing;
+  }, [sharing]);
+  const toggle = async (next: boolean) => {
+    setSharing(next);
+    try {
+      await writeConsent(next);
+    } catch {
+      setSharing(saved.current);
+      Alert.alert('Could not save setting', 'Please try again.');
+      return;
+    }
+    saved.current = next;
+    await applyConsent(next);
+  };
   return (
-    <Card style={styles.listCard}>
-      <ListRow title="Send feedback" subtitle="Email the Klippa team" onPress={sendFeedback} />
-    </Card>
+    <View style={styles.settings}>
+      <Card style={styles.listCard}>
+        <ListRow title="Send feedback" subtitle="Email the Klippa team" onPress={sendFeedback} />
+        <View style={styles.settingRow}>
+          <View style={styles.settingText}>
+            <Text style={styles.settingTitle}>Share anonymous usage data</Text>
+            <Text style={styles.settingSubtitle}>Usage events and crash reports. Never sold.</Text>
+          </View>
+          <Switch
+            value={sharing ?? false}
+            disabled={sharing === null}
+            onValueChange={(next) => void toggle(next)}
+            accessibilityLabel="Share anonymous usage data"
+            trackColor={{ true: colors.primary }}
+          />
+        </View>
+      </Card>
+      <Pressable
+        onPress={openTrust}
+        accessibilityRole="link"
+        hitSlop={8}
+        style={({ pressed }) => [styles.collectLink, pressed && styles.pressed]}
+      >
+        <Text style={styles.collectLinkText}>What we collect</Text>
+      </Pressable>
+    </View>
   );
 }
 
@@ -111,7 +188,7 @@ export default function ProfileScreen({ navigation, route }: Props) {
       <View style={[styles.container, { paddingTop: insets.top }]}>
         <ErrorState onRetry={reload} />
         <View style={[styles.errorFooter, { paddingBottom: tabBarClearance }]}>
-          <FeedbackCard />
+          <SettingsCard />
         </View>
       </View>
     );
@@ -221,7 +298,7 @@ export default function ProfileScreen({ navigation, route }: Props) {
         />
       </Card>
 
-      <FeedbackCard />
+      <SettingsCard />
 
       {sheetOpen && (
         <LocationSheet
@@ -261,4 +338,19 @@ const styles = StyleSheet.create({
   // Rows bring their own vertical padding; the card keeps the side padding.
   listCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
   pressed: { opacity: 0.7 },
+  // The trust link sits 8 under the settings card, on the ground.
+  settings: { gap: spacing.sm },
+  settingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: 14,
+    borderTopWidth: 1,
+    borderTopColor: colors.hairlineOnSurface,
+  },
+  settingText: { flex: 1, gap: 2 },
+  settingTitle: { fontSize: typography.settingTitle, color: colors.ink },
+  settingSubtitle: { fontSize: typography.caption, color: colors.textSecondary },
+  collectLink: { alignSelf: 'flex-start' },
+  collectLinkText: { fontSize: typography.caption, fontWeight: '600', color: colors.primary },
 });

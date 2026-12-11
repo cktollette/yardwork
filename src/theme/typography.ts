@@ -8,6 +8,7 @@ export const typography = {
   bodySmall: 15,
   body: 16,
   headerTitle: 17, // pushed-screen header titles (Header/Title)
+  settingTitle: 17, // a settings row title with a switch (Profile usage data)
   recordControl: 17, // the record screen's circle buttons
   zoneName: 17, // a zone's name on its Lawn card
   equipmentName: 17, // a piece's name on its Garage card

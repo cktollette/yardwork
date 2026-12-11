@@ -33,7 +33,7 @@ Mapbox.setTelemetryEnabled(false);
 // Anonymous usage events and crash reports (D-093). Release builds only: a
 // no-op in development and under test. What is sent is fixed by the privacy
 // policy; see src/analytics/AnalyticsService.ts.
-initAnalytics();
+void initAnalytics();
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigationRef = createNavigationContainerRef<RootStackParamList>();
