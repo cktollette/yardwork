@@ -1,6 +1,7 @@
 # Pre-emergent application + Season Opener spec
 
-Status: ready to build (design track, 2026-12-08), for App track item 4, approved by Kent
+Status: built 2026-12-10 in three PRs (#132 job, #133 opener, #134 reminder); this file is
+updated to what shipped (design track, 2026-12-11). Specified by the design track, 2026-12-08, for App track item 4, approved by Kent
 2026-12-03. Hard date: in TestFlight by mid-February. Part of the redesign spec
 (`docs/design/redesign.md`): its tokens, components, and rules apply here unchanged, and where
 this file names a screen section there, it amends that section. No new tokens. No new Figma
@@ -70,7 +71,9 @@ The switch-back rule holds: switching job keeps what was typed until save.
 The same rows as Save mow. A job change that would drop stored fields confirms first (the
 Corrections item 3 alert, extended): leaving pre-emergent drops product, rate, watered in.
 Alert title `Change job?`, body `This drops the product, rate, and watered in from this
-session.`, buttons `Change` and `Cancel`.
+session.`, buttons `Change` and `Cancel`. The reverse direction confirms too, as built: changing
+a mow that has a height of cut, tools, or a bag count to a pre-emergent asks `Change to
+pre-emergent?` before those go (the same pattern as `Change to leaf cleanup?`).
 
 ### Mow saved (amends redesign "Mow saved")
 
@@ -96,7 +99,10 @@ style: it is good news). Month heading counts it on its own after leaf cleanups:
 ### Home (amends redesign "Home")
 
 Last-session card: eyebrow `LAST PRE-EMERGENT` when the newest session is one. Status pills and
-the button follow the existing streak rules.
+the button follow the existing streak rules, with one copy swap as built: when the only
+session this week is a pre-emergent, the good-state pill reads `Pre-emergent down this week`
+(the leaf cleanup pattern, `Leaves cleared this week`). `Share last mow` on Home opens the
+opener's `Share season open` card when the newest session is the opener.
 
 ## 2. Season Opener (Prove)
 
@@ -104,7 +110,7 @@ the button follow the existing streak rules.
 
 The season is the calendar year in local time, the same season as the Season Recap (D-103).
 The season opener is derived, never stored: the earliest session by `startedAt` in that year
-whose job is `pre_emergent`. Editing or deleting sessions moves it (delete the opener and the
+whose job is `pre_emergent`, not counting one dated after now. Editing or deleting sessions moves it (delete the opener and the
 next pre-emergent that year becomes it). Only the current year's opener gets the celebration;
 an old-dated pre-emergent saved for a past year is an ordinary pre-emergent.
 
@@ -117,7 +123,14 @@ today. Put the cut in `deriveStats` as an option (`seasonOpenAt`), computed once
 caller, so the chart, Home, Profile, Statistics, and Mow saved all agree. It uses the
 streak's own week rule, so it follows App track items 5 (local weeks) and 6 (dormant rule)
 when they land: the dormant rule keeps a streak alive through winter, and the opener is where
-that winter streak ends and the season starts.
+that winter streak ends and the season starts. The Season Recap opts out of the cut: its
+`longestStreakWeeks` and streak read the whole season.
+
+Open question with Kent (Needs your call, 2026-12-10): a fall pre-emergent (a September Poa
+annua application) is the first of the year for someone who skipped spring, so it opens the
+season in September and drops their summer streak to 1. The recommendation on the table is
+that only a pre-emergent dated January to June can open the season. Until Kent answers, the
+rule above stands as built.
 
 Say it once in the digest when it ships: a user with a winter streak sees it go to 1 on the
 day they log their first pre-emergent. That is the point (a fresh season), and the Mow saved
@@ -188,9 +201,11 @@ One local notification a year, at 9:00 AM local on the open date. Nothing leaves
 - Title: `Pre-emergent window is open`
 - Body: `Zone 8a soil usually nears 55F in the next few weeks. Get it down before crabgrass
   sprouts.` (the zone as saved)
-- Tap: opens Home.
+- Tap: opens Home, and never pops a form the user has open.
 
-Rescheduled whenever the zone changes or permission changes. Cancelled once the current
+Rescheduled on every Home load and after a zone save, which covers zone and permission
+changes. The push entitlement that the config plugin adds is stripped (D-108); the build carries
+HealthKit only. Cancelled once the current
 year's opener exists. Not scheduled for a date already past this year (it goes to next year).
 If the user already logged a pre-emergent before the open date, nothing fires.
 
