@@ -34,8 +34,7 @@ import { buildShareCardModel, type ShareCardModel } from '../share/shareCardMode
 import {
   deriveStats,
   hasMowInCurrentWeek,
-  isDormantWeek,
-  isoWeekIndex,
+  isDormantNow,
 } from '../stats/deriveStats';
 import { deriveSeasonRecap, recapSummary } from '../stats/seasonRecap';
 import { colors, spacing, typography } from '../theme';
@@ -197,7 +196,7 @@ export default function HomeScreen({ navigation }: Props) {
     );
   // In the dormant season (D-110) an empty week cannot break the streak, so
   // the at-risk pill would nag about nothing: it says the streak is on hold.
-  const onHold = homeStatus === 'streakAtRisk' && isDormantWeek(isoWeekIndex(now));
+  const onHold = homeStatus === 'streakAtRisk' && isDormantNow(now);
   const pill = onHold
     ? { label: 'Streak on hold for winter', tone: 'neutral' as const }
     : !notMowedThisWeek

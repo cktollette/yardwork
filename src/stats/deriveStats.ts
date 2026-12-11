@@ -163,13 +163,8 @@ export function hasMowInCurrentWeek(mows: Pick<StatsMow, 'startedAt'>[], now: nu
   return mows.some((m) => isoWeekIndex(m.startedAt) === currentWeek);
 }
 
-/**
- * The dormant season (D-110): weeks whose Thursday falls in December, January,
- * or February, local (the ISO rule for which month a week belongs to). An empty dormant week neither counts nor breaks a streak, so
- * a streak alive at the end of November waits out the winter; a session in a
- * dormant week (a leaf cleanup, a winter mow) still counts it.
- */
-const DORMANT_MONTHS = new Set([11, 0, 1]);
+/** Dec, Jan, Feb, Mar (0-based months): the dormant season, D-110. */
+const DORMANT_MONTHS = new Set([11, 0, 1, 2]);
 
 /** Week `index`'s Monday as a local calendar date (the inverse of isoWeekIndex). */
 function weekMonday(index: number): Date {
@@ -179,7 +174,14 @@ function weekMonday(index: number): Date {
   return new Date(calendar.getUTCFullYear(), calendar.getUTCMonth(), calendar.getUTCDate());
 }
 
-/** Whether week `index` is in the dormant season (Dec, Jan, Feb, by its Thursday). */
+/**
+ * The dormant season (D-110): weeks whose Thursday falls in December through
+ * March, local (the ISO rule for which month a week belongs to). An empty
+ * dormant week neither counts nor breaks a streak, so a streak alive at the end
+ * of November waits out the winter until the first April week (the grace
+ * week); a session in a dormant week (a leaf cleanup, a pre-emergent, an early
+ * mow) still counts it.
+ */
 export function isDormantWeek(index: number): boolean {
   const monday = weekMonday(index);
   const thursday = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + 3);
@@ -190,6 +192,11 @@ export function isDormantWeek(index: number): boolean {
 function onlyDormantBetween(from: number, to: number): boolean {
   for (let w = from + 1; w < to; w++) if (!isDormantWeek(w)) return false;
   return true;
+}
+
+/** Whether the week containing `now` is dormant (Home's pill reads this). */
+export function isDormantNow(now: number): boolean {
+  return isDormantWeek(isoWeekIndex(now));
 }
 
 function computeStreaks(

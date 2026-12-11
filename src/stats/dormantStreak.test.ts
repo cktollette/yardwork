@@ -1,7 +1,7 @@
 /**
  * The dormant-season streak rule (D-110). Tests run in Texas time
- * (src/jestGlobalSetup.js). An empty week whose Thursday is in Dec, Jan, or
- * Feb neither counts nor breaks a streak.
+ * (src/jestGlobalSetup.js). An empty week whose Thursday is in Dec through
+ * Mar neither counts nor breaks a streak.
  */
 import { deriveStats, isDormantWeek, isoWeekIndex } from './deriveStats';
 
@@ -20,13 +20,17 @@ const streak = (sessions: ReturnType<typeof s>[], now: number) => {
 };
 
 describe('which weeks are dormant', () => {
-  it('a week is dormant when its Thursday is in December, January, or February', () => {
+  it('a week is dormant when its Thursday is in December through March', () => {
     const week = (y: number, m: number, d: number) => isoWeekIndex(local(y, m, d));
     expect(isDormantWeek(week(2026, 11, 23))).toBe(false); // Thu Nov 26
     expect(isDormantWeek(week(2026, 11, 30))).toBe(true); // Thu Dec 3
     expect(isDormantWeek(week(2027, 1, 18))).toBe(true);
     expect(isDormantWeek(week(2027, 2, 22))).toBe(true); // Thu Feb 25
-    expect(isDormantWeek(week(2027, 3, 1))).toBe(false); // Thu Mar 4
+    expect(isDormantWeek(week(2027, 3, 1))).toBe(true); // Thu Mar 4
+    expect(isDormantWeek(week(2027, 3, 29))).toBe(false); // Mon Mar 29, Thu Apr 1
+    expect(isDormantWeek(week(2027, 3, 22))).toBe(true); // Thu Mar 25
+    expect(isDormantWeek(week(2027, 4, 5))).toBe(false);
+    expect(isDormantWeek(week(2026, 12, 28))).toBe(true); // spans New Year
     // 2027-11-29 is a Monday whose Thursday is Dec 2.
     expect(isDormantWeek(week(2027, 11, 29))).toBe(true);
     expect(isDormantWeek(week(2027, 6, 14))).toBe(false);
@@ -43,9 +47,16 @@ describe('a streak waits out the winter', () => {
     expect(streak(early, local(2026, 12, 9))).toEqual([0, 3]);
   });
 
-  it('the first March week is the grace week; missing it breaks the streak', () => {
-    expect(streak(NOVEMBER.concat(s(local(2026, 12, 5))), local(2027, 3, 3))).toEqual([5, 5]);
-    expect(streak(NOVEMBER.concat(s(local(2026, 12, 5))), local(2027, 3, 10))).toEqual([0, 5]);
+  it('the first April week is the grace week; missing it breaks the streak', () => {
+    const run = NOVEMBER.concat(s(local(2026, 12, 5)));
+    expect(streak(run, local(2027, 3, 24))).toEqual([5, 5]);
+    // The week of Mon Mar 29 (Thu Apr 1) is the first April week: the grace week.
+    expect(streak(run, local(2027, 3, 31))).toEqual([5, 5]);
+    expect(streak(run, local(2027, 4, 7))).toEqual([0, 5]);
+  });
+
+  it('a streak from more than a year ago is not revived in winter', () => {
+    expect(streak(NOVEMBER, local(2028, 1, 12))).toEqual([0, 4]);
   });
 
   it('a winter session still counts its week', () => {
@@ -74,5 +85,10 @@ describe('a streak waits out the winter', () => {
       s(local(2027, 2, 20), 'pre_emergent'),
     );
     expect(streak(withOpener, local(2027, 2, 21))).toEqual([1, 6]);
+    // A Texas February opener with no mowing until April: the streak holds at 1
+    // through dormant March, and April mows add to it.
+    expect(streak(withOpener, local(2027, 3, 24))).toEqual([1, 6]);
+    const spring = withOpener.concat(s(local(2027, 4, 3)), s(local(2027, 4, 10)));
+    expect(streak(spring, local(2027, 4, 11))).toEqual([3, 8]);
   });
 });

@@ -103,9 +103,10 @@ run the workflow by hand):
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
 - Dormant-season streak rule (D-110). RISKY UI CHANGE for the Home pill (copy only). Weeks whose
-  Thursday falls in Dec, Jan, or Feb are dormant: an empty one neither counts nor breaks a
-  streak, so a November streak waits out the winter and keeps going in March (the first March
-  week is the usual grace week). A winter leaf cleanup or mow still adds its week. Longest
+  Thursday falls in Dec through Mar are dormant: an empty one neither counts nor breaks a
+  streak, so a November streak waits out the winter and keeps going in April (the first April
+  week is the usual grace week). A February pre-emergent still restarts the streak at 1, which
+  then holds through March. A winter leaf cleanup or mow still adds its week. Longest
   streaks bridge winter the same way, so some longest streaks grow on ship day (say so in the
   digest). In a dormant week Home's at-risk pill reads `Streak on hold for winter` instead of
   `Mow to keep your streak`. Verified by types, unit tests, CI, and an independent review. Never
