@@ -67,4 +67,21 @@ describe('local-time weeks (Texas)', () => {
     expect(isoWeekIndex(sunLate)).toBe(isoWeekIndex(mon));
     expect(isoWeekIndex(new Date(2027, 2, 15, 0, 0).getTime())).toBe(isoWeekIndex(mon) + 1);
   });
+
+  it('the fall-back week (Nov 1) is one week too', () => {
+    const mon = new Date(2026, 9, 26, 0, 0).getTime();
+    expect(isoWeekIndex(new Date(2026, 10, 1, 23, 59).getTime())).toBe(isoWeekIndex(mon));
+    expect(isoWeekIndex(new Date(2026, 10, 2, 0, 0).getTime())).toBe(isoWeekIndex(mon) + 1);
+  });
+
+  it('a week across New Year is one week, and the chart labels it Dec 28', () => {
+    const mon = new Date(2026, 11, 28, 0, 0).getTime();
+    const sunLate = new Date(2027, 0, 3, 23, 59).getTime();
+    expect(isoWeekIndex(sunLate)).toBe(isoWeekIndex(mon));
+    const weeks = weeklyMinutes([mow(mon + 3_600_000), mow(sunLate - 3_600_000)], sunLate);
+    expect(weeks[11].minutes).toBe(60);
+    expect(weeks[11].startMs).toBe(mon);
+    expect(formatWeekStart(weeks[11].startMs)).toBe('Dec 28');
+    expect(formatWeekStart(weeks[10].startMs)).toBe('Dec 21');
+  });
 });

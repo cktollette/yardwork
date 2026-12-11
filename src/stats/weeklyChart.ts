@@ -14,15 +14,18 @@ import { isoWeekIndex, type StatsMow } from './deriveStats';
 const MS_PER_DAY = 86_400_000;
 const MS_PER_WEEK = 7 * MS_PER_DAY;
 /**
- * isoWeekIndex floors a Monday's epoch ms by whole weeks, and the epoch began
- * on a Thursday, so the Monday of week `i` sits 4 days past `i` whole weeks
- * (1970-01-05 was the first Monday).
+ * isoWeekIndex counts calendar Mondays on a UTC grid, and the epoch began on a
+ * Thursday, so week `i`'s Monday is the UTC calendar date 4 days past `i`
+ * whole weeks (1970-01-05 was the first Monday). Only used to find that date.
  */
 const MONDAY_OFFSET_MS = 4 * MS_PER_DAY;
 
 export const CHART_WEEKS = 12;
 
-/** Local midnight of week `index`'s Monday (the index counts calendar days on a UTC grid). */
+/**
+ * Local midnight of week `index`'s Monday. Where a clock change skips midnight
+ * (not in the US) this is 01:00; the index and label are still right.
+ */
 function localMonday(index: number): number {
   const calendar = new Date(index * MS_PER_WEEK + MONDAY_OFFSET_MS);
   return new Date(

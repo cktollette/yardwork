@@ -134,3 +134,7 @@ One line per decision: number, date, the call, reversibility. History before D-0
   permission never shows the ask row again (iOS will not re-prompt, and the row never links to
   Settings); with no zone saved, the set-your-zone row shows Jan 1 to the end of February; the
   reminder rows hide once this year's opener exists. Reversible: cheap.
+- **D-109** (2026-12-11): Weeks (streak, ring, chart) are cut at the user's local Monday 00:00,
+  not Monday 00:00 UTC (approved by Kent 2026-12-07). Existing streaks can gain or lose a week on
+  the day it ships. Tests run pinned to America/Chicago (`JEST_TZ` overrides). Alternative
+  rejected: a fixed US Central cut, which is wrong for anyone outside it. Reversible: cheap.
