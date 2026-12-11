@@ -440,6 +440,26 @@ describe('the usage data switch (D-107)', () => {
     expect(sentBody().batch[0].distinct_id).not.toBe(firstId);
   });
 
+  it('a send in flight when it is turned off may land, but leaves nothing queued or scheduled', async () => {
+    let answer!: (r: { ok: boolean; status: number }) => void;
+    fetchMock.mockImplementation(() => new Promise((r) => (answer = r)));
+    const service = makeService();
+    service.track(opened);
+    await settle();
+    const sending = service.flush();
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await service.setConsent(false);
+    answer({ ok: false, status: 503 });
+    await sending;
+    await settle();
+    expect(await AsyncStorage.getItem(QUEUE_KEY)).toBeNull();
+    expect(await AsyncStorage.getItem(INSTALL_ID_KEY)).toBeNull();
+    jest.runOnlyPendingTimers();
+    await settle();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it('turning it on sends no event about the change', async () => {
     const service = makeService();
     await service.setConsent(false);
@@ -596,4 +616,3 @@ describe('failures', () => {
     ).resolves.toBeUndefined();
   });
 });
-

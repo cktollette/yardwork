@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import * as Application from 'expo-application';
 import {
   Alert,
@@ -13,7 +13,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import appConfig from '../../app.json';
-import { analytics, readConsent, writeConsent } from '../analytics';
+import { applyConsent, readConsent, writeConsent } from '../analytics';
 import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
 import ListRow from '../components/ListRow';
@@ -93,17 +93,22 @@ function SettingsCard() {
       live = false;
     };
   }, []);
+  // The last value on disk, so a failed save after quick taps flips back to it.
+  const saved = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (saved.current === null && sharing !== null) saved.current = sharing;
+  }, [sharing]);
   const toggle = async (next: boolean) => {
-    const previous = sharing;
     setSharing(next);
     try {
       await writeConsent(next);
     } catch {
-      setSharing(previous);
+      setSharing(saved.current);
       Alert.alert('Could not save setting', 'Please try again.');
       return;
     }
-    await analytics.setConsent(next);
+    saved.current = next;
+    await applyConsent(next);
   };
   return (
     <View style={styles.settings}>

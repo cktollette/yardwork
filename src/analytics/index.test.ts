@@ -1,6 +1,13 @@
 import { AppState } from 'react-native';
 import type { AnalyticsService } from './AnalyticsService';
-import { analytics, createScreenTracker, initAnalytics, startAnalytics } from './index';
+import {
+  analytics,
+  applyConsent,
+  createScreenTracker,
+  initAnalytics,
+  resetStartedForTests,
+  startAnalytics,
+} from './index';
 
 jest.mock('expo-application', () => ({
   nativeApplicationVersion: '1.0.0',
@@ -126,5 +133,48 @@ describe('createScreenTracker', () => {
     const service = fakeService();
     createScreenTracker(service)(undefined);
     expect(service.track).not.toHaveBeenCalled();
+  });
+});
+
+describe('the usage data switch at launch (D-107)', () => {
+  beforeEach(() => resetStartedForTests());
+  function listenSpy() {
+    const spy = jest
+      .spyOn(AppState, 'addEventListener')
+      .mockImplementation((() => ({ remove: jest.fn() })) as never);
+    spy.mockClear(); // earlier tests' calls stay on the preset's mock
+    return spy;
+  }
+
+  it('saved off in a release build: no launch event, no flush, no listener', async () => {
+    const service = fakeService();
+    const listen = listenSpy();
+    await initAnalytics(service, true, () => Promise.resolve(false));
+    expect(service.track).not.toHaveBeenCalled();
+    expect(service.flush).not.toHaveBeenCalled();
+    expect(listen).not.toHaveBeenCalled();
+  });
+
+  it('saved on in a release build: starts once', async () => {
+    const service = fakeService();
+    const listen = listenSpy();
+    await initAnalytics(service, true, () => Promise.resolve(true));
+    await initAnalytics(service, true, () => Promise.resolve(true));
+    expect(service.track).toHaveBeenCalledTimes(1);
+    expect(listen).toHaveBeenCalledTimes(1);
+  });
+
+  it('turned on in a launch that started off: hooks installed, no event marks it', async () => {
+    const service = fakeService();
+    const listen = listenSpy();
+    await initAnalytics(service, true, () => Promise.resolve(false));
+    await applyConsent(true, service, true);
+    expect(service.setConsent).toHaveBeenCalledWith(true);
+    expect(listen).toHaveBeenCalledTimes(1);
+    expect(service.track).not.toHaveBeenCalled();
+    // Turning it off and on again does not install a second set.
+    await applyConsent(false, service, true);
+    await applyConsent(true, service, true);
+    expect(listen).toHaveBeenCalledTimes(1);
   });
 });

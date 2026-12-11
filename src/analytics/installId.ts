@@ -41,8 +41,11 @@ function parse(raw: string | null): string | null {
 }
 
 let cached: Promise<string> | null = null;
+/** Bumped by deleteInstallId, so a create already running cannot write an ID back. */
+let generation = 0;
 
 async function loadOrCreate(): Promise<string> {
+  const started = generation;
   try {
     const raw = await AsyncStorage.getItem(INSTALL_ID_KEY);
     const existing = parse(raw);
@@ -52,6 +55,7 @@ async function loadOrCreate(): Promise<string> {
     devLog(`install id read failed: ${String(e)}`);
   }
   const id = randomUuid();
+  if (generation !== started) return id; // deleted meanwhile: never store it
   try {
     await AsyncStorage.setItem(
       INSTALL_ID_KEY,
@@ -60,6 +64,8 @@ async function loadOrCreate(): Promise<string> {
   } catch (e) {
     devLog(`install id write failed, using it for this launch only: ${String(e)}`);
   }
+  // A delete that ran during the write wins: take the ID back off disk.
+  if (generation !== started) await AsyncStorage.removeItem(INSTALL_ID_KEY).catch(() => {});
   return id;
 }
 
@@ -74,6 +80,7 @@ export function getInstallId(): Promise<string> {
  * is new and cannot be joined to earlier events. Never throws.
  */
 export async function deleteInstallId(): Promise<void> {
+  generation += 1;
   cached = null;
   try {
     await AsyncStorage.removeItem(INSTALL_ID_KEY);

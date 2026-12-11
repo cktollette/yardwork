@@ -132,6 +132,8 @@ export class PostHogAnalyticsService implements AnalyticsService {
           });
       }
       await this.consentRead;
+      // Saved off: make sure nothing from before is left (runs in the chain).
+      if (this.consented === false) await this.wipe();
     }
     return this.consented === true;
   }
@@ -144,11 +146,22 @@ export class PostHogAnalyticsService implements AnalyticsService {
       this.timer = null;
     }
     // Delete what is queued, unsent, after any write already in the chain.
-    await this.serialize(async () => {
-      this.loaded = true;
-      this.queue = [];
+    await this.serialize(() => this.wipe());
+  }
+
+  /**
+   * The switch is off: drop the queue in memory and on disk, and the install
+   * ID. Runs inside the chain. Repeated on every launch that reads off, so a
+   * delete that failed once is retried.
+   */
+  private async wipe(): Promise<void> {
+    this.loaded = true;
+    this.queue = [];
+    try {
       await AsyncStorage.removeItem(QUEUE_KEY);
-    });
+    } catch (e) {
+      devLog(`queue delete failed, will retry next launch: ${String(e)}`);
+    }
     await deleteInstallId();
   }
 
@@ -235,7 +248,7 @@ export class PostHogAnalyticsService implements AnalyticsService {
   }
 
   private scheduleFlush(): void {
-    if (this.timer) return;
+    if (this.timer || this.consented === false) return;
     const delay =
       this.failures === 0
         ? FLUSH_DELAY_MS
@@ -307,7 +320,10 @@ export class PostHogAnalyticsService implements AnalyticsService {
 
     let done: boolean;
     try {
-      done = await this.post(batch, await getInstallId());
+      const installId = await getInstallId();
+      // Switched off since the batch was read: only a request already sent may land.
+      if (this.consented !== true) return;
+      done = await this.post(batch, installId);
     } catch (e) {
       devLog(`send failed, will retry: ${String(e)}`);
       done = false;
