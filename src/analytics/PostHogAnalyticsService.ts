@@ -7,7 +7,8 @@ import type {
 import { deviceProperties, type DeviceProperties } from './device';
 import { sanitize } from './events';
 import { buildExceptionProperties } from './exception';
-import { getInstallId, randomUuid } from './installId';
+import { readConsent } from './consent';
+import { deleteInstallId, getInstallId, randomUuid } from './installId';
 
 /**
  * PostHog-backed AnalyticsService: a small first-party client for PostHog's
@@ -78,6 +79,8 @@ export interface PostHogAnalyticsConfig {
   token: string;
   /** Injected for tests; defaults to the real device details. */
   device?: () => DeviceProperties;
+  /** Injected for tests; defaults to the saved usage data switch. */
+  consent?: () => Promise<boolean>;
 }
 
 function devLog(message: string): void {
@@ -111,11 +114,46 @@ export class PostHogAnalyticsService implements AnalyticsService {
   /** Consecutive failed sends; drives the retry delay. Zero when healthy. */
   private failures = 0;
   private exceptionsThisLaunch = 0;
+  /** The usage data switch: null until the saved value is read. */
+  private consented: boolean | null = null;
+  private consentRead: Promise<void> | null = null;
 
   constructor(private readonly config: PostHogAnalyticsConfig) {}
 
+  /** Whether the switch allows queueing and sending. Reads the saved value once. */
+  private async allowed(): Promise<boolean> {
+    if (this.consented === null) {
+      if (!this.consentRead) {
+        this.consentRead = (this.config.consent ?? readConsent)()
+          .catch(() => false)
+          .then((on) => {
+            // A switch flipped while the read was pending wins.
+            if (this.consented === null) this.consented = on;
+          });
+      }
+      await this.consentRead;
+    }
+    return this.consented === true;
+  }
+
+  async setConsent(enabled: boolean): Promise<void> {
+    this.consented = enabled;
+    if (enabled || !this.config.enabled) return;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    // Delete what is queued, unsent, after any write already in the chain.
+    await this.serialize(async () => {
+      this.loaded = true;
+      this.queue = [];
+      await AsyncStorage.removeItem(QUEUE_KEY);
+    });
+    await deleteInstallId();
+  }
+
   track(event: AnalyticsEvent): void {
-    if (!this.config.enabled) return;
+    if (!this.config.enabled || this.consented === false) return;
     try {
       const properties = sanitize(event);
       if (properties === null) {
@@ -130,7 +168,7 @@ export class PostHogAnalyticsService implements AnalyticsService {
   }
 
   captureException(error: unknown, context: ExceptionContext): Promise<void> {
-    if (!this.config.enabled) return Promise.resolve();
+    if (!this.config.enabled || this.consented === false) return Promise.resolve();
     // The cap is for repeating non-fatal errors. A fatal is the last report of
     // the launch and is always recorded.
     if (!context.fatal) {
@@ -148,7 +186,7 @@ export class PostHogAnalyticsService implements AnalyticsService {
   }
 
   flush(): Promise<void> {
-    if (!this.config.enabled) return Promise.resolve();
+    if (!this.config.enabled || this.consented === false) return Promise.resolve();
     if (this.timer) {
       clearTimeout(this.timer);
       this.timer = null;
@@ -179,6 +217,7 @@ export class PostHogAnalyticsService implements AnalyticsService {
       properties,
     };
     const size = await this.serialize(async () => {
+      if (!(await this.allowed())) return null;
       await this.load();
       this.queue.push(queued);
       if (this.queue.length > MAX_QUEUE) {
@@ -188,6 +227,7 @@ export class PostHogAnalyticsService implements AnalyticsService {
       await this.persist();
       return this.queue.length;
     });
+    if (size === null) return; // the usage data switch is off: nothing queued
     // While sends are failing, wait for the retry timer instead of firing a
     // request per event.
     if (size !== undefined && size >= FLUSH_AT && this.failures === 0) void this.flush();
@@ -259,6 +299,7 @@ export class PostHogAnalyticsService implements AnalyticsService {
 
   private async send(): Promise<void> {
     const batch = await this.serialize(async () => {
+      if (!(await this.allowed())) return [];
       await this.load();
       return this.queue.slice(0, MAX_BATCH);
     });

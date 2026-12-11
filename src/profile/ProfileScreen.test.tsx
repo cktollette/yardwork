@@ -395,3 +395,70 @@ describe('send feedback', () => {
     expect(openURL).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('usage data switch (D-107)', () => {
+  // The real store over the AsyncStorage mock; the analytics singleton is a
+  // no-op in tests, so only its setConsent call is watched.
+  const { CONSENT_KEY } = jest.requireActual('../analytics/consent');
+  const { analytics } = jest.requireActual('../analytics');
+  const AsyncStorage = jest.requireMock('@react-native-async-storage/async-storage');
+  const theSwitch = (t: ReactTestRenderer) =>
+    t.root.findAll(
+      (n) =>
+        n.props.accessibilityLabel === 'Share anonymous usage data' &&
+        typeof n.props.onValueChange === 'function',
+    )[0];
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    getProperty.mockResolvedValue(emptyProperty);
+    listMows.mockResolvedValue([]);
+    listEquipment.mockResolvedValue([]);
+  });
+
+  it('is on when never touched, with its copy and the trust link', async () => {
+    const t = await render();
+    expect(theSwitch(t).props.value).toBe(true);
+    expect(json(t)).toContain('Usage events and crash reports. Never sold.');
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await act(async () => {
+      await t.root
+        .findAllByProps({ accessibilityRole: 'link' })
+        .find((n) => typeof n.props.onPress === 'function')!
+        .props.onPress();
+    });
+    expect(openURL).toHaveBeenCalledWith('https://getklippa.com/trust.html');
+  });
+
+  it('turning it off saves it, then stops analytics', async () => {
+    const setConsent = jest.spyOn(analytics, 'setConsent');
+    const t = await render();
+    await act(async () => {
+      theSwitch(t).props.onValueChange(false);
+    });
+    expect(JSON.parse(await AsyncStorage.getItem(CONSENT_KEY))).toEqual({ v: 1, enabled: false });
+    expect(setConsent).toHaveBeenCalledWith(false);
+    expect(theSwitch(t).props.value).toBe(false);
+  });
+
+  it('shows off when saved off, and off when the saved value is unreadable', async () => {
+    await AsyncStorage.setItem(CONSENT_KEY, JSON.stringify({ v: 1, enabled: false }));
+    expect(theSwitch(await render()).props.value).toBe(false);
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await AsyncStorage.setItem(CONSENT_KEY, 'garbage');
+    expect(theSwitch(await render()).props.value).toBe(false);
+  });
+
+  it('a failed save flips it back and says so, and analytics is untouched', async () => {
+    const setConsent = jest.spyOn(analytics, 'setConsent');
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const t = await render();
+    jest.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk'));
+    await act(async () => {
+      theSwitch(t).props.onValueChange(false);
+    });
+    expect(theSwitch(t).props.value).toBe(true);
+    expect(alert).toHaveBeenCalledWith('Could not save setting', 'Please try again.');
+    expect(setConsent).not.toHaveBeenCalled();
+  });
+});

@@ -48,11 +48,7 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 3. Dormant-season streak rule: SHIPPED 2026-12-11 (D-110, see Merged since build 19). Design
    track: `docs/design/home.md` can now spec the dormant pill (shipped copy: `Streak on hold for
    winter`, neutral).
-4. Analytics opt-out switch on Profile ("Share anonymous usage data", on by default). No pillar,
-   a trust setting. v1, S. Approved by Kent 2026-12-07. Change `site/privacy.html` and
-   `site/trust.html` in the same PR (deleting the app is no longer the only way to stop).
-   Spec ready 2026-12-10: `docs/design/redesign.md`, Profile, "Usage data switch" (D-107): the
-   row, its state table, the storage key, and the exact site sentences to swap in.
+4. Analytics opt-out switch on Profile: SHIPPED 2026-12-11 (D-107, see Merged since build 19).
 5. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
    (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
    `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
@@ -102,6 +98,15 @@ run the workflow by hand):
   of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+- Usage data switch (D-107). RISKY UI CHANGE for Profile (a native Switch in the feedback card,
+  now `SettingsCard`). `Share anonymous usage data` / `Usage events and crash reports. Never
+  sold.`, on by default, and a `What we collect` link to trust.html under the card. Off: nothing
+  more is queued or sent (crash reports included), the unsent queue and the install ID are
+  deleted, and the next launch starts no analytics at all; back on queues from the next event
+  under a new ID. Never reported itself. An unreadable setting fails closed; a failed save flips
+  back with `Could not save setting`. Privacy policy and trust page say how to stop (effective
+  date December 11, 2026). Verified by types, unit tests, CI, and an independent review. Never
+  run on a phone.
 - Dormant-season streak rule (D-110). RISKY UI CHANGE for the Home pill (copy only). Weeks whose
   Thursday falls in Dec through Mar are dormant: an empty one neither counts nor breaks a
   streak, so a November streak waits out the winter and keeps going in April (the first April

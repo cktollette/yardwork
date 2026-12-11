@@ -1,5 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { resetInstallIdCacheForTests } from './installId';
+import { CONSENT_KEY } from './consent';
+import { INSTALL_ID_KEY, getInstallId, resetInstallIdCacheForTests } from './installId';
 import {
   CURRENT_QUEUE_VERSION,
   FLUSH_AT,
@@ -383,6 +384,72 @@ describe('queueing', () => {
   });
 });
 
+describe('the usage data switch (D-107)', () => {
+  const off = JSON.stringify({ v: 1, enabled: false });
+
+  it('saved off: nothing is queued, sent, or reported, crashes included', async () => {
+    await AsyncStorage.setItem(CONSENT_KEY, off);
+    const service = makeService();
+    service.track(opened);
+    await service.captureException(new Error('boom'), { fatal: true, mechanism: 'global_handler' });
+    await settle();
+    await service.flush();
+    jest.runOnlyPendingTimers();
+    await settle();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(QUEUE_KEY)).toBeNull();
+  });
+
+  it('an unreadable or malformed switch fails closed', async () => {
+    await AsyncStorage.setItem(CONSENT_KEY, '{"v":1,"enabled":"yes"}');
+    const service = makeService();
+    service.track(opened);
+    await settle();
+    await service.flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('turning it off deletes the queue unsent and the install ID, and sends nothing after', async () => {
+    fetchMock.mockImplementation(() => respond(503));
+    const service = makeService();
+    service.track(opened);
+    await settle();
+    await service.flush(); // fails, the event stays queued
+    expect(await AsyncStorage.getItem(QUEUE_KEY)).not.toBeNull();
+    const firstId = await getInstallId();
+    expect(await AsyncStorage.getItem(INSTALL_ID_KEY)).not.toBeNull();
+
+    await service.setConsent(false);
+    expect(await AsyncStorage.getItem(QUEUE_KEY)).toBeNull();
+    expect(await AsyncStorage.getItem(INSTALL_ID_KEY)).toBeNull();
+
+    fetchMock.mockClear();
+    fetchMock.mockImplementation(() => respond(200));
+    service.track(opened);
+    jest.runOnlyPendingTimers();
+    await settle();
+    await service.flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    // Back on: queues from the next event, under a new install ID.
+    await service.setConsent(true);
+    service.track(opened);
+    await settle();
+    await service.flush();
+    expect(sentBody().batch).toHaveLength(1);
+    expect(sentBody().batch[0].distinct_id).not.toBe(firstId);
+  });
+
+  it('turning it on sends no event about the change', async () => {
+    const service = makeService();
+    await service.setConsent(false);
+    await service.setConsent(true);
+    await settle();
+    await service.flush();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
 describe('failures', () => {
   it.each([500, 503, 408, 429])('keeps the batch for a retry on %i', async (status) => {
     fetchMock.mockImplementation(() => respond(status));
@@ -502,7 +569,12 @@ describe('failures', () => {
   });
 
   it('still sends from memory when storage reads and writes fail', async () => {
-    jest.spyOn(AsyncStorage, 'getItem').mockRejectedValue(new Error('disk'));
+    // The switch itself reads fine (an unreadable switch fails closed, below).
+    jest
+      .spyOn(AsyncStorage, 'getItem')
+      .mockImplementation((key: string) =>
+        key === CONSENT_KEY ? Promise.resolve(null) : Promise.reject(new Error('disk')),
+      );
     jest.spyOn(AsyncStorage, 'setItem').mockRejectedValue(new Error('disk'));
     jest.spyOn(AsyncStorage, 'removeItem').mockRejectedValue(new Error('disk'));
     const service = makeService();
@@ -524,3 +596,4 @@ describe('failures', () => {
     ).resolves.toBeUndefined();
   });
 });
+

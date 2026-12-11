@@ -69,6 +69,19 @@ export function getInstallId(): Promise<string> {
   return cached;
 }
 
+/**
+ * Forgets the install ID (the usage data switch was turned off): the next one
+ * is new and cannot be joined to earlier events. Never throws.
+ */
+export async function deleteInstallId(): Promise<void> {
+  cached = null;
+  try {
+    await AsyncStorage.removeItem(INSTALL_ID_KEY);
+  } catch (e) {
+    devLog(`install id delete failed: ${String(e)}`);
+  }
+}
+
 /** Test seam: forget the in-memory copy so the next call reads storage again. */
 export function resetInstallIdCacheForTests(): void {
   cached = null;

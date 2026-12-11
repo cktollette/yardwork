@@ -15,6 +15,7 @@ function fakeService(): jest.Mocked<AnalyticsService> {
     track: jest.fn(),
     captureException: jest.fn().mockResolvedValue(undefined),
     flush: jest.fn().mockResolvedValue(undefined),
+    setConsent: jest.fn().mockResolvedValue(undefined),
   };
 }
 

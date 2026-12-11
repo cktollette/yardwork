@@ -1,6 +1,7 @@
 import { AppState, type AppStateStatus } from 'react-native';
 import type { AnalyticsService } from './AnalyticsService';
 import { analyticsEnabled, POSTHOG_HOST, POSTHOG_PROJECT_TOKEN } from './config';
+import { readConsent } from './consent';
 import { installErrorHandlers } from './errorHandlers';
 import { PostHogAnalyticsService } from './PostHogAnalyticsService';
 import { activeScreenName } from './screenName';
@@ -10,6 +11,7 @@ import { activeScreenName } from './screenName';
  * and the wired singleton from here, never the PostHog implementation.
  */
 export type { AnalyticsEvent, AnalyticsService, MowSavedProperties } from './AnalyticsService';
+export { readConsent, writeConsent } from './consent';
 export { mowSavedEvent } from './events';
 export { activeScreenName } from './screenName';
 
@@ -45,10 +47,16 @@ export function startAnalytics(service: AnalyticsService): () => void {
   return () => subscription.remove();
 }
 
-/** Start analytics for this launch. Does nothing outside a release build. */
+/**
+ * Start analytics for this launch. Does nothing outside a release build, or
+ * when the usage data switch is off (D-107): no launch event, no flush, no
+ * crash hooks.
+ */
 export function initAnalytics(): void {
   if (!analyticsEnabled()) return;
-  startAnalytics(analytics);
+  void readConsent().then((on) => {
+    if (on) startAnalytics(analytics);
+  });
 }
 
 /**
