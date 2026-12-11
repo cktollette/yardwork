@@ -43,10 +43,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    Suggested split, three PRs: the job, then the opener, then the reminder (the native one).
    Sources: https://neilsperry.com/2026/02/timing-critical-with-pre-emergents/ -
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
-2. Local-time weeks for the streak and the chart. Prove, v1, S. Approved by Kent 2026-12-07.
-   Weeks are cut at Monday 00:00 UTC, which is Sunday 6 or 7 pm in Texas, so a Sunday evening
-   mow counts toward next week. It changes how existing streaks are counted (a streak could gain
-   or lose a week on the day it ships): test that, and say so in the digest when it ships.
+2. Local-time weeks for the streak and the chart: SHIPPED 2026-12-11 (D-109, see Merged since
+   build 19).
 3. Dormant-season streak rule: a streak should not die because Bermuda went dormant. Track, v1,
    S. Approved by Kent 2026-12-07. Leaf cleanup covers about six weeks; this covers the rest of
    winter, so it is worth little if it lands after green-up. The rule itself is not designed:
@@ -106,6 +104,13 @@ run the workflow by hand):
   of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+- Local-time weeks (D-109). Weeks for the streak, the ring, the Home pill, and the Statistics
+  chart now start at local Monday 00:00 instead of Monday 00:00 UTC (Sunday 6 or 7 pm in
+  Texas), so a Sunday evening mow counts in the week it was mowed. SAY IN THE DIGEST: an existing
+  streak can change by a week on the day this ships, either way (a Saturday plus Sunday evening
+  pair used to count as two weeks). Chart labels are local Mondays. Verified by types, 1507 unit
+  tests (pinned to America/Chicago now, plus DST and New Year cases), CI, and an independent
+  review. Never run on a phone.
 - The pre-emergent reminder (D-104 spec section 3, D-108). NATIVE CHANGE (expo-notifications)
   and RISKY UI CHANGE for Home. One local notification a year at 9:00 AM on the open date of the
   saved hardiness zone (zone table, `b` half 7 days earlier, none for 11 and up): `Pre-emergent

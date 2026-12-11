@@ -209,14 +209,14 @@ describe('deriveStats — average height of cut', () => {
 
 describe('isoWeekIndex — Sunday vs Monday week boundary', () => {
   it('Saturday and Sunday of the same weekend share one ISO week', () => {
-    expect(isoWeekIndex(Date.parse('2026-07-04T12:00:00Z'))).toBe(
-      isoWeekIndex(Date.parse('2026-07-05T12:00:00Z')),
+    expect(isoWeekIndex(new Date(2026, 6, 4, 12).getTime())).toBe(
+      isoWeekIndex(new Date(2026, 6, 5, 12).getTime()),
     );
   });
 
   it('Sunday and the following Monday are adjacent ISO weeks', () => {
-    const sun = isoWeekIndex(Date.parse('2026-07-05T12:00:00Z'));
-    const mon = isoWeekIndex(Date.parse('2026-07-06T12:00:00Z'));
+    const sun = isoWeekIndex(new Date(2026, 6, 5, 12).getTime());
+    const mon = isoWeekIndex(new Date(2026, 6, 6, 12).getTime());
     expect(mon - sun).toBe(1);
   });
 });
@@ -390,18 +390,18 @@ describe('lifetimeDistanceMi (gated on activity data)', () => {
   });
 });
 
-describe('hasMowInCurrentWeek (same Monday-based UTC weeks as the streak)', () => {
-  // 2026-11-30 is a Monday; 2026-12-06 is the Sunday that closes that ISO week.
-  const MON = Date.UTC(2026, 10, 30, 0, 0, 0);
-  const SUN_LATE = Date.UTC(2026, 11, 6, 23, 59, 59);
-  const PREV_SUN_LATE = Date.UTC(2026, 10, 29, 23, 59, 59);
-  const NEXT_MON = Date.UTC(2026, 11, 7, 0, 0, 0);
+describe('hasMowInCurrentWeek (same Monday-based local weeks as the streak)', () => {
+  // Local time. 2026-11-30 is a Monday; 2026-12-06 is the Sunday that closes that ISO week.
+  const MON = new Date(2026, 10, 30, 0, 0, 0).getTime();
+  const SUN_LATE = new Date(2026, 11, 6, 23, 59, 59).getTime();
+  const PREV_SUN_LATE = new Date(2026, 10, 29, 23, 59, 59).getTime();
+  const NEXT_MON = new Date(2026, 11, 7, 0, 0, 0).getTime();
 
   it('is false for an empty log', () => {
     expect(hasMowInCurrentWeek([], MON)).toBe(false);
   });
 
-  it('is true for a mow anywhere from Monday 00:00 to Sunday 23:59 UTC of the current week', () => {
+  it('is true for a mow anywhere from Monday 00:00 to Sunday 23:59 local of the current week', () => {
     expect(hasMowInCurrentWeek([{ startedAt: MON }], SUN_LATE)).toBe(true);
     expect(hasMowInCurrentWeek([{ startedAt: SUN_LATE }], MON)).toBe(true);
   });

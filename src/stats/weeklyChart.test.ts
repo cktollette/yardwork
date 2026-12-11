@@ -9,8 +9,8 @@ import {
 } from './weeklyChart';
 
 const DAY = 86_400_000;
-// Friday 2026-12-04, noon UTC. Its ISO week starts Monday 2026-11-30.
-const NOW = Date.parse('2026-12-04T12:00:00Z');
+// Friday 2026-12-04, noon local. Its ISO week starts Monday 2026-11-30.
+const NOW = new Date(2026, 11, 4, 12).getTime();
 const session = (startedAt: number, minutes: number) => ({
   startedAt,
   durationSeconds: minutes * 60,
@@ -29,15 +29,16 @@ describe('weeklyMinutes', () => {
     expect(weeks.every((w) => w.minutes === 0)).toBe(true);
   });
 
-  it("each week's start is its Monday at 00:00 UTC, in the week the streak uses", () => {
+  it("each week's start is its local Monday at 00:00, in the week the streak uses", () => {
     const weeks = weeklyMinutes([], NOW);
-    expect(new Date(weeks[11].startMs).toISOString()).toBe('2026-11-30T00:00:00.000Z');
-    expect(new Date(weeks[0].startMs).toISOString()).toBe('2026-09-14T00:00:00.000Z');
-    for (const w of weeks) {
-      expect(new Date(w.startMs).getUTCDay()).toBe(1);
+    expect(weeks[11].startMs).toBe(new Date(2026, 10, 30).getTime());
+    expect(weeks[0].startMs).toBe(new Date(2026, 8, 14).getTime());
+    weeks.forEach((w, i) => {
+      const d = new Date(w.startMs);
+      expect([d.getDay(), d.getHours(), d.getMinutes()]).toEqual([1, 0, 0]);
       expect(isoWeekIndex(w.startMs)).toBe(w.weekIndex);
-      expect(isoWeekIndex(w.startMs + 7 * DAY - 1)).toBe(w.weekIndex);
-    }
+      if (i > 0) expect(isoWeekIndex(w.startMs - 1)).toBe(w.weekIndex - 1);
+    });
   });
 
   it('sums the minutes of every session that started in a week', () => {
@@ -50,8 +51,8 @@ describe('weeklyMinutes', () => {
     expect(weeks[9].minutes).toBe(0);
   });
 
-  it('splits weeks at Monday 00:00 UTC', () => {
-    const monday = Date.parse('2026-11-30T00:00:00Z');
+  it('splits weeks at Monday 00:00 local', () => {
+    const monday = new Date(2026, 10, 30).getTime();
     const weeks = weeklyMinutes([session(monday, 10), session(monday - 1, 20)], NOW);
     expect(weeks[11].minutes).toBe(10);
     expect(weeks[10].minutes).toBe(20);
@@ -85,9 +86,9 @@ describe('weeklyMinutes', () => {
 });
 
 describe('chart labels', () => {
-  it('formats a week start as short month and day, read in UTC', () => {
-    expect(formatWeekStart(Date.parse('2026-09-14T00:00:00Z'))).toBe('Sep 14');
-    expect(formatWeekStart(Date.parse('2027-01-04T00:00:00Z'))).toBe('Jan 4');
+  it('formats a week start as short month and day, read in local time', () => {
+    expect(formatWeekStart(new Date(2026, 8, 14).getTime())).toBe('Sep 14');
+    expect(formatWeekStart(new Date(2027, 0, 4).getTime())).toBe('Jan 4');
   });
 
   it('formats whole minutes and never a negative or NaN', () => {

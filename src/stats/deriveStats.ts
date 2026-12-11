@@ -138,23 +138,24 @@ export interface Stats {
 
 /**
  * Monday-based ISO-week index: an integer that increases by exactly 1 for each
- * consecutive ISO week. Computed by snapping the date to the Monday of its ISO
- * week (in UTC, for determinism) and counting weeks — so "consecutive week"
- * checks are plain integer adjacency and cross year boundaries correctly.
+ * consecutive ISO week. Weeks are cut at the user's local Monday 00:00 (D-109):
+ * the local calendar date is read, then counted on a fixed UTC grid, so
+ * "consecutive week" checks are plain integer adjacency, cross year boundaries
+ * correctly, and a DST change never moves a session to another week.
  */
 export function isoWeekIndex(epochMs: number): number {
   const d = new Date(epochMs);
-  // getUTCDay: 0=Sun..6=Sat. Convert to ISO weekday: Mon=0 .. Sun=6.
-  const isoDow = (d.getUTCDay() + 6) % 7;
-  const midnightUtc = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
-  const mondayMs = midnightUtc - isoDow * MS_PER_DAY;
+  // getDay: 0=Sun..6=Sat. Convert to ISO weekday: Mon=0 .. Sun=6.
+  const isoDow = (d.getDay() + 6) % 7;
+  const calendarDay = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  const mondayMs = calendarDay - isoDow * MS_PER_DAY;
   return Math.floor(mondayMs / MS_PER_WEEK);
 }
 
 /**
  * Whether any session (a mow or a leaf cleanup) started in the ISO week that
  * contains `now`. This is the SAME week rule the streak uses (isoWeekIndex:
- * Monday-based, UTC), exported so screens never re-derive weeks themselves.
+ * Monday-based, local), exported so screens never re-derive weeks themselves.
  * Drives the binary streak ring.
  */
 export function hasMowInCurrentWeek(mows: Pick<StatsMow, 'startedAt'>[], now: number): boolean {

@@ -172,7 +172,7 @@ export default function HomeScreen({ navigation }: Props) {
   );
   const lastMow = mows[0]; // listMows returns newest-first
   const streak = stats.currentStreakWeeks;
-  // Same Monday-based UTC weeks the streak counts in (deriveStats).
+  // Same Monday-based local weeks the streak counts in (deriveStats).
   const mowedThisWeek = hasMowInCurrentWeek(mows, now);
 
   const homeStatus: HomeStatus = mowInProgress
