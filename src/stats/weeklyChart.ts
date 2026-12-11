@@ -4,7 +4,7 @@
  * injected so the output is deterministic.
  *
  * Weeks are the SAME weeks the streak counts in (isoWeekIndex: Monday based,
- * UTC), and a session belongs to the week it started in. Every session counts,
+ * local time), and a session belongs to the week it started in. Every session counts,
  * leaf cleanups and pre-emergents included, exactly as the streak counts them: a week the streak
  * runs through is never drawn as an empty week.
  */
@@ -22,10 +22,20 @@ const MONDAY_OFFSET_MS = 4 * MS_PER_DAY;
 
 export const CHART_WEEKS = 12;
 
+/** Local midnight of week `index`'s Monday (the index counts calendar days on a UTC grid). */
+function localMonday(index: number): number {
+  const calendar = new Date(index * MS_PER_WEEK + MONDAY_OFFSET_MS);
+  return new Date(
+    calendar.getUTCFullYear(),
+    calendar.getUTCMonth(),
+    calendar.getUTCDate(),
+  ).getTime();
+}
+
 export interface ChartWeek {
   /** isoWeekIndex of this week. */
   weekIndex: number;
-  /** Epoch ms of the week's Monday, 00:00 UTC. */
+  /** Epoch ms of the week's Monday, 00:00 local. */
   startMs: number;
   /** Minutes logged in the week (fractional). 0 means no session. */
   minutes: number;
@@ -51,7 +61,7 @@ export function weeklyMinutes(
   }
   return minutes.map((m, i) => ({
     weekIndex: first + i,
-    startMs: (first + i) * MS_PER_WEEK + MONDAY_OFFSET_MS,
+    startMs: localMonday(first + i),
     minutes: m,
     current: i === weeks - 1,
   }));
@@ -62,13 +72,10 @@ const MONTHS = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/**
- * The axis label for a week: its Monday as "Sep 14". Read in UTC because the
- * week itself is a UTC week (a local read would name Sunday west of Greenwich).
- */
+/** The axis label for a week: its local Monday as "Sep 14". */
 export function formatWeekStart(startMs: number): string {
   const d = new Date(startMs);
-  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
+  return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 }
 
 /** Whole minutes for the chart's headline figure, e.g. "42 min". */

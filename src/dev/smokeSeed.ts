@@ -119,10 +119,10 @@ export async function seedSmokeData(repos: SmokeSeedRepos, now: number): Promise
 
   // Three hours ago, so the current week has a session and the streak ring
   // is full on Home, but never before this week's start (streak weeks start
-  // Monday 00:00 UTC, see deriveStats), and always over before `now`.
+  // Monday 00:00 local, see deriveStats), and always over before `now`.
   const weekStart = new Date(now);
-  weekStart.setUTCHours(0, 1, 0, 0);
-  weekStart.setUTCDate(weekStart.getUTCDate() - ((weekStart.getUTCDay() + 6) % 7));
+  weekStart.setHours(0, 1, 0, 0);
+  weekStart.setDate(weekStart.getDate() - ((weekStart.getDay() + 6) % 7));
   const leafStart = Math.max(now - 3 * 3_600_000, Math.min(weekStart.getTime(), now - 60_000));
   const leafSeconds = Math.max(60, Math.min(52 * 60, Math.floor((now - leafStart) / 1000)));
   await repos.mows.saveMow({
