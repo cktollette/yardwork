@@ -87,7 +87,7 @@ Merged since build 20, NOT in build 20 (in build 21 if it lands, else next Satur
   types, unit tests, CI, a local `expo prebuild` with the variables set (the bundle phase is
   wrapped, the Debug path still skips bundling), a local `expo export` (the chunk id is in the
   Hermes bundle and matches the map's `debugId`), and an independent review. Not yet run on an
-  EAS build. The smoke app is rebuilt once on its next run (package.json changed).
+  EAS build. The smoke app should not need a rebuild (its native fingerprint is unchanged).
 
 In build 20 (queued by hand 2026-12-12 at `7c60299`, because neither Saturday schedule had fired
 by 19:40 UTC; not yet confirmed on Kent's phone):
@@ -616,7 +616,7 @@ updated to match before App Store submission.
 - December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.
   2026-12-12: build 20, the smoke rebuild (run dispatched by hand), and build 21 (the source map
-  check) make 10 of 15. The next smoke run rebuilds once more (11). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+  check) make 10 of 15. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here. The UI smoke workflow adds one simulator build after each
