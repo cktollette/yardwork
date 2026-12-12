@@ -92,6 +92,8 @@ export interface StackFrame {
   in_app: boolean;
   lineno?: number;
   colno?: number;
+  /** The build's source map id for this frame's bundle (see `chunkIdsByFile`). */
+  chunk_id?: string;
 }
 
 /** A JS bundle file. A frame whose file is anything else is not one of ours. */
@@ -155,6 +157,45 @@ export function parseStack(stack: unknown, message?: unknown): StackFrame[] {
   return frames.reverse();
 }
 
+/** A chunk id as the bundler writes it: a UUID. Anything else is not sent. */
+const CHUNK_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+type ChunkIdGlobals = { _posthogChunkIds?: unknown; _debugIds?: unknown };
+
+/**
+ * Bundle file name to source map id, read from the ids the build put in the
+ * bundle. PostHog matches a frame to the source map uploaded at build time by
+ * its `chunk_id`, never by file name, so without it the frames stay minified.
+ *
+ * The PostHog Metro serializer (metro.config.js) prepends a snippet that runs
+ * `globalThis._posthogChunkIds[new Error().stack] = '<id>'` when the bundle
+ * loads; Expo's own debug ids land in `_debugIds` the same way. The key is a
+ * stack taken inside the bundle, so its innermost frame names the bundle file.
+ * This is how the PostHog SDK resolves them (@posthog/core chunk-ids.ts); the
+ * app keeps its own client (D-097) and repeats it here. PostHog's ids win over
+ * Expo's for the same file, as in the SDK. Never throws: a malformed map just
+ * means no ids. A dev bundle has neither global, so it returns {}.
+ */
+export function chunkIdsByFile(
+  globals: ChunkIdGlobals = globalThis as ChunkIdGlobals,
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  try {
+    for (const source of [globals._debugIds, globals._posthogChunkIds]) {
+      if (typeof source !== 'object' || source === null) continue;
+      for (const [stack, id] of Object.entries(source as Record<string, unknown>)) {
+        if (typeof id !== 'string' || !CHUNK_ID.test(id)) continue;
+        const frames = parseStack(stack);
+        const innermost = frames[frames.length - 1];
+        if (innermost) out[innermost.filename] = id.toLowerCase();
+      }
+    }
+  } catch {
+    // A getter or proxy that throws must not cost the crash report.
+  }
+  return out;
+}
+
 export interface ExceptionProperties {
   $exception_level: 'fatal' | 'error';
   $exception_list: Array<{
@@ -185,7 +226,11 @@ export function buildExceptionProperties(
   if (!isError) value = `Non-Error value thrown (${error === null ? 'null' : typeof error})`;
   else if (ENGINE_TYPES.has(type)) value = scrubMessage(e.message);
   else value = MESSAGE_WITHHELD;
-  const frames = isError ? parseStack(e.stack, e.message) : [];
+  const parsed = isError ? parseStack(e.stack, e.message) : [];
+  const chunkIds = parsed.length > 0 ? chunkIdsByFile() : {};
+  const frames = parsed.map((frame) =>
+    chunkIds[frame.filename] ? { ...frame, chunk_id: chunkIds[frame.filename] } : frame,
+  );
   return {
     $exception_level: context.fatal ? 'fatal' : 'error',
     $exception_list: [

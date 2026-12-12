@@ -10,11 +10,35 @@
 // silently override app.json with no error or warning. Since the bundle
 // identifier is permanent once registered with Apple, keep it defined in exactly
 // one place: app.json.
+//
+// SOURCE MAP UPLOAD: the posthog-react-native/expo plugin wraps the Xcode
+// "Bundle React Native code and images" phase so that a release build uploads
+// its Hermes source map to PostHog with the `hog` CLI (a devDependency). If the
+// upload fails, the BUILD fails, so the plugin is added only for the
+// `production` EAS profile and only when both variables are set (they live in
+// the EAS production environment; HOG_PERSONAL_API_KEY is a Secret, readable
+// only on the build server). Local, preview, development, and smoke builds
+// never get it. US Cloud, so no HOG_HOST. skipOnConflict keeps a rebuild of
+// the same bundle from failing on a symbol set that already exists.
+function withSourceMapUpload(env = process.env) {
+  const enabled =
+    env.EAS_BUILD_PROFILE === 'production' &&
+    Boolean(env.HOG_PERSONAL_API_KEY) &&
+    Boolean(env.HOG_PROJECT_ID);
+  return enabled ? [['posthog-react-native/expo', { skipOnConflict: true }]] : [];
+}
+
 module.exports = ({ config }) => ({
   ...config,
   // expo-location is added WITHOUT a config object on purpose: with no message
   // prop the plugin leaves NSLocationWhenInUseUsageDescription to whatever
   // ios.infoPlist in app.json already sets, keeping that key in exactly one
   // place (same single-source-of-truth guardrail as the native identifiers).
-  plugins: [...(config.plugins ?? []), '@rnmapbox/maps', 'expo-location'],
+  plugins: [
+    ...(config.plugins ?? []),
+    '@rnmapbox/maps',
+    'expo-location',
+    ...withSourceMapUpload(),
+  ],
 });
+module.exports.withSourceMapUpload = withSourceMapUpload;

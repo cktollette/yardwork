@@ -146,3 +146,11 @@ One line per decision: number, date, the call, reversibility. History before D-0
   zone); a free pass of N weeks a year (hard to explain); ending in February (Texas Bermuda greens
   up in April, after a mid-February pre-emergent opener). Northern Hemisphere only. Reversible:
   cheap (derived, nothing stored).
+- **D-111** (2026-12-12): Crash symbolication keeps the app's own PostHog client (D-097) and adds
+  the bundle's chunk id to each frame, read from the id the PostHog Metro serializer writes into
+  the bundle (the same lookup the SDK does). Production EAS builds upload the Hermes map with the
+  `posthog-react-native/expo` plugin, added in `app.config.js` only for the `production` profile
+  with both `HOG_` variables set, because a failed upload fails the build. Alternatives rejected:
+  switching to the PostHog SDK (undoes D-097's privacy scrubbing and adds autocapture to audit);
+  an EAS post-build hook that uploads with failures ignored (has to rebuild the Hermes map
+  composition the plugin already does, untested). Reversible: cheap (remove the plugin line).
