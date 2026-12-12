@@ -531,7 +531,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
-1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-07: it matches what
+1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-12 (local weeks,
+   the dormant rule, and the usage data switch folded in). As of 2026-12-07 it matched what
    phases 1 to 4 shipped (every "From the app track" note that sat here is folded in), covers
    leaf cleanup on every screen, and specifies phase 5 state by state. Figma file
    https://www.figma.com/design/ozY93vYzJDWc5RFf2V29aY, page `04 App screens`; new section
