@@ -47,12 +47,18 @@ function parseConditions(data: unknown): Weather | null {
  * `-0.00`.
  */
 export function coarseCoordinate(value: number): string {
-  const rounded = Math.round(value * 100) / 100;
+  // Half away from zero, symmetric for negative longitudes. Float noise (1.005
+  // rounds to 1.00) does not matter at 1 km.
+  const rounded = (Math.sign(value) * Math.round(Math.abs(value) * 100)) / 100;
   return (Object.is(rounded, -0) ? 0 : rounded).toFixed(2);
 }
 
 export class OpenWeatherService implements WeatherService {
   async getCurrentConditions(lat: number, lon: number): Promise<Weather | null> {
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) {
+      warn('skip: no finite coordinate');
+      return null;
+    }
     const apiKey = process.env.EXPO_PUBLIC_OPENWEATHER_API_KEY;
     if (!apiKey) {
       warn('skip: no EXPO_PUBLIC_OPENWEATHER_API_KEY set');

@@ -60,6 +60,17 @@ describe('OpenWeatherService', () => {
     expect(coarseCoordinate(0.004)).toBe('0.00');
     expect(coarseCoordinate(-0.004)).toBe('0.00');
     expect(coarseCoordinate(51.5)).toBe('51.50');
+    expect(coarseCoordinate(96.795)).toBe('96.80');
+    expect(coarseCoordinate(-96.795)).toBe('-96.80');
+  });
+
+  it('sends nothing for a coordinate that is not a finite number', async () => {
+    process.env[KEY] = 'test-key';
+    globalThis.fetch = jest.fn() as unknown as typeof fetch;
+    const service = new OpenWeatherService();
+    expect(await service.getCurrentConditions(NaN, -96.8)).toBeNull();
+    expect(await service.getCurrentConditions(33.1, Infinity)).toBeNull();
+    expect(globalThis.fetch).not.toHaveBeenCalled();
   });
 
   it('logs a [weather] diagnostic with the status code on a non-200 (#26)', async () => {
