@@ -1,5 +1,6 @@
 import {
   buildExceptionProperties,
+  chunkIdsByFile,
   MESSAGE_WITHHELD,
   parseStack,
   scrubMessage,
@@ -289,5 +290,81 @@ describe('buildExceptionProperties', () => {
       mechanism: 'Reel low note' as never,
     }).$exception_list[0];
     expect(entry.mechanism.type).toBe('unknown');
+  });
+});
+
+describe('chunk ids', () => {
+  const ID = '0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d';
+  const OTHER = 'ffffffff-0000-4000-8000-000000000000';
+  // What the bundle snippet records: `new Error().stack` taken inside the bundle.
+  const snippetStack =
+    'Error\n    at anonymous (address at /var/containers/Bundle/Application/9F1C/Klippa.app/main.jsbundle:1:52)\n    at global (address at /var/containers/Bundle/Application/9F1C/Klippa.app/main.jsbundle:1:9)';
+  const g = globalThis as { _posthogChunkIds?: unknown; _debugIds?: unknown };
+
+  afterEach(() => {
+    delete g._posthogChunkIds;
+    delete g._debugIds;
+  });
+
+  it('maps the bundle file to the id the build wrote', () => {
+    expect(chunkIdsByFile({ _posthogChunkIds: { [snippetStack]: ID } })).toEqual({
+      'main.jsbundle': ID,
+    });
+  });
+
+  it('reads Expo debug ids too, and lets PostHog ids win for the same file', () => {
+    expect(chunkIdsByFile({ _debugIds: { [snippetStack]: OTHER } })).toEqual({
+      'main.jsbundle': OTHER,
+    });
+    expect(
+      chunkIdsByFile({ _debugIds: { [snippetStack]: OTHER }, _posthogChunkIds: { [snippetStack]: ID } }),
+    ).toEqual({ 'main.jsbundle': ID });
+  });
+
+  it('returns nothing in a dev bundle and ignores malformed maps and ids', () => {
+    expect(chunkIdsByFile({})).toEqual({});
+    expect(chunkIdsByFile({ _posthogChunkIds: 'nope', _debugIds: null })).toEqual({});
+    expect(
+      chunkIdsByFile({
+        _posthogChunkIds: {
+          [snippetStack]: 'Reel low note near the Hendersons fence',
+          'Error\n    at x (address at /tmp/photo.jpg:1:2)': ID,
+          'not a stack': ID,
+        },
+      }),
+    ).toEqual({});
+  });
+
+  it('never throws, even when reading the map does', () => {
+    const hostile = {};
+    Object.defineProperty(hostile, 'boom', {
+      enumerable: true,
+      get() {
+        throw new Error('getter');
+      },
+    });
+    expect(chunkIdsByFile({ _posthogChunkIds: hostile })).toEqual({});
+  });
+
+  it('puts the chunk id on every frame from that bundle in a crash report', () => {
+    g._posthogChunkIds = { [snippetStack]: ID };
+    const error = new TypeError('x is not a function');
+    error.stack = [
+      'TypeError: x is not a function',
+      '    at save (address at /var/containers/Bundle/Application/9F1C/Klippa.app/main.jsbundle:1:10)',
+      '    at run (address at /var/containers/Bundle/Application/9F1C/Klippa.app/main.jsbundle:1:20)',
+    ].join('\n');
+    const frames = buildExceptionProperties(error, { fatal: true, mechanism: 'global_handler' })
+      .$exception_list[0].stacktrace?.frames;
+    expect(frames?.map((f) => f.chunk_id)).toEqual([ID, ID]);
+    expect(JSON.stringify(frames)).not.toContain('9F1C');
+  });
+
+  it('leaves frames without a chunk id when the bundle has none', () => {
+    const error = new TypeError('x is not a function');
+    error.stack = 'TypeError: x is not a function\n    at save (main.jsbundle:1:10)';
+    const frame = buildExceptionProperties(error, { fatal: false, mechanism: 'global_handler' })
+      .$exception_list[0].stacktrace?.frames[0];
+    expect(frame).not.toHaveProperty('chunk_id');
   });
 });

@@ -23,9 +23,9 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 1. Pre-emergent application + Season Opener. Approved by Kent 2026-12-03. Hard date: in TestFlight
    by mid-February (DFW window is about March 8 to 15, soil near 55 F), so pull it ahead of
    anything above that would make it miss.
-   - Core (Track, v1, S): SHIPPED 2026-12-10 (PR 132, see Merged since build 19).
-   - Opener part (b), spec section 2: SHIPPED 2026-12-10 (see Merged since build 19).
-   - Reminder part (a), spec section 3: SHIPPED 2026-12-10 (see Merged since build 19). Item 1
+   - Core (Track, v1, S): SHIPPED 2026-12-10 (PR 132, see In build 20).
+   - Opener part (b), spec section 2: SHIPPED 2026-12-10 (see In build 20).
+   - Reminder part (a), spec section 3: SHIPPED 2026-12-10 (see In build 20). Item 1
      is done once Saturday's build carries it; only the device checks remain.
    - Season Opener (Prove, v1, M), Kent's ask: use it to pull people back for the year. Two parts
      only. (a) One local notification when the user's pre-emergent window opens, from a
@@ -45,23 +45,18 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    https://agrilifeextension.tamu.edu/library/landscaping/bermudagrass-home-lawn-management-calendar
 2. Local-time weeks for the streak and the chart: SHIPPED 2026-12-11 (D-109, see Merged since
    build 19).
-3. Dormant-season streak rule: SHIPPED 2026-12-11 (D-110, see Merged since build 19). Design
+3. Dormant-season streak rule: SHIPPED 2026-12-11 (D-110, see In build 20). Design
    track: `docs/design/home.md` can now spec the dormant pill (shipped copy: `Streak on hold for
    winter`, neutral).
-4. Analytics opt-out switch on Profile: SHIPPED 2026-12-11 (D-107, see Merged since build 19).
-5. Crash symbolication: upload the Hermes source map for each build to PostHog. No pillar
-   (tooling). v1, S. Approved by Kent 2026-12-07. Unblocked 2026-12-09: Kent added
-   `HOG_PERSONAL_API_KEY` (Secret) and `HOG_PROJECT_ID` (Plain text) to the EAS production
-   environment. Add the `posthog-react-native/expo` config plugin to `app.json` (US Cloud, no
-   `HOG_HOST`), so each EAS build uploads its Hermes source map; check that a build without the
-   variables (local, preview) still succeeds. A native change: batch it with the next native
-   change or give it its own build, then confirm a symbolicated `$exception` in PostHog. The
-   PostHog project is named "Default project" (Kent saw no other), which is the Klippa project
-   that also receives another product's web events. Held until after Saturday 2026-12-12's
-   TestFlight build: that build already carries a native change (expo-notifications), and a
-   build-time upload step that fails would fail it. Note: the app sends `$exception` from its
-   own client (D-097), not the PostHog SDK, so check first that PostHog can match its frames to
-   an uploaded map (chunk IDs) before adding the SDK's plugin.
+4. Analytics opt-out switch on Profile: SHIPPED 2026-12-11 (D-107, see In build 20).
+5. Crash symbolication: SHIPPED 2026-12-12 (D-111, see Merged since build 20). Left to do:
+   confirm it on the first production build that carries it. Build 21 was queued by hand on
+   2026-12-12 for this (if it is missing, next Saturday's build is the first). Check, in
+   order: the EAS build succeeded (the upload runs inside the Xcode bundle phase, and a failed
+   upload fails the build); PostHog > Error tracking > Symbol sets lists a new set (the
+   PostHog MCP can read it); the next real `$exception` from that build shows function names
+   and source lines. If the build fails on the upload step, take the plugin out of
+   `app.config.js` (one line) and rebuild; the chunk ids in crash reports are harmless alone.
 6. Smoke screenshots the agents can read: SHIPPED 2026-12-12. After each run the PNGs are
    force-pushed to the `smoke-screenshots` branch (one orphan commit, run id and commit in the
    message; best effort, a failed push never fails the run). Read them with
@@ -80,8 +75,22 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
 
-Merged since build 19, NOT in a TestFlight build yet (the next build is Saturday 2026-12-12, or
-run the workflow by hand):
+Merged since build 20, NOT in build 20 (in build 21 if it lands, else next Saturday's build):
+
+- Crash symbolication (D-111). NO UI CHANGE, nothing to look at on the phone. Production EAS
+  builds now upload their Hermes source map to PostHog during the Xcode bundle phase
+  (`posthog-react-native/expo` plugin and the `hog` CLI, both devDependencies, no runtime SDK),
+  and each crash report frame carries the bundle's chunk id so PostHog can match it to that map.
+  The plugin is added only for the `production` profile with both `HOG_` variables present, so
+  local, preview, development, and smoke builds are unchanged; `skipOnConflict` is on. The
+  chunk id is a build hash, not user data, so the privacy label does not change. Verified by
+  types, unit tests, CI, a local `expo prebuild` with the variables set (the bundle phase is
+  wrapped, the Debug path still skips bundling), a local `expo export` (the chunk id is in the
+  Hermes bundle and matches the map's `debugId`), and an independent review. Not yet run on an
+  EAS build. The smoke app is rebuilt once on its next run (package.json changed).
+
+In build 20 (queued by hand 2026-12-12 at `7c60299`, because neither Saturday schedule had fired
+by 19:40 UTC; not yet confirmed on Kent's phone):
 
 - Pre-emergent as a third job (D-104, spec section 1; the season opener and the reminder come
   next). RISKY UI CHANGE for the Save mow and Mow edit forms. Save mow and Mow edit have a third
@@ -605,7 +614,9 @@ updated to match before App Store submission.
 ## Spend this month (limit: $50 without asking)
 
 - December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
-  builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+  builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.
+  2026-12-12: build 20, the smoke rebuild (run dispatched by hand), and build 21 (the source map
+  check) make 10 of 15. The next smoke run rebuilds once more (11). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here. The UI smoke workflow adds one simulator build after each
