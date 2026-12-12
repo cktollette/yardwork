@@ -121,8 +121,8 @@ the opener's own week is week 1, whatever ran over winter. `longestStreakWeeks` 
 (history keeps the winter run). Before any opener exists in the year, the streak is counted as
 today. Put the cut in `deriveStats` as an option (`seasonOpenAt`), computed once by the
 caller, so the chart, Home, Profile, Statistics, and Mow saved all agree. It uses the
-streak's own week rule, so it follows App track items 5 (local weeks) and 6 (dormant rule)
-when they land: the dormant rule keeps a streak alive through winter, and the opener is where
+streak's own week rule, local weeks (D-109) and the dormant rule (D-110), both built
+2026-12-11: the dormant rule keeps a streak alive through winter, and the opener is where
 that winter streak ends and the season starts. The Season Recap opts out of the cut: its
 `longestStreakWeeks` and streak read the whole season.
 

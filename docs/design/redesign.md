@@ -4,6 +4,9 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-12 (design track): local-time weeks (D-109) and the dormant-season streak rule
+(D-110) as built on 2026-12-11; the usage data switch shipped as specified (#138).
+
 Amended 2026-12-10 (design track): the usage data switch on Profile, and the `Log a past mow`
 button and Save mow variant as built on 2026-12-09.
 
@@ -145,6 +148,12 @@ Screen padding `spacing.lg` (16). Card padding 20. Gap between cards 16 (12 on L
      directly below.
   A zone too small to hold its tag still gets one (the tag may overhang the outline; that
   reads as a label, which it is).
+- **Weeks and the streak** (D-109, D-110): every week in the app (streak, ring, chart) runs
+  Monday 00:00 to Monday 00:00 in the phone's local time. A week whose Thursday falls in
+  December through March is dormant: empty, it neither counts nor breaks a streak; with a
+  session it counts as usual. The season opener still restarts the current streak
+  (`pre-emergent.md`). Copy never explains the rule beyond the Home pill
+  `Streak on hold for winter`.
 - **StreakRing**: number inside a ring. Binary: a full gradient ring when the current week has a
   mow, an empty `track` ring when it does not. No partial arcs, no denominator.
 - **Sheet**: `surface`, top radius 24, grabber 36 x 5 in `track`, padding 24, over `scrim`.
@@ -173,7 +182,7 @@ label `wk streak` on the right. The whole card opens Mow detail for the newest m
 | State | Ring | Status pill | Button |
 |---|---|---|---|
 | Mowed this week | full gradient | `Mowed this week` (primary) | `Share last mow` |
-| Streak at risk (last week mowed, this week not) | empty track, streak number | `Mow to keep your streak` (neutral) | `Start mow` |
+| Streak at risk (last week mowed, this week not) | empty track, streak number | `Mow to keep your streak` (neutral); in a dormant week (D-110) `Streak on hold for winter` | `Start mow` |
 | Streak lapsed (streak 0) | empty track, `0` | `Start a new streak` (neutral) | `Start mow` |
 | Mow in progress | empty track | `Mowing now` (primary) | none; the banner carries `Finish` |
 | No lawn drawn | as above | as above | as above; sq ft cell shows `--` in `textMuted` with the link `Draw your lawn to unlock sq ft` under the row |
@@ -355,8 +364,8 @@ From Dec 1 to the end of Feb a season card can come first, above the chart (see 
 card).
 
 1. Chart card, eyebrow `LAST 12 WEEKS`: headline `4 week streak` 26 bold with `Longest 12 weeks`
-   under it; on the right `42 min` over `this week`. Twelve bars of minutes mowed per ISO week
-   (Monday based, the same weeks the streak uses), 4 px rounded tops, 6 px gaps. The current week
+   under it; on the right `42 min` over `this week`. Twelve bars of minutes mowed per week
+   (Monday 00:00 local time, D-109, the same weeks the streak uses), 4 px rounded tops, 6 px gaps. The current week
    is `primary`; earlier weeks are `primary` at 38 percent; a week with no mow is a 3 px `track`
    stub. Axis labels: the first week's date on the left, `This week` on the right. One series, no
    legend, no gridlines. Built as flex views, not SVG (D-099): same picture, no measuring
