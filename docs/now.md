@@ -104,6 +104,11 @@ run the workflow by hand):
   of the product, rate, or watered in. Storage v17, additive. Verified by types, 1423 unit tests,
   CI, and an independent review (its should-fixes done before merge: the rate line flashing
   while typing `0.37`, and an over-precise stored rate blocking edits). Never run on a phone.
+- Weather coordinate rounded to 2 decimals (about 1 km) before it goes to OpenWeather (issue 94).
+  NO UI CHANGE. The weather stamp is the same; a house-level point no longer leaves the phone.
+  Site track: the privacy policy's Weather section can now say an approximate location (about
+  1 km) instead of the center of the traced lawn. Verified by types, unit tests, CI, and an
+  independent review.
 - Usage data switch (D-107). RISKY UI CHANGE for Profile (a native Switch in the feedback card,
   now `SettingsCard`). `Share anonymous usage data` / `Usage events and crash reports. Never
   sold.`, on by default, and a `What we collect` link to trust.html under the card. Off: nothing
