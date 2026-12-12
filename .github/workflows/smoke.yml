@@ -15,7 +15,9 @@ name: UI smoke
 # - The JavaScript comes from a Metro server on the runner, started with
 #   EXPO_PUBLIC_SMOKE_SEED=1, so the app opens on demo data (src/dev/smokeSeed.ts).
 #   A development bundle never sends analytics.
-# - Screenshots are uploaded as the `smoke-screenshots` artifact.
+# - Screenshots are uploaded as the `smoke-screenshots` artifact, and also
+#   force-pushed to the `smoke-screenshots` branch (one orphan commit, replaced
+#   each run) because agent sandboxes cannot download artifacts.
 #
 # Triggers: on demand (Actions tab) and Saturdays after the TestFlight run.
 # Not on pull requests: every failed run emails the account that pushed, and
@@ -33,7 +35,8 @@ concurrency:
   cancel-in-progress: false
 
 permissions:
-  contents: read
+  # write: only for the screenshot branch push at the end.
+  contents: write
 
 jobs:
   smoke:
@@ -44,6 +47,9 @@ jobs:
       APP_ID: com.ktollette.yardwork
     steps:
       - uses: actions/checkout@v5
+        with:
+          # Full history: the rebuild guard diffs native files since the last build.
+          fetch-depth: 0
 
       - name: Check EXPO_TOKEN is present
         run: |
@@ -92,14 +98,22 @@ jobs:
               exit 1
             fi
             # Fingerprint drift guard: if a smoke build was made in the last 7
-            # days and still does not match, the hashes disagree and every run
-            # would rebuild. Stop and show both instead.
+            # days, no native file changed since its commit, and it still does
+            # not match, the hashes disagree and every run would rebuild. Stop
+            # and show both instead. A real native change (a new native
+            # dependency, app.json plugins) rebuilds.
             npx --yes eas-cli@28.2.0 build:list --platform ios --build-profile smoke \
               --limit 1 --json --non-interactive > recent.json || echo '[]' > recent.json
             recent=$(jq -r '.[0].createdAt // empty' recent.json)
+            recent_commit=$(jq -r '.[0].gitCommitHash // empty' recent.json)
             if [ -n "$recent" ] && [ $(( $(date +%s) - $(date -j -f '%Y-%m-%dT%H:%M:%S' "${recent%%.*}" +%s) )) -lt 604800 ]; then
-              echo "::error::A smoke build from $recent exists but does not match fingerprint $HASH (it has $(jq -r '.[0].fingerprintHash // .[0].fingerprint.hash // "unknown"' recent.json)). Not building again within 7 days."
-              exit 1
+              if [ -n "$recent_commit" ] && git cat-file -e "$recent_commit^{commit}" 2>/dev/null \
+                && git diff --quiet "$recent_commit" HEAD -- \
+                  package.json package-lock.json app.json app.config.js eas.json plugins; then
+                echo "::error::A smoke build from $recent ($recent_commit) exists, no native file changed since, and it does not match fingerprint $HASH (it has $(jq -r '.[0].fingerprintHash // .[0].fingerprint.hash // "unknown"' recent.json)). Not building again within 7 days."
+                exit 1
+              fi
+              echo "Native files changed since the last smoke build ($recent_commit): rebuilding."
             fi
             echo "No build matches $HASH: building the smoke profile on EAS (one included iOS build)."
             npx --yes eas-cli@28.2.0 build --platform ios --profile smoke \
@@ -221,3 +235,29 @@ jobs:
             smoke-output
             metro.log
           if-no-files-found: ignore
+
+      # Agent sessions cannot download artifacts (the blob host is blocked), so
+      # the screenshots also go to a branch they can read: one orphan commit,
+      # replaced each run. Best effort: a failed push never fails the run.
+      - name: Publish screenshots to the smoke-screenshots branch
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shopt -s nullglob
+          files=(smoke-screenshots/*.png)
+          if [ ${#files[@]} -eq 0 ]; then
+            echo "No screenshots to publish."
+            exit 0
+          fi
+          out=$(mktemp -d)
+          cp "${files[@]}" "$out/"
+          cd "$out"
+          git init -q -b smoke-screenshots
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add .
+          git commit -q -m "smoke screenshots: run $GITHUB_RUN_ID at $GITHUB_SHA"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:smoke-screenshots
+          echo "Published ${#files[@]} screenshots to the smoke-screenshots branch."

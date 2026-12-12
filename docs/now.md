@@ -57,12 +57,18 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    variables (local, preview) still succeeds. A native change: batch it with the next native
    change or give it its own build, then confirm a symbolicated `$exception` in PostHog. The
    PostHog project is named "Default project" (Kent saw no other), which is the Klippa project
-   that also receives another product's web events.
-6. Smoke screenshots the agents can read (tooling, XS, from the design track 2026-12-10):
-   agent sandboxes cannot download Actions artifacts (blob storage host blocked), so the site
-   refresh and the digest cannot use them. After the smoke run, also force-push the PNGs to a
-   `smoke-screenshots` branch (orphan, one commit, overwritten each run) with the run id in the
-   commit message. Docs and CI only; nothing in the binary changes.
+   that also receives another product's web events. Held until after Saturday 2026-12-12's
+   TestFlight build: that build already carries a native change (expo-notifications), and a
+   build-time upload step that fails would fail it. Note: the app sends `$exception` from its
+   own client (D-097), not the PostHog SDK, so check first that PostHog can match its frames to
+   an uploaded map (chunk IDs) before adding the SDK's plugin.
+6. Smoke screenshots the agents can read: SHIPPED 2026-12-12. After each run the PNGs are
+   force-pushed to the `smoke-screenshots` branch (one orphan commit, run id and commit in the
+   message; best effort, a failed push never fails the run). Read them with
+   `git fetch origin smoke-screenshots`. Same PR: the smoke rebuild guard no longer fails a
+   run after a real native change (it refused to rebuild within 7 days of the last smoke build
+   even when native files had changed, which would have failed today's run after
+   expo-notifications). Today's run rebuilds the smoke app once (one included iOS build).
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
