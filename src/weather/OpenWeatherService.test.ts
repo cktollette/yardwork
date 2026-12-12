@@ -1,4 +1,4 @@
-import { OpenWeatherService } from './OpenWeatherService';
+import { coarseCoordinate, OpenWeatherService } from './OpenWeatherService';
 
 const KEY = 'EXPO_PUBLIC_OPENWEATHER_API_KEY';
 
@@ -36,7 +36,7 @@ describe('OpenWeatherService', () => {
       json: async () => okBody(),
     }) as unknown as typeof fetch;
 
-    const weather = await new OpenWeatherService().getCurrentConditions(33.1, -96.8);
+    const weather = await new OpenWeatherService().getCurrentConditions(33.104871, -96.795512);
 
     expect(weather).toEqual({
       tempF: 94,
@@ -47,8 +47,19 @@ describe('OpenWeatherService', () => {
     // units=imperial and the coordinates go through to OpenWeather.
     const url = (globalThis.fetch as jest.Mock).mock.calls[0][0] as string;
     expect(url).toContain('units=imperial');
-    expect(url).toContain('lat=33.1');
-    expect(url).toContain('lon=-96.8');
+    // Rounded to 2 decimals (about 1 km) before it leaves the device (#94).
+    expect(url).toContain('lat=33.10&');
+    expect(url).toContain('lon=-96.80&');
+    expect(url).not.toContain('33.104871');
+    expect(url).not.toContain('96.795512');
+  });
+
+  it('rounds coordinates to 2 decimals, half away from zero, never -0.00', () => {
+    expect(coarseCoordinate(32.776665)).toBe('32.78');
+    expect(coarseCoordinate(-96.796989)).toBe('-96.80');
+    expect(coarseCoordinate(0.004)).toBe('0.00');
+    expect(coarseCoordinate(-0.004)).toBe('0.00');
+    expect(coarseCoordinate(51.5)).toBe('51.50');
   });
 
   it('logs a [weather] diagnostic with the status code on a non-200 (#26)', async () => {
