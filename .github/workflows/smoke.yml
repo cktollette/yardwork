@@ -170,9 +170,11 @@ jobs:
           xcrun simctl status_bar "$udid" override --time 9:41 \
             --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$udid" "$APP"
-          # Skip the developer menu intro, and do not open the menu at launch.
+          # Skip the developer menu intro, do not open the menu at launch, and
+          # hide its floating gear button so the screenshots are clean.
           xcrun simctl spawn "$udid" defaults write "$APP_ID" EXDevMenuIsOnboardingFinished -bool YES
           xcrun simctl spawn "$udid" defaults write "$APP_ID" EXDevMenuShowsAtLaunch -bool NO
+          xcrun simctl spawn "$udid" defaults write "$APP_ID" EXDevMenuShowFloatingActionButton -bool NO
           xcrun simctl privacy "$udid" grant location "$APP_ID" || true
           xcrun simctl privacy "$udid" grant photos "$APP_ID" || true
 

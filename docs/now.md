@@ -61,10 +61,11 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    even when native files had changed, which would have failed today's run after
    expo-notifications). Today's run rebuilds the smoke app once (one included iOS build).
 
-7. Smoke screenshots without the dev menu button (tooling, XS, from the design track
-   2026-12-13): the Expo dev client's floating gear sits top right on every shot. Hide it in
-   the smoke flow (dev menu setting or a launch argument) so the digest and the site get clean
-   frames.
+7. Smoke screenshots without the dev menu button: SHIPPED 2026-12-13. The smoke workflow writes
+   `EXDevMenuShowFloatingActionButton` = NO to the simulator's defaults next to the two dev menu
+   keys it already sets (the same way, which works: the menu no longer opens at launch). A run
+   was dispatched by hand right after the merge so today's digest gets clean frames; read them
+   from the `smoke-screenshots` branch.
 8. Late wearable activity: SHIPPED 2026-12-13 (D-112, backlog refill, Track, v1, S; see Merged
    since build 21).
 
