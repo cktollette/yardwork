@@ -154,3 +154,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   switching to the PostHog SDK (undoes D-097's privacy scrubbing and adds autocapture to audit);
   an EAS post-build hook that uploads with failures ignored (has to rebuild the Hermes map
   composition the plugin already does, untested). Reversible: cheap (remove the plugin line).
+- **D-112** (2026-12-13): Late wearable activity extends D-045. Besides the save-time reads (save,
+  +2 min, +5 min), the app re-reads mows that ended 30 min to 7 days ago with no activity, at
+  launch and on each foreground (at most every 15 min, 10 mows a pass), and attaches only when
+  the mow still has none; the save-time capture now also never replaces. Still foreground only,
+  no daemon, nothing persisted, never prompts for Health access. Alternatives rejected: a
+  background fetch task (native change and battery cost for a cosmetic field); persisting a
+  per-mow retry count (a storage change for little gain). Reversible: cheap.

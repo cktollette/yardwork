@@ -3,6 +3,7 @@ import type { MowRepository } from '../mow/repositories';
 import type { Activity, ActivityService } from './ActivityService';
 import {
   BACKFILL_LOOKBACK_MS,
+  BACKFILL_SETTLE_MS,
   BACKFILL_MAX_MOWS,
   BACKFILL_MIN_INTERVAL_MS,
   backfillCandidates,
@@ -58,9 +59,10 @@ describe('backfillCandidates', () => {
     expect(backfillCandidates(list, NOW).map((m) => m.id)).toEqual(['b', 'a', 'c']);
   });
 
-  it('skips mows with activity, too old, in the future, or too short', () => {
+  it('skips mows with activity, too old, too recent, in the future, or too short', () => {
     const list = [
       mow('has', 1, { activity: ACTIVITY }),
+      mow('fresh', 0.25),
       mow('old', BACKFILL_LOOKBACK_MS / HOUR + 1),
       mow('future', -1),
       mow('short', 1, { startedAt: NOW - HOUR - 30 * 1000 }),
@@ -70,8 +72,9 @@ describe('backfillCandidates', () => {
     expect(backfillCandidates(list, NOW).map((m) => m.id)).toEqual(['ok']);
   });
 
-  it('keeps a mow right at the lookback edge', () => {
-    expect(backfillCandidates([mow('edge', BACKFILL_LOOKBACK_MS / HOUR)], NOW)).toHaveLength(1);
+  it('keeps mows right at the settle and lookback edges', () => {
+    const edges = [mow('old', BACKFILL_LOOKBACK_MS / HOUR), mow('new', BACKFILL_SETTLE_MS / HOUR)];
+    expect(backfillCandidates(edges, NOW).map((m) => m.id)).toEqual(['new', 'old']);
   });
 
   it('takes at most BACKFILL_MAX_MOWS', () => {
@@ -125,18 +128,19 @@ describe('backfillMissingActivity', () => {
 describe('createBackfillRunner', () => {
   it('runs at most once per interval and never twice at the same time', async () => {
     let now = NOW;
-    let release: () => void = () => {};
-    const { repository, service } = fakes([mow('a', 1)], () =>
-      new Promise<Activity | null>((resolve) => {
-        release = () => resolve(ACTIVITY);
-      }),
+    const { repository, service } = fakes([mow('a', 1)], async () => ACTIVITY);
+    let releaseList: () => void = () => {};
+    (repository.listMows as jest.Mock).mockImplementation(
+      () =>
+        new Promise<Mow[]>((resolve) => {
+          releaseList = () => resolve([mow('a', 1)]);
+        }),
     );
     const run = createBackfillRunner({ repository, service }, () => now);
 
     const first = run();
     await expect(run()).resolves.toBe(0); // still running
-    await Promise.resolve();
-    release();
+    releaseList();
     await expect(first).resolves.toBe(1);
 
     now += BACKFILL_MIN_INTERVAL_MS - 1;
@@ -145,10 +149,8 @@ describe('createBackfillRunner', () => {
 
     now += 1;
     const third = run();
-    await Promise.resolve();
-    await Promise.resolve();
-    release();
-    await third;
+    releaseList();
+    await expect(third).resolves.toBe(1);
     expect(repository.listMows).toHaveBeenCalledTimes(2);
   });
 });

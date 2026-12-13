@@ -65,9 +65,8 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    2026-12-13): the Expo dev client's floating gear sits top right on every shot. Hide it in
    the smoke flow (dev menu setting or a launch argument) so the digest and the site get clean
    frames.
-
-7. Late wearable activity: SHIPPED 2026-12-13 (backlog refill, Track, v1, S; see Merged since
-   build 21).
+8. Late wearable activity: SHIPPED 2026-12-13 (D-112, backlog refill, Track, v1, S; see Merged
+   since build 21).
 
 Saturday schedules: on 2026-12-12 neither the TestFlight cron nor the smoke cron fired at all
 (no `schedule` run that day). Both were dispatched by hand (builds 20 and 21, smoke run green).
@@ -89,10 +88,11 @@ run the workflow by hand):
 - Late wearable activity. NO UI CHANGE (a Mow detail's Steps and Miles fill in later than they
   used to). Steps and distance from an Apple Watch often reach Health hours after a mow, after
   the save-time reads (save, +2 min, +5 min) have given up. Now, at launch and whenever the app
-  comes back to the foreground (at most every 15 minutes), mows from the last 7 days that still
-  have no steps are read again, newest first, up to 10, and filled in. It never shows the Health
-  permission sheet (it reads only when the user was already asked), never replaces steps a mow
-  already has, and stores nothing new. Verified by types, unit tests, CI, and an independent
+  comes back to the foreground (at most every 15 minutes), mows that ended between 30 minutes
+  and 7 days ago, ran at least 60 seconds, and still have no steps are read again, newest first,
+  up to 10, and filled in (D-112). It never shows the Health permission sheet (it reads only
+  when the user was already asked), never replaces steps a mow already has (the save-time reads
+  now follow the same rule), and stores nothing new. Verified by types, unit tests, CI, and an independent
   review. Never run on a phone. Check on device: log a mow with the watch on, force-quit right
   after Save, reopen an hour later: Mow detail shows steps and miles.
 

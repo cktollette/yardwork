@@ -155,11 +155,11 @@ export interface Mow {
    */
   weather?: Weather;
   /**
-   * Steps + walking/running distance for the mow's timer window, captured once
-   * at save time (capture-only provenance, D-042). Written exactly once by the
-   * best-effort capture path (see captureActivityForMow) and NEVER edited,
-   * backfilled, or cleared afterwards. Absent means capture didn't run, the
-   * window was too short, or HealthKit had nothing — the save never waits on it.
+   * Steps + walking/running distance for the mow's timer window (capture-only
+   * provenance). Set once, by the save-time capture (captureActivityForMow) or
+   * by the late backfill of recent mows (backfillActivity, D-112), and NEVER
+   * replaced, edited, or cleared. Absent means neither found data yet, the
+   * window was too short, or HealthKit had nothing; the save never waits on it.
    */
   activity?: Activity;
   /**

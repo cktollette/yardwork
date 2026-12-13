@@ -8,9 +8,9 @@
  */
 
 /**
- * Steps + walking/running distance for a mow's timer window, captured once at
- * save time. Capture-only provenance (D-042): written by the capture path and
- * never edited, backfilled, or altered afterwards.
+ * Steps + walking/running distance for a mow's timer window. Capture-only
+ * provenance: set once, by the save-time capture or by the late backfill
+ * (D-112, attachActivityIfMissing), and never replaced, edited, or cleared.
  */
 export type Activity = {
   /** Total step count over the window (whole number). */

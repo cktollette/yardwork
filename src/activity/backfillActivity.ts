@@ -9,9 +9,9 @@ import { MIN_WINDOW_MS, type ActivityService } from './ActivityService';
  * retries too. So when the app opens or comes back to the foreground, the
  * recent mows that still have no activity are read again and filled in.
  *
- * - Only mows that ended in the last BACKFILL_LOOKBACK_MS, at least
- *   MIN_WINDOW_MS long (the same gate as capture), newest first, at most
- *   BACKFILL_MAX_MOWS per run.
+ * - Only mows that ended between BACKFILL_SETTLE_MS and BACKFILL_LOOKBACK_MS
+ *   ago, at least MIN_WINDOW_MS long (the same gate as capture), newest
+ *   first, at most BACKFILL_MAX_MOWS per run.
  * - Never shows the Health permission sheet (`askPermission: false`): a user
  *   who was never asked, or a simulator, is skipped.
  * - Never replaces activity a mow already has (attachActivityIfMissing).
@@ -21,6 +21,12 @@ import { MIN_WINDOW_MS, type ActivityService } from './ActivityService';
  */
 
 export const BACKFILL_LOOKBACK_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * A mow that ended less than this long ago is left alone: the save-time
+ * capture is still on it, and a watch that has synced only part of the
+ * session would lock in an undercount (activity is never replaced).
+ */
+export const BACKFILL_SETTLE_MS = 30 * 60 * 1000;
 export const BACKFILL_MAX_MOWS = 10;
 /** Foreground returns closer together than this do not run it again. */
 export const BACKFILL_MIN_INTERVAL_MS = 15 * 60 * 1000;
@@ -40,7 +46,7 @@ export function backfillCandidates(mows: readonly Mow[], now: number): Mow[] {
         m.activity == null &&
         Number.isFinite(m.startedAt) &&
         Number.isFinite(m.endedAt) &&
-        m.endedAt <= now &&
+        now - m.endedAt >= BACKFILL_SETTLE_MS &&
         now - m.endedAt <= BACKFILL_LOOKBACK_MS &&
         m.endedAt - m.startedAt >= MIN_WINDOW_MS,
     )
@@ -61,13 +67,13 @@ export async function backfillMissingActivity(deps: Deps, now = Date.now()): Pro
         if (activity && (await deps.repository.attachActivityIfMissing(mow.id, activity))) {
           attached += 1;
         }
-      } catch {
-        warn('one mow threw, skipping it');
+      } catch (error) {
+        warn(`one mow threw, skipping it: ${String(error)}`);
       }
     }
     if (candidates.length > 0) warn(`${attached} of ${candidates.length} mows filled in`);
-  } catch {
-    warn('could not read the mow log, skipping this pass');
+  } catch (error) {
+    warn(`could not read the mow log, skipping this pass: ${String(error)}`);
   }
   return attached;
 }
@@ -75,6 +81,8 @@ export async function backfillMissingActivity(deps: Deps, now = Date.now()): Pro
 /**
  * Runs a pass unless one is running or one started under
  * BACKFILL_MIN_INTERVAL_MS ago. Resolves the pass's count, or 0 when skipped.
+ * (If the clock is set back, passes wait until it passes the last start plus
+ * the interval; acceptable for a best-effort fill-in.)
  */
 export function createBackfillRunner(deps: Deps, clock: () => number = Date.now) {
   let running = false;
