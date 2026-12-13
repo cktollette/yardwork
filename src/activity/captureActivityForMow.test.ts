@@ -5,7 +5,7 @@ jest.mock('./HealthKitActivityService', () => ({
   activityService: { getActivityForWindow: jest.fn() },
 }));
 jest.mock('../mow/asyncStorageRepositories', () => ({
-  mowRepository: { attachActivity: jest.fn() },
+  mowRepository: { attachActivityIfMissing: jest.fn() },
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -27,7 +27,7 @@ const [RETRY_1_MS, RETRY_2_MS] = RETRY_OFFSETS_MS; // +2 min, +5 min from save
 beforeEach(() => {
   jest.useFakeTimers();
   activityService.getActivityForWindow.mockReset().mockResolvedValue(ACTIVITY);
-  mowRepository.attachActivity.mockReset().mockResolvedValue(undefined);
+  mowRepository.attachActivityIfMissing.mockReset().mockResolvedValue(true);
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
@@ -42,7 +42,7 @@ describe('captureActivityForMow — window guard', () => {
     await captureActivityForMow({ id: 'm1', endedAt: START + MIN_WINDOW_MS });
 
     expect(activityService.getActivityForWindow).not.toHaveBeenCalled();
-    expect(mowRepository.attachActivity).not.toHaveBeenCalled();
+    expect(mowRepository.attachActivityIfMissing).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(0);
   });
 
@@ -64,7 +64,7 @@ describe('captureActivityForMow — window guard', () => {
     await captureActivityForMow({ id: 'm1', startedAt: START, endedAt: START + MIN_WINDOW_MS });
 
     expect(activityService.getActivityForWindow).toHaveBeenCalledWith(START, START + MIN_WINDOW_MS);
-    expect(mowRepository.attachActivity).toHaveBeenCalledWith('m1', ACTIVITY);
+    expect(mowRepository.attachActivityIfMissing).toHaveBeenCalledWith('m1', ACTIVITY);
   });
 });
 
@@ -73,7 +73,7 @@ describe('captureActivityForMow — bounded retry on delayed pedometer flush', (
     await captureActivityForMow({ id: 'm1', startedAt: START, endedAt: END });
 
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(1);
-    expect(mowRepository.attachActivity).toHaveBeenCalledWith('m1', ACTIVITY);
+    expect(mowRepository.attachActivityIfMissing).toHaveBeenCalledWith('m1', ACTIVITY);
     expect(jest.getTimerCount()).toBe(0); // no retry scheduled
   });
 
@@ -87,7 +87,7 @@ describe('captureActivityForMow — bounded retry on delayed pedometer flush', (
 
     // First attempt empty → nothing attached, one retry pending.
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(1);
-    expect(mowRepository.attachActivity).not.toHaveBeenCalled();
+    expect(mowRepository.attachActivityIfMissing).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(1);
 
     // Just before +2 min: still nothing.
@@ -97,7 +97,7 @@ describe('captureActivityForMow — bounded retry on delayed pedometer flush', (
     // At +2 min: attempt 2 fires and attaches; schedule stops.
     await jest.advanceTimersByTimeAsync(1000);
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(2);
-    expect(mowRepository.attachActivity).toHaveBeenCalledWith('m1', ACTIVITY);
+    expect(mowRepository.attachActivityIfMissing).toHaveBeenCalledWith('m1', ACTIVITY);
     expect(jest.getTimerCount()).toBe(0);
   });
 
@@ -111,12 +111,12 @@ describe('captureActivityForMow — bounded retry on delayed pedometer flush', (
     await captureActivityForMow({ id: 'm1', startedAt: START, endedAt: END });
     await jest.advanceTimersByTimeAsync(RETRY_1_MS); // +2 min → attempt 2 (empty)
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(2);
-    expect(mowRepository.attachActivity).not.toHaveBeenCalled();
+    expect(mowRepository.attachActivityIfMissing).not.toHaveBeenCalled();
 
     // Remaining delta to +5 min → attempt 3 (data).
     await jest.advanceTimersByTimeAsync(RETRY_2_MS - RETRY_1_MS);
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(3);
-    expect(mowRepository.attachActivity).toHaveBeenCalledWith('m1', ACTIVITY);
+    expect(mowRepository.attachActivityIfMissing).toHaveBeenCalledWith('m1', ACTIVITY);
   });
 
   it('gives up silently after all three attempts return empty', async () => {
@@ -129,13 +129,13 @@ describe('captureActivityForMow — bounded retry on delayed pedometer flush', (
     await jest.advanceTimersByTimeAsync(RETRY_2_MS - RETRY_1_MS); // attempt 3
 
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(3);
-    expect(mowRepository.attachActivity).not.toHaveBeenCalled();
+    expect(mowRepository.attachActivityIfMissing).not.toHaveBeenCalled();
     expect(jest.getTimerCount()).toBe(0); // schedule exhausted
   });
 
   it('never rejects, even when every attempt throws', async () => {
     activityService.getActivityForWindow.mockReset().mockRejectedValue(new Error('boom'));
-    mowRepository.attachActivity.mockRejectedValue(new Error('boom'));
+    mowRepository.attachActivityIfMissing.mockRejectedValue(new Error('boom'));
 
     await expect(
       captureActivityForMow({ id: 'm1', startedAt: START, endedAt: END }),
@@ -144,6 +144,6 @@ describe('captureActivityForMow — bounded retry on delayed pedometer flush', (
     // Run the whole schedule out; still no unhandled rejection.
     await jest.advanceTimersByTimeAsync(RETRY_2_MS);
     expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(3);
-    expect(mowRepository.attachActivity).not.toHaveBeenCalled();
+    expect(mowRepository.attachActivityIfMissing).not.toHaveBeenCalled();
   });
 });

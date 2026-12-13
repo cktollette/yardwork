@@ -129,3 +129,44 @@ describe('mowRepository.attachActivity', () => {
     expect(byId?.activity).toBeUndefined();
   });
 });
+
+describe('mowRepository.attachActivityIfMissing', () => {
+  it('attaches to a mow with no activity and reports it', async () => {
+    const { id } = await mowRepository.saveMow(makeNewMow());
+    await expect(mowRepository.attachActivityIfMissing(id, ACTIVITY)).resolves.toBe(true);
+    expect((await mowRepository.getMowById(id))?.activity).toEqual(ACTIVITY);
+  });
+
+  it('never replaces activity a mow already has', async () => {
+    const { id } = await mowRepository.saveMow(makeNewMow());
+    await mowRepository.attachActivity(id, ACTIVITY);
+    const later: Activity = { ...ACTIVITY, steps: 1, capturedAt: '2026-08-11T15:00:00.000Z' };
+    await expect(mowRepository.attachActivityIfMissing(id, later)).resolves.toBe(false);
+    expect((await mowRepository.getMowById(id))?.activity).toEqual(ACTIVITY);
+  });
+
+  it('resolves false for an unknown id and writes nothing', async () => {
+    await expect(mowRepository.attachActivityIfMissing('nope', ACTIVITY)).resolves.toBe(false);
+    expect(await mowRepository.listMows()).toEqual([]);
+  });
+
+  it('lets only the first of two racing attaches win', async () => {
+    const { id } = await mowRepository.saveMow(makeNewMow());
+    const second: Activity = { ...ACTIVITY, steps: 99 };
+    const results = await Promise.all([
+      mowRepository.attachActivityIfMissing(id, ACTIVITY),
+      mowRepository.attachActivityIfMissing(id, second),
+    ]);
+    expect(results).toEqual([true, false]);
+    expect((await mowRepository.getMowById(id))?.activity).toEqual(ACTIVITY);
+  });
+
+  it('leaves the rest of the mow untouched', async () => {
+    const { id } = await mowRepository.saveMow(makeNewMow({ notes: 'Reel low, back corner' }));
+    await mowRepository.attachWeather(id, WEATHER);
+    await mowRepository.attachActivityIfMissing(id, ACTIVITY);
+    const mow = await mowRepository.getMowById(id);
+    expect(mow?.notes).toBe('Reel low, back corner');
+    expect(mow?.weather).toEqual(WEATHER);
+  });
+});

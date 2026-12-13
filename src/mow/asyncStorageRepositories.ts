@@ -245,6 +245,19 @@ class AsyncStorageMowRepository implements MowRepository {
       await AsyncStorage.setItem(MOWS_KEY, JSON.stringify(mows));
     });
   }
+
+  async attachActivityIfMissing(id: string, activity: Activity): Promise<boolean> {
+    return this.enqueue(async () => {
+      await ensureSchemaVersion();
+      const mows = await readArray<Mow>(MOWS_KEY);
+      const index = mows.findIndex((m) => m.id === id);
+      // Checked inside the write queue, so a capture that attached first wins.
+      if (index === -1 || mows[index].activity != null) return false;
+      mows[index] = { ...mows[index], activity };
+      await AsyncStorage.setItem(MOWS_KEY, JSON.stringify(mows));
+      return true;
+    });
+  }
 }
 
 class AsyncStoragePropertyRepository implements PropertyRepository {

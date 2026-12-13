@@ -2,6 +2,7 @@ import { HealthKitActivityService } from './HealthKitActivityService';
 
 jest.mock('@kingstinct/react-native-healthkit', () => ({
   isHealthDataAvailable: jest.fn(),
+  getRequestStatusForAuthorization: jest.fn(),
   requestAuthorization: jest.fn(),
   queryStatisticsForQuantity: jest.fn(),
 }));
@@ -266,5 +267,43 @@ describe('HealthKitActivityService', () => {
     expect(logged).toContain('[activity]');
     expect(logged).toContain('TypeError');
     expect(logged).toContain('boom in native bridge');
+  });
+
+  describe('askPermission: false', () => {
+    it('never asks when the user has not been asked yet', async () => {
+      HealthKit.getRequestStatusForAuthorization.mockResolvedValue(1); // shouldRequest
+      const service = new HealthKitActivityService();
+      expect(await service.getActivityForWindow(START, END, { askPermission: false })).toBeNull();
+      expect(HealthKit.requestAuthorization).not.toHaveBeenCalled();
+      expect(HealthKit.queryStatisticsForQuantity).not.toHaveBeenCalled();
+    });
+
+    it('never asks when iOS cannot say', async () => {
+      HealthKit.getRequestStatusForAuthorization.mockResolvedValue(0); // unknown
+      const service = new HealthKitActivityService();
+      expect(await service.getActivityForWindow(START, END, { askPermission: false })).toBeNull();
+      expect(HealthKit.requestAuthorization).not.toHaveBeenCalled();
+    });
+
+    it('reads as usual once the user has been asked', async () => {
+      HealthKit.getRequestStatusForAuthorization.mockResolvedValue(2); // unnecessary
+      const service = new HealthKitActivityService();
+      const activity = await service.getActivityForWindow(START, END, { askPermission: false });
+      expect(activity?.steps).toBeGreaterThan(0);
+      const arg = HealthKit.getRequestStatusForAuthorization.mock.calls[0][0];
+      expect(arg.toRead).toEqual([STEP_ID, DISTANCE_ID, ENERGY_ID]);
+    });
+
+    it('returns null when the status check throws', async () => {
+      HealthKit.getRequestStatusForAuthorization.mockRejectedValue(new Error('boom'));
+      const service = new HealthKitActivityService();
+      expect(await service.getActivityForWindow(START, END, { askPermission: false })).toBeNull();
+      expect(HealthKit.requestAuthorization).not.toHaveBeenCalled();
+    });
+
+    it('does not check the status on the save path', async () => {
+      await new HealthKitActivityService().getActivityForWindow(START, END);
+      expect(HealthKit.getRequestStatusForAuthorization).not.toHaveBeenCalled();
+    });
   });
 });

@@ -45,6 +45,14 @@ export interface MowRepository {
    * (same idempotent contract as delete, D-027).
    */
   attachActivity(id: string, activity: Activity): Promise<void>;
+  /**
+   * Like attachActivity, but only when the mow has no activity yet: an
+   * existing reading is never replaced. Resolves true when it attached, false
+   * on an unknown id or a mow that already has activity. For the late
+   * backfill (src/activity/backfillActivity.ts), which can race the save-time
+   * capture.
+   */
+  attachActivityIfMissing(id: string, activity: Activity): Promise<boolean>;
 }
 
 /** The fewest vertices that form a polygon. Enforced on every zone write. */

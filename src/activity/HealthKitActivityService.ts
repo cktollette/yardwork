@@ -1,9 +1,17 @@
 import {
+  getRequestStatusForAuthorization,
   isHealthDataAvailable,
   queryStatisticsForQuantity,
   requestAuthorization,
 } from '@kingstinct/react-native-healthkit';
-import type { Activity, ActivityService } from './ActivityService';
+import type { Activity, ActivityQueryOptions, ActivityService } from './ActivityService';
+
+/**
+ * HKAuthorizationRequestStatus.unnecessary: the user has already been shown the
+ * permission sheet for these types. A literal, not the library enum, so the
+ * module mock in tests needs no enum.
+ */
+const REQUEST_UNNECESSARY = 2;
 
 /**
  * HealthKit-backed ActivityService.
@@ -93,11 +101,24 @@ export class HealthKitActivityService implements ActivityService {
     return this.authPromise;
   }
 
-  async getActivityForWindow(startMs: number, endMs: number): Promise<Activity | null> {
+  async getActivityForWindow(
+    startMs: number,
+    endMs: number,
+    options: ActivityQueryOptions = {},
+  ): Promise<Activity | null> {
     try {
       if (!isHealthDataAvailable()) {
         warn('skip: HealthKit data is not available on this device');
         return null;
+      }
+      if (options.askPermission === false) {
+        const status = await getRequestStatusForAuthorization({
+          toRead: [STEP_COUNT, DISTANCE, ACTIVE_ENERGY],
+        });
+        if (status !== REQUEST_UNNECESSARY) {
+          warn(`skip: not asked for Health access yet (request status ${status}), not asking now`);
+          return null;
+        }
       }
       const authorized = await this.ensureAuthorization();
 

@@ -1,5 +1,6 @@
 import type { Mow } from '../mow/models';
 import { mowRepository } from '../mow/asyncStorageRepositories';
+import { MIN_WINDOW_MS } from './ActivityService';
 import { activityService } from './HealthKitActivityService';
 
 /**
@@ -21,16 +22,14 @@ import { activityService } from './HealthKitActivityService';
  * stops the schedule; if all attempts come back empty we attach nothing — the
  * same silent outcome as before. Implemented with plain setTimeout chains inside
  * the never-throws wrapper: no background-task API, no daemon, no persistence.
- * If the app is killed before a retry fires, that capture is simply lost (same
- * loss semantics as today; the common case — pocketing the phone after saving —
- * keeps the JS alive long enough).
+ * If the app is killed before a retry fires, those retries are lost; the late
+ * backfill (backfillActivity.ts, D-112) reads the mow again on later opens.
+ * Attaching uses attachActivityIfMissing, so whichever of the two finds data
+ * first wins and the other stops.
  */
 
-/**
- * Minimum timer window that earns an activity read. A mow shorter than this has
- * no meaningful step/distance window to attribute.
- */
-export const MIN_WINDOW_MS = 60 * 1000;
+/** Re-exported for callers that already import it from here. */
+export { MIN_WINDOW_MS };
 
 /**
  * Retry offsets from save, in ms, for attempts 2..N (attempt 1 fires
@@ -67,9 +66,14 @@ export async function captureActivityForMow(
           warn(`attempt ${attemptNumber}/${TOTAL_ATTEMPTS}: window still empty`);
           return false;
         }
-        // attachActivity runs through the repository write queue, which
-        // serializes it against any concurrent user edit — both survive.
-        await mowRepository.attachActivity(id, activity);
+        // Runs through the repository write queue, which serializes it against
+        // any concurrent user edit (both survive). If the backfill attached
+        // first, nothing is replaced and the schedule still stops.
+        const attachedNow = await mowRepository.attachActivityIfMissing(id, activity);
+        if (!attachedNow) {
+          warn(`attempt ${attemptNumber}/${TOTAL_ATTEMPTS}: mow already has activity, stopping`);
+          return true;
+        }
         warn(
           `attempt ${attemptNumber}/${TOTAL_ATTEMPTS}: attached ` +
             `steps=${activity.steps} distanceMi=${activity.distanceMi} ` +

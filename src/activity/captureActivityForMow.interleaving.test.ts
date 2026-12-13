@@ -66,4 +66,26 @@ describe('captureActivityForMow — edit racing a retry (real repository)', () =
     expect(mow?.notes).toBe('edited');
     expect(mow?.activity).toEqual(ACTIVITY);
   });
+
+  it('a backfill that attached between attempts is never replaced, and the schedule stops', async () => {
+    const saved = await mowRepository.saveMow({
+      propertyId: 'p1',
+      startedAt: START,
+      endedAt: END,
+      durationSeconds: 2400,
+    });
+    const later: Activity = { ...ACTIVITY, steps: 9999, capturedAt: '2026-08-10T15:02:00.000Z' };
+    activityService.getActivityForWindow
+      .mockResolvedValueOnce(null) // attempt 1 empty
+      .mockResolvedValueOnce(later); // attempt 2 has data
+
+    await captureActivityForMow({ id: saved.id, startedAt: START, endedAt: END });
+    // The backfill gets there first.
+    await expect(mowRepository.attachActivityIfMissing(saved.id, ACTIVITY)).resolves.toBe(true);
+
+    await jest.advanceTimersByTimeAsync(2 * 60_000); // attempt 2
+    expect((await mowRepository.getMowById(saved.id))?.activity).toEqual(ACTIVITY);
+    await jest.advanceTimersByTimeAsync(5 * 60_000);
+    expect(activityService.getActivityForWindow).toHaveBeenCalledTimes(2); // no attempt 3
+  });
 });

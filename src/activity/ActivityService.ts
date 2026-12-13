@@ -8,9 +8,9 @@
  */
 
 /**
- * Steps + walking/running distance for a mow's timer window, captured once at
- * save time. Capture-only provenance (D-042): written by the capture path and
- * never edited, backfilled, or altered afterwards.
+ * Steps + walking/running distance for a mow's timer window. Capture-only
+ * provenance: set once, by the save-time capture or by the late backfill
+ * (D-112, attachActivityIfMissing), and never replaced, edited, or cleared.
  */
 export type Activity = {
   /** Total step count over the window (whole number). */
@@ -30,6 +30,13 @@ export type Activity = {
   capturedAt: string;
 };
 
+/**
+ * Minimum timer window that earns an activity read. A mow shorter than this has
+ * no meaningful step/distance window to attribute. Shared by the save-time
+ * capture and the late backfill.
+ */
+export const MIN_WINDOW_MS = 60 * 1000;
+
 export interface ActivityService {
   /**
    * Steps + distance recorded within `[startMs, endMs]` (plus active energy when
@@ -38,5 +45,19 @@ export interface ActivityService {
    * distance). Never throws — callers treat `null` as "no activity" and move on.
    * Calories are opportunistic and never affect this null/attach decision.
    */
-  getActivityForWindow(startMs: number, endMs: number): Promise<Activity | null>;
+  getActivityForWindow(
+    startMs: number,
+    endMs: number,
+    options?: ActivityQueryOptions,
+  ): Promise<Activity | null>;
 }
+
+export type ActivityQueryOptions = {
+  /**
+   * `false`: never show the Health permission sheet. The query runs only when
+   * the user has already been asked (iOS reports no request is needed);
+   * otherwise it resolves `null` without asking. Background work such as the
+   * missing-activity backfill passes `false`; the save path asks (default).
+   */
+  askPermission?: boolean;
+};
