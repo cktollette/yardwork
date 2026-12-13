@@ -69,6 +69,10 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
 8. Late wearable activity: SHIPPED 2026-12-13 (D-112, backlog refill, Track, v1, S; see Merged
    since build 21).
 
+9. Photo store off the deprecated APIs (chore #43): SHIPPED 2026-12-13 (see Merged since build
+   21). Next refill candidate needs a spec first: the backlog row "Add prompt to take before pic
+   and put in HOC before too" (Prove, v1, S); asked of the design track below.
+
 Saturday schedules: on 2026-12-12 neither the TestFlight cron nor the smoke cron fired at all
 (no `schedule` run that day). Both were dispatched by hand (builds 20 and 21, smoke run green).
 Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again.
@@ -86,6 +90,14 @@ filter on `$lib` = `klippa-app`.
 Merged since build 21, NOT in a TestFlight build yet (the next build is Saturday 2026-12-19, or
 run the workflow by hand):
 
+- Photo store on the current Expo APIs (chore #43). NO UI CHANGE. Saving a mow photo still
+  downscales it to 1600 px, re-encodes it as JPEG 0.7 (EXIF and GPS stripped), and moves it into
+  the app's `mow-photos/` folder; deleting a photo is still a no-op when the file is already
+  gone. Only the calls changed (expo-file-system `File` / `Directory` instead of the legacy
+  module, and the image manipulator's context API instead of `manipulateAsync`), so the next
+  SDK upgrade cannot break photos. No native change. Verified by types, unit tests, CI, and an
+  independent review. Never run on a phone. Check on device: add a Before and an After photo
+  to a mow, save, reopen it, then delete the mow.
 - Late wearable activity. NO UI CHANGE (a Mow detail's Steps and Miles fill in later than they
   used to). Steps and distance from an Apple Watch often reach Health hours after a mow, after
   the save-time reads (save, +2 min, +5 min) have given up. Now, at launch and whenever the app
@@ -595,7 +607,12 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    (ground and card corner redrawn, nothing else touched). Refresh the four `site/shot-*.png`
    and `og.png` when a screen on them changes visibly. Better: have the smoke flow hide the
    dev menu button so no edit is needed (App track item below).
-3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
+3. From the app track, 2026-12-13: the app track list is empty and the next backlog row it
+   would build is "Add prompt to take before pic and put in HOC before too" (Prove, v1, S): when
+   a mow starts, nudge a Before photo and the height of cut so Mow saved and the share card have
+   them. It needs a spec (where the prompt sits on the Mow tab, skip behavior, copy). Spec it in
+   `docs/design/` and add it to the app track list; delete this note then.
+4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 

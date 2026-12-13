@@ -1,61 +1,155 @@
-jest.mock('expo-file-system/legacy', () => ({
-  documentDirectory: 'file:///doc/',
-  makeDirectoryAsync: jest.fn().mockResolvedValue(undefined),
-  moveAsync: jest.fn().mockResolvedValue(undefined),
-  deleteAsync: jest.fn().mockResolvedValue(undefined),
-}));
+// Fakes for the expo-file-system File / Directory / Paths API (the fake path
+// join is not the library's; it only checks the store's own URI building) and
+// the expo-image-manipulator context API, recording what the store does.
+const mockCalls: string[] = [];
+const mockExisting = new Set<string>();
+const mockFail: { render?: Error; save?: Error; move?: Error } = {};
+
+jest.mock('expo-file-system', () => {
+  const join = (parts: unknown[]) =>
+    parts
+      .map((p) => (typeof p === 'string' ? p : (p as { uri: string }).uri))
+      .reduce((acc, part) => (acc === '' ? part : `${acc.replace(/\/$/, '')}/${part}`), '');
+  class Directory {
+    uri: string;
+    constructor(...parts: unknown[]) {
+      this.uri = `${join(parts).replace(/\/$/, '')}/`;
+    }
+    create(options: unknown) {
+      mockCalls.push(`mkdir ${this.uri} ${JSON.stringify(options)}`);
+    }
+  }
+  class File {
+    uri: string;
+    constructor(...parts: unknown[]) {
+      this.uri = join(parts);
+    }
+    get exists() {
+      return mockExisting.has(this.uri);
+    }
+    async move(dest: { uri: string }) {
+      await Promise.resolve();
+      if (mockFail.move) throw mockFail.move;
+      mockCalls.push(`move ${this.uri} -> ${dest.uri}`);
+    }
+    delete() {
+      mockCalls.push(`delete ${this.uri}`);
+    }
+  }
+  return { Directory, File, Paths: { document: new Directory('file:///doc/') } };
+});
+
+const mockReleased: string[] = [];
 jest.mock('expo-image-manipulator', () => ({
-  manipulateAsync: jest.fn().mockResolvedValue({ uri: 'file:///tmp/manip.jpg', width: 1600, height: 1200 }),
   SaveFormat: { JPEG: 'jpeg', PNG: 'png' },
+  ImageManipulator: {
+    manipulate: jest.fn((source: string) => {
+      mockCalls.push(`manipulate ${source}`);
+      type MockContext = {
+        resize: (size: unknown) => MockContext;
+        renderAsync: () => Promise<unknown>;
+        release: () => void;
+      };
+      const context: MockContext = {
+        resize: jest.fn((size: unknown): MockContext => {
+          mockCalls.push(`resize ${JSON.stringify(size)}`);
+          return context;
+        }),
+        renderAsync: jest.fn(async () => {
+          if (mockFail.render) throw mockFail.render;
+          return {
+          saveAsync: jest.fn(async (options: unknown) => {
+            if (mockFail.save) throw mockFail.save;
+            mockCalls.push(`save ${JSON.stringify(options)}`);
+            return { uri: 'file:///tmp/manip.jpg', width: 1600, height: 1200 };
+          }),
+          release: () => mockReleased.push('image'),
+          };
+        }),
+        release: () => mockReleased.push('context'),
+      };
+      return context;
+    }),
+  },
 }));
 jest.mock('../mow/id', () => ({ generateId: jest.fn(() => 'gen-id-1') }));
 
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const FileSystem = require('expo-file-system/legacy');
-// eslint-disable-next-line @typescript-eslint/no-var-requires
-const { manipulateAsync } = require('expo-image-manipulator');
 import { FileSystemPhotoStore } from './FileSystemPhotoStore';
 
-beforeEach(() => jest.clearAllMocks());
+beforeEach(() => {
+  mockCalls.length = 0;
+  mockReleased.length = 0;
+  mockExisting.clear();
+  delete mockFail.render;
+  delete mockFail.save;
+  delete mockFail.move;
+});
 
 describe('FileSystemPhotoStore.copyIntoStore', () => {
   it('downscales + JPEG-compresses the source (re-encode strips EXIF)', async () => {
     await new FileSystemPhotoStore().copyIntoStore('file:///picker/tmp.jpg');
-    expect(manipulateAsync).toHaveBeenCalledWith(
-      'file:///picker/tmp.jpg',
-      [{ resize: { width: 1600 } }],
-      { compress: 0.7, format: 'jpeg' },
-    );
+    expect(mockCalls.slice(0, 3)).toEqual([
+      'manipulate file:///picker/tmp.jpg',
+      'resize {"width":1600}',
+      'save {"compress":0.7,"format":"jpeg"}',
+    ]);
+  });
+
+  it('releases the native image and context', async () => {
+    await new FileSystemPhotoStore().copyIntoStore('file:///picker/tmp.jpg');
+    expect(mockReleased.sort()).toEqual(['context', 'image']);
   });
 
   it('ensures the app-owned dir exists (idempotent mkdir -p)', async () => {
     await new FileSystemPhotoStore().copyIntoStore('file:///picker/tmp.jpg');
-    expect(FileSystem.makeDirectoryAsync).toHaveBeenCalledWith('file:///doc/mow-photos/', {
-      intermediates: true,
-    });
+    expect(mockCalls).toContain(
+      'mkdir file:///doc/mow-photos/ {"intermediates":true,"idempotent":true}',
+    );
   });
 
   it('moves the re-encoded file into the app dir and returns its stable URI', async () => {
     const uri = await new FileSystemPhotoStore().copyIntoStore('file:///picker/tmp.jpg');
-    expect(FileSystem.moveAsync).toHaveBeenCalledWith({
-      from: 'file:///tmp/manip.jpg',
-      to: 'file:///doc/mow-photos/gen-id-1.jpg',
-    });
+    expect(mockCalls).toContain('move file:///tmp/manip.jpg -> file:///doc/mow-photos/gen-id-1.jpg');
     expect(uri).toBe('file:///doc/mow-photos/gen-id-1.jpg');
   });
 });
 
-describe('FileSystemPhotoStore.deleteFile', () => {
-  it('deletes with idempotent:true so a missing file never throws', async () => {
-    await new FileSystemPhotoStore().deleteFile('file:///doc/mow-photos/x.jpg');
-    expect(FileSystem.deleteAsync).toHaveBeenCalledWith('file:///doc/mow-photos/x.jpg', {
-      idempotent: true,
-    });
+describe('FileSystemPhotoStore.copyIntoStore failures', () => {
+  it('rejects and still releases the context when rendering fails', async () => {
+    mockFail.render = new Error('render');
+    await expect(new FileSystemPhotoStore().copyIntoStore('file:///p.jpg')).rejects.toThrow('render');
+    expect(mockReleased).toEqual(['context']);
   });
 
-  it('is a no-op for an empty or undefined URI (never calls deleteAsync)', async () => {
+  it('rejects and releases both when saving fails', async () => {
+    mockFail.save = new Error('save');
+    await expect(new FileSystemPhotoStore().copyIntoStore('file:///p.jpg')).rejects.toThrow('save');
+    expect(mockReleased.sort()).toEqual(['context', 'image']);
+  });
+
+  it('rejects when the move into the app dir fails', async () => {
+    mockFail.move = new Error('move');
+    await expect(new FileSystemPhotoStore().copyIntoStore('file:///p.jpg')).rejects.toThrow('move');
+  });
+});
+
+describe('FileSystemPhotoStore.deleteFile', () => {
+  it('deletes an existing file', async () => {
+    mockExisting.add('file:///doc/mow-photos/x.jpg');
+    await new FileSystemPhotoStore().deleteFile('file:///doc/mow-photos/x.jpg');
+    expect(mockCalls).toEqual(['delete file:///doc/mow-photos/x.jpg']);
+  });
+
+  it('is a no-op for a missing file, so it never throws', async () => {
+    await expect(
+      new FileSystemPhotoStore().deleteFile('file:///doc/mow-photos/gone.jpg'),
+    ).resolves.toBeUndefined();
+    expect(mockCalls).toEqual([]);
+  });
+
+  it('is a no-op for an empty or undefined URI', async () => {
     await new FileSystemPhotoStore().deleteFile(undefined);
     await new FileSystemPhotoStore().deleteFile('');
-    expect(FileSystem.deleteAsync).not.toHaveBeenCalled();
+    expect(mockCalls).toEqual([]);
   });
 });
