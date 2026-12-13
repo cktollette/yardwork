@@ -49,14 +49,10 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    track: `docs/design/home.md` can now spec the dormant pill (shipped copy: `Streak on hold for
    winter`, neutral).
 4. Analytics opt-out switch on Profile: SHIPPED 2026-12-11 (D-107, see In build 20).
-5. Crash symbolication: SHIPPED 2026-12-12 (D-111, see Merged since build 20). Left to do:
-   confirm it on the first production build that carries it. Build 21 was queued by hand on
-   2026-12-12 for this (if it is missing, next Saturday's build is the first). Check, in
-   order: the EAS build succeeded (the upload runs inside the Xcode bundle phase, and a failed
-   upload fails the build); PostHog > Error tracking > Symbol sets lists a new set (the
-   PostHog MCP can read it); the next real `$exception` from that build shows function names
-   and source lines. If the build fails on the upload step, take the plugin out of
-   `app.config.js` (one line) and rebuild; the chunk ids in crash reports are harmless alone.
+5. Crash symbolication: SHIPPED 2026-12-12 (D-111, see In build 21). Build 21 uploaded its
+   source map: PostHog lists one symbol set (2026-12-12 20:00 UTC, file uploaded, no failure).
+   Left to do: the next real `$exception` from build 21 or later should show function names and
+   source lines; check it when one arrives (filter `$lib` = `klippa-app`).
 6. Smoke screenshots the agents can read: SHIPPED 2026-12-12. After each run the PNGs are
    force-pushed to the `smoke-screenshots` branch (one orphan commit, run id and commit in the
    message; best effort, a failed push never fails the run). Read them with
@@ -70,6 +66,13 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    the smoke flow (dev menu setting or a launch argument) so the digest and the site get clean
    frames.
 
+7. Late wearable activity: SHIPPED 2026-12-13 (backlog refill, Track, v1, S; see Merged since
+   build 21).
+
+Saturday schedules: on 2026-12-12 neither the TestFlight cron nor the smoke cron fired at all
+(no `schedule` run that day). Both were dispatched by hand (builds 20 and 21, smoke run green).
+Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again.
+
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
 confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
@@ -80,7 +83,20 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
 
-Merged since build 20, NOT in build 20 (in build 21 if it lands, else next Saturday's build):
+Merged since build 21, NOT in a TestFlight build yet (the next build is Saturday 2026-12-19, or
+run the workflow by hand):
+
+- Late wearable activity. NO UI CHANGE (a Mow detail's Steps and Miles fill in later than they
+  used to). Steps and distance from an Apple Watch often reach Health hours after a mow, after
+  the save-time reads (save, +2 min, +5 min) have given up. Now, at launch and whenever the app
+  comes back to the foreground (at most every 15 minutes), mows from the last 7 days that still
+  have no steps are read again, newest first, up to 10, and filled in. It never shows the Health
+  permission sheet (it reads only when the user was already asked), never replaces steps a mow
+  already has, and stores nothing new. Verified by types, unit tests, CI, and an independent
+  review. Never run on a phone. Check on device: log a mow with the watch on, force-quit right
+  after Save, reopen an hour later: Mow detail shows steps and miles.
+
+In build 21 (queued by hand 2026-12-12 at `7d0a302`; build 20 plus this):
 
 - Crash symbolication (D-111). NO UI CHANGE, nothing to look at on the phone. Production EAS
   builds now upload their Hermes source map to PostHog during the Xcode bundle phase
@@ -91,8 +107,10 @@ Merged since build 20, NOT in build 20 (in build 21 if it lands, else next Satur
   chunk id is a build hash, not user data, so the privacy label does not change. Verified by
   types, unit tests, CI, a local `expo prebuild` with the variables set (the bundle phase is
   wrapped, the Debug path still skips bundling), a local `expo export` (the chunk id is in the
-  Hermes bundle and matches the map's `debugId`), and an independent review. Not yet run on an
-  EAS build. The smoke app should not need a rebuild (its native fingerprint is unchanged).
+  Hermes bundle and matches the map's `debugId`), and an independent review. Build 21's upload
+  reached PostHog (one symbol set). Whether build 21 itself finished on EAS is not visible from
+  here: say so in the digest, and if build 21 is missing from TestFlight, build 20 is the one
+  to test.
 
 In build 20 (queued by hand 2026-12-12 at `7c60299`, because neither Saturday schedule had fired
 by 19:40 UTC; not yet confirmed on Kent's phone):

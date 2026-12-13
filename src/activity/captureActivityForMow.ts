@@ -1,5 +1,6 @@
 import type { Mow } from '../mow/models';
 import { mowRepository } from '../mow/asyncStorageRepositories';
+import { MIN_WINDOW_MS } from './ActivityService';
 import { activityService } from './HealthKitActivityService';
 
 /**
@@ -26,11 +27,8 @@ import { activityService } from './HealthKitActivityService';
  * keeps the JS alive long enough).
  */
 
-/**
- * Minimum timer window that earns an activity read. A mow shorter than this has
- * no meaningful step/distance window to attribute.
- */
-export const MIN_WINDOW_MS = 60 * 1000;
+/** Re-exported for callers that already import it from here. */
+export { MIN_WINDOW_MS };
 
 /**
  * Retry offsets from save, in ms, for attempts 2..N (attempt 1 fires

@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { useActivityBackfill } from './src/activity/useActivityBackfill';
 import { analytics, createScreenTracker, initAnalytics } from './src/analytics';
 import { useSmokeSeed } from './src/dev/useSmokeSeed';
 import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
@@ -51,6 +52,8 @@ export default function App() {
   // Tapping the pre-emergent reminder opens Home from the tabs, never over a
   // pushed form (a cold start lands on Home anyway, unless a mow is running).
   useEffect(() => reminderService.onTap(() => openHomeOnTap(navigationRef)), []);
+  // Late steps and distance from a watch: re-read recent mows that have none.
+  useActivityBackfill();
   if (!timer.loaded || !seeded) {
     return (
       <SafeAreaProvider>
