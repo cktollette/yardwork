@@ -40,6 +40,8 @@ export class FileSystemPhotoStore implements PhotoStore {
     const dir = new Directory(Paths.document, SUBDIR);
     dir.create({ intermediates: true, idempotent: true });
     const dest = new File(dir, `${generateId()}.jpg`);
+    // `move` is async in this version (the folder and file calls above are
+    // sync), so it is awaited and a failed move rejects the copy.
     // Move the manipulator's temp output into the app dir (it's already a fresh
     // re-encoded file, so a move - not copy - leaves nothing behind).
     await new File(saved.uri).move(dest);
