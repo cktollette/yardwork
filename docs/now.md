@@ -73,8 +73,10 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    21). Next refill candidate needs a spec first: the backlog row "Add prompt to take before pic
    and put in HOC before too" (Prove, v1, S); asked of the design track below.
 
-Saturday schedules: on 2026-12-12 neither the TestFlight cron nor the smoke cron fired at all
-(no `schedule` run that day). Both were dispatched by hand (builds 20 and 21, smoke run green).
+Saturday schedules: on 2026-12-12 neither the TestFlight cron nor the smoke cron fired on
+Saturday; both fired about 16 hours late, 2026-12-13 05:12 and 05:44 UTC. The late TestFlight run
+queued build 22 at `d4fe37e` (build 21 plus late wearable activity; its `build:list` step failed,
+so it built without comparing commits); the late smoke run failed, the hand run at 11:43 passed. Both were dispatched by hand (builds 20 and 21, smoke run green).
 Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
@@ -87,8 +89,8 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
 
-Merged since build 21, NOT in a TestFlight build yet (the next build is Saturday 2026-12-19, or
-run the workflow by hand):
+Merged since build 21. Late wearable activity is in build 22 (queued 2026-12-13 at `d4fe37e`);
+the photo store chore is NOT in a TestFlight build yet (next build Saturday 2026-12-19):
 
 - Photo store on the current Expo APIs (chore #43). NO UI CHANGE. Saving a mow photo still
   downscales it to 1600 px, re-encodes it as JPEG 0.7 (EXIF and GPS stripped), and moves it into
@@ -631,15 +633,16 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   opens the season, so someone whose first one of the year is a September Poa annua
   application gets `2027 season open` in September and their summer streak drops to 1.
   Recommend: only a pre-emergent dated January to June can open the season; a later one is an
-  ordinary pre-emergent. Small change, app track builds it on your yes.
+  ordinary pre-emergent. Small change, app track builds it on your yes. Shown 2026-12-13.
 
-Last digest sent: 2026-12-07. Feedback inbox searched that day: no `Klippa feedback` mail yet.
+Last digest sent: 2026-12-13 (before that, 2026-12-07). PostHog on 2026-12-13: no events from
+builds 20 to 22 yet (latest seen is build 19, 2026-12-10), so none is confirmed on Kent's phone.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
-  take a few days to process it. Shown 2026-12-07.
+  take a few days to process it. Shown 2026-12-07, shown 2026-12-13.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
@@ -655,7 +658,7 @@ updated to match before App Store submission.
 - December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.
   2026-12-12: build 20, the smoke rebuild (run dispatched by hand), and build 21 (the source map
-  check) make 10 of 15. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+  check) make 10 of 15. 2026-12-13: build 22 (the late Saturday cron) makes 11 of 15. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here. The UI smoke workflow adds one simulator build after each
