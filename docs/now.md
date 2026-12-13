@@ -65,6 +65,11 @@ It queues the build and exits; EAS submits to TestFlight itself. Batch native ch
    even when native files had changed, which would have failed today's run after
    expo-notifications). Today's run rebuilds the smoke app once (one included iOS build).
 
+7. Smoke screenshots without the dev menu button (tooling, XS, from the design track
+   2026-12-13): the Expo dev client's floating gear sits top right on every shot. Hide it in
+   the smoke flow (dev menu setting or a launch argument) so the digest and the site get clean
+   frames.
+
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
 confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
@@ -566,13 +571,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
-2. Site raster refresh (screenshots, og.png). Still blocked, for a new reason: the smoke
-   screenshots exist (run 48333981118, artifact `smoke-screenshots`), but the agent sandbox
-   cannot download Actions artifacts (the blob storage host is outside its network rules,
-   checked 2026-12-10). Unblocks when either the app track's smoke workflow also commits the
-   PNGs somewhere in the repo (for example a `smoke-screenshots` branch, which the digest could
-   use too), or Kent allows `*.blob.core.windows.net` in this environment's network settings.
-   The demo data is seeded, so the shots are fit for the site once reachable.
+2. Site screenshots come from the `smoke-screenshots` branch (refreshed by every smoke run).
+   The dev client draws a floating gear button top right; the site copies have it painted out
+   (ground and card corner redrawn, nothing else touched). Refresh the four `site/shot-*.png`
+   and `og.png` when a screen on them changes visibly. Better: have the smoke flow hide the
+   dev menu button so no edit is needed (App track item below).
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.

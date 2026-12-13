@@ -12,7 +12,10 @@ Production branch: `main`.
 Referenced by the pages, kept alongside them in `site/`:
 
 - `favicon.png` — square app icon (favicon + apple-touch-icon), 1024×1024.
-- `og.png` — Open Graph / Twitter social share card (1475×720, cream-on-green).
-- `shot-1.png` (stats), `shot-2.png` (mow detail), `shot-3.png` (mow log),
-  `shot-4.png` (satellite lawn draw) — iPhone screenshots (portrait). Displayed
-  in order: shot-4, shot-1, shot-2, shot-3.
+- `og.png` - Open Graph / Twitter social share card (1200x630): the white
+  wordmark on primary green with two phone screens.
+- `shot-1.png` (Statistics), `shot-2.png` (Mow detail), `shot-3.png` (Log),
+  `shot-4.png` (Lawn) - iPhone screenshots (portrait, 1206x2622). Displayed
+  in order: shot-4, shot-1, shot-2, shot-3. Source: the `smoke-screenshots`
+  branch (CI simulator captures with demo data); the dev client's gear button
+  is painted out of the site copies.
