@@ -8,9 +8,13 @@ import { isMowJob } from './job';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
 import { formatClockTime, formatDuration } from './format';
 import type { RootTabScreenProps } from './navigation';
+import BeforeYouMowCard from './BeforeYouMowCard';
+import { mostRecentHoc } from './hoc';
+import { pickImage } from './PhotoSlots';
 import {
   activeDurationSeconds,
   finalize,
+  isIdle,
   isPaused,
   isRunning as isTimerRunning,
   pause,
@@ -20,6 +24,7 @@ import {
 } from './mowSegments';
 import { clearTimerState, saveTimerState } from './timerStorage';
 import {
+  getInProgressTimerState,
   publishTimerCleared,
   publishTimerState,
   useInProgressTimer,
@@ -139,7 +144,10 @@ export default function MowTimerScreen({ navigation }: Props) {
     void saveTimerState(next);
   };
   const handleStart = () => {
-    apply(startTimer(Date.now()));
+    // The Before you mow card's height of cut starts at the last mow's (D-113).
+    const hoc = mostRecentHoc(lastMows.data ?? []);
+    const started = startTimer(Date.now());
+    apply(hoc === undefined ? started : { ...started, hocInches: hoc });
     const { onboardingActive, firstMowSheetDismissed } = firstMowGateRef.current;
     if (shouldShowFirstMowSheet({ onboardingActive, firstMowSheetDismissed })) {
       setFirstMowSheetVisible(true);
@@ -150,13 +158,93 @@ export default function MowTimerScreen({ navigation }: Props) {
   const handlePause = () => apply(pause(timer, Date.now()));
   const handleResume = () => apply(resume(timer, Date.now()));
 
+  // Before you mow card (D-113). Each change reads the store's current state,
+  // not the render closure, because the camera can be open for a while and the
+  // banner or a Pause may have moved the timer meanwhile.
+  const [staging, setStaging] = useState(false);
+  const applyBefore = (patch: Partial<TimerState>) => {
+    const current = getInProgressTimerState();
+    if (isIdle(current)) return;
+    apply({ ...current, ...patch });
+  };
+  const release = (uri: string | undefined) => {
+    mowRepository.releaseStagedPhoto(uri).catch((e: unknown) => {
+      if (__DEV__) console.warn(`[mow] could not delete a staged Before photo: ${String(e)}`);
+    });
+  };
+  const takeBeforePhoto = async () => {
+    if (staging) return;
+    setStaging(true);
+    try {
+      const picked = await pickImage('camera');
+      if (!picked) return;
+      let staged: string;
+      try {
+        staged = await mowRepository.stageBeforePhoto(picked);
+      } catch (e) {
+        if (__DEV__) console.warn(`[mow] could not stage a Before photo: ${String(e)}`);
+        Alert.alert('Could not save photo', 'Please try again.');
+        return;
+      }
+      const current = getInProgressTimerState();
+      if (isIdle(current)) {
+        // The mow was finished from the banner while the camera was open.
+        release(staged);
+        return;
+      }
+      const previous = current.beforePhotoUri;
+      apply({ ...current, beforePhotoUri: staged });
+      if (previous && previous !== staged) release(previous);
+    } finally {
+      setStaging(false);
+    }
+  };
+  const handleBeforePhotoOptions = () => {
+    Alert.alert('Before photo', undefined, [
+      { text: 'Retake', onPress: () => void takeBeforePhoto() },
+      {
+        text: 'Remove',
+        style: 'destructive',
+        onPress: () => {
+          const current = getInProgressTimerState();
+          const previous = current.beforePhotoUri;
+          if (!isIdle(current)) {
+            const { beforePhotoUri: _drop, ...rest } = current;
+            apply(rest);
+          }
+          release(previous);
+        },
+      },
+      { text: 'Cancel', style: 'cancel' },
+    ]);
+  };
+  const handleHocChange = (value: number | undefined) => {
+    const current = getInProgressTimerState();
+    if (isIdle(current)) return;
+    // Cleared is kept as null so Save mow opens unset, not on the last mow's.
+    apply({ ...current, hocInches: value ?? null });
+  };
+  // A Start tapped before the last mows were read seeds nothing; fill the
+  // card's height of cut once they arrive, unless it was set or cleared since.
+  const lastHoc = mostRecentHoc(lastMows.data ?? []);
+  useEffect(() => {
+    if (lastHoc === undefined) return;
+    const current = getInProgressTimerState();
+    if (isIdle(current) || current.hocInches !== undefined) return;
+    apply({ ...current, hocInches: lastHoc });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastHoc]);
+  const handleSkipBefore = () => applyBefore({ beforeSkipped: true });
+
   const handleFinish = () => {
     // Collapse the segments into a draft and hand it to Save: reset the shared
     // store (so this screen returns to Ready) and clear the persisted timer.
     // Finishing is safe while paused (no open interval to close).
     const draft = finalize(timer, Date.now());
     publishTimerCleared();
-    void clearTimerState();
+    clearTimerState().catch((e: unknown) => {
+      if (__DEV__) console.warn(`[mow] could not clear the finished timer: ${String(e)}`);
+    });
     navigation.navigate('SaveMow', { draft });
   };
 
@@ -202,6 +290,17 @@ export default function MowTimerScreen({ navigation }: Props) {
           {elapsed}
         </Text>
         {subLine !== null && <Text style={styles.subLine}>{subLine}</Text>}
+        {!idle && !timer.beforeSkipped && (
+          <BeforeYouMowCard
+            photoUri={timer.beforePhotoUri}
+            hocInches={timer.hocInches ?? undefined}
+            onTakePhoto={() => void takeBeforePhoto()}
+            onPhotoOptions={handleBeforePhotoOptions}
+            onHocChange={handleHocChange}
+            onSkip={handleSkipBefore}
+            busy={staging}
+          />
+        )}
       </View>
 
       <View style={styles.controls}>

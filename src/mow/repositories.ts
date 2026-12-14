@@ -53,6 +53,15 @@ export interface MowRepository {
    * capture.
    */
   attachActivityIfMissing(id: string, activity: Activity): Promise<boolean>;
+  /**
+   * Copy a just-taken photo (a picker's temp URI) into app-owned storage NOW,
+   * before any mow exists, and return the stored URI (D-113: a Before photo
+   * taken while the timer runs must survive a kill). saveMow adopts a staged
+   * URI as-is. Whoever stages a photo releases it if no mow ends up using it.
+   */
+  stageBeforePhoto(sourceUri: string): Promise<string>;
+  /** Delete a staged photo no mow uses. Idempotent; an empty URI is a no-op. */
+  releaseStagedPhoto(uri: string | undefined): Promise<void>;
 }
 
 /** The fewest vertices that form a polygon. Enforced on every zone write. */

@@ -153,3 +153,14 @@ describe('FileSystemPhotoStore.deleteFile', () => {
     expect(mockCalls).toEqual([]);
   });
 });
+
+describe('FileSystemPhotoStore.isStored', () => {
+  it('is true only for a file inside the app-owned photo dir', () => {
+    const store = new FileSystemPhotoStore();
+    expect(store.isStored('file:///doc/mow-photos/gen-id-1.jpg')).toBe(true);
+    expect(store.isStored('file:///doc/mow-photos/')).toBe(false);
+    expect(store.isStored('file:///doc/mow-photos/../secrets.json')).toBe(false);
+    expect(store.isStored('file:///picker/tmp.jpg')).toBe(false);
+    expect(store.isStored('')).toBe(false);
+  });
+});

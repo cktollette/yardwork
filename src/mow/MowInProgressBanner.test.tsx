@@ -33,7 +33,7 @@ jest.mock('@react-navigation/native', () => ({
   useNavigationState: (selector: (s: typeof mockNavState) => unknown) =>
     selector(mockNavState),
 }));
-jest.mock('./timerStorage', () => ({ clearTimerState: jest.fn() }));
+jest.mock('./timerStorage', () => ({ clearTimerState: jest.fn(async () => undefined) }));
 jest.mock('./useInProgressTimer', () => ({
   useInProgressTimer: jest.fn(),
   publishTimerCleared: jest.fn(),

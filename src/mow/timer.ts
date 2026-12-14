@@ -14,6 +14,16 @@ export interface DraftMow {
   endedAt: number;
   /** whole seconds elapsed, floored and clamped to >= 0 */
   durationSeconds: number;
+  /**
+   * A Before photo taken on the Mow tab's Before you mow card (D-113), already
+   * staged in the photo store. Save mow adopts it or releases it.
+   */
+  beforePhotoUri?: string;
+  /**
+   * Height of cut set on the Before you mow card; replaces Save mow's prefill.
+   * null: cleared on the card, so Save mow opens with it unset.
+   */
+  hocInches?: number | null;
 }
 
 /**

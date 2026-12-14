@@ -92,7 +92,9 @@ export default function MowInProgressBanner() {
 
   const onFinish = () => {
     const draft = finalize(state, Date.now());
-    void clearTimerState();
+    clearTimerState().catch((e: unknown) => {
+      if (__DEV__) console.warn(`[mow] could not clear the finished timer: ${String(e)}`);
+    });
     publishTimerCleared();
     navigation.navigate('SaveMow', { draft });
   };

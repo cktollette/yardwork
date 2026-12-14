@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { DraftMow } from './timer';
-import { buildDraftFromSegments, type Segment, type TimerState } from './mowSegments';
+import { HOC_MAX, HOC_MIN } from './hoc';
+import {
+  beforeFields,
+  buildDraftFromSegments,
+  type Segment,
+  type TimerState,
+} from './mowSegments';
 
 /**
  * Persistence for an in-progress (possibly paused) mow timer.
@@ -18,6 +24,10 @@ import { buildDraftFromSegments, type Segment, type TimerState } from './mowSegm
  *     a running, single-open-segment timer.
  *   - v2 (unversioned): a bare `{ segments, runningSince }` object (the first
  *     pause/resume build, #50) is accepted as-is and re-wrapped on next write.
+ * v3 (D-113) adds three optional Before you mow fields (`beforePhotoUri`,
+ * `hocInches`, `beforeSkipped`). Additive: v1 and v2 blobs read as having none,
+ * and a malformed one of the three is dropped (dev-logged), never a reason to
+ * quarantine the timer itself.
  *
  * A blob that survives parsing but fails structural validation is NEVER dropped
  * silently: it is copied to `UNRECOVERABLE_TIMER_KEY` (and only then removed from
@@ -30,7 +40,7 @@ export const RUNNING_TIMER_KEY = '@yardwork/mow-timer/running';
 export const UNRECOVERABLE_TIMER_KEY = '@yardwork/mow-timer/unrecoverable';
 
 /** Current on-disk envelope version. */
-export const CURRENT_TIMER_VERSION = 2;
+export const CURRENT_TIMER_VERSION = 3;
 
 interface TimerEnvelope {
   v: number;
@@ -88,7 +98,7 @@ export async function loadTimerState(): Promise<TimerState | null> {
 
   // v2 envelope, or the unversioned v2 object — unwrap then validate.
   const candidate = unwrap(parsed);
-  if (isValidTimerState(candidate)) return candidate;
+  if (isValidTimerState(candidate)) return sanitizeTimerState(candidate);
 
   await quarantine(raw, 'invalid-shape');
   return null;
@@ -139,16 +149,79 @@ export function salvageDraft(raw: string): DraftMow | null {
   const validSegments: Segment[] = Array.isArray(s.segments)
     ? s.segments.filter(isValidSegment)
     : [];
+  // The Before you mow values ride along into the recovery form when intact.
+  const before = beforeFields(sanitizeBeforeFields(state as Record<string, unknown>, false));
   if (validSegments.length > 0) {
     // Reuse the finalize-time collapse (active sum, first start → last end).
-    return buildDraftFromSegments([...validSegments].sort((a, b) => a.startedAt - b.startedAt));
+    return {
+      ...buildDraftFromSegments([...validSegments].sort((a, b) => a.startedAt - b.startedAt)),
+      ...before,
+    };
   }
 
   // No usable segments — salvage a lone running-since start, if present.
   const start = s.runningSince;
   return typeof start === 'number' && Number.isFinite(start) && start > 0
-    ? { startedAt: start, endedAt: start, durationSeconds: 0 }
+    ? { startedAt: start, endedAt: start, durationSeconds: 0, ...before }
     : null;
+}
+
+/**
+ * The quarantined blob's staged Before photo, if it names one, so a dismissed
+ * recovery can release the file (nothing else references it).
+ */
+export function salvageStagedPhoto(raw: string): string | undefined {
+  try {
+    const state = unwrap(JSON.parse(raw));
+    if (state === null || typeof state !== 'object') return undefined;
+    return sanitizeBeforeFields(state as Record<string, unknown>, false).beforePhotoUri;
+  } catch {
+    return undefined;
+  }
+}
+
+type BeforeValues = Pick<TimerState, 'beforePhotoUri' | 'hocInches' | 'beforeSkipped'>;
+
+/**
+ * Keep each Before you mow field only when it is well formed: a non-empty
+ * `file:` URI, a finite height of cut in the stepper's range (or null for
+ * cleared), a boolean. A bad
+ * one is dropped (and dev-logged when `log`), the rest of the state is kept.
+ */
+function sanitizeBeforeFields(s: Record<string, unknown>, log: boolean): BeforeValues {
+  const out: BeforeValues = {};
+  const { beforePhotoUri, hocInches, beforeSkipped } = s;
+  if (beforePhotoUri !== undefined) {
+    if (typeof beforePhotoUri === 'string' && beforePhotoUri.startsWith('file:')) {
+      out.beforePhotoUri = beforePhotoUri;
+    } else if (log) devLog('dropped a malformed beforePhotoUri');
+  }
+  if (hocInches !== undefined) {
+    if (hocInches === null) {
+      out.hocInches = null; // cleared on the card
+    } else if (
+      typeof hocInches === 'number' &&
+      Number.isFinite(hocInches) &&
+      hocInches >= HOC_MIN &&
+      hocInches <= HOC_MAX
+    ) {
+      out.hocInches = hocInches;
+    } else if (log) devLog('dropped a malformed hocInches');
+  }
+  if (beforeSkipped !== undefined) {
+    if (typeof beforeSkipped === 'boolean') out.beforeSkipped = beforeSkipped;
+    else if (log) devLog('dropped a malformed beforeSkipped');
+  }
+  return out;
+}
+
+/** A valid timer state with only the fields the app knows, each well formed. */
+function sanitizeTimerState(state: TimerState): TimerState {
+  return {
+    segments: state.segments.map((seg) => ({ startedAt: seg.startedAt, endedAt: seg.endedAt })),
+    runningSince: state.runningSince,
+    ...sanitizeBeforeFields(state as unknown as Record<string, unknown>, true),
+  };
 }
 
 /**

@@ -23,7 +23,7 @@ const LABELS: Record<PhotoSlot, string> = { before: 'Before', after: 'After' };
  * copied into app-owned storage by the repository at save time: this component
  * never touches the file store.
  */
-async function pickImage(source: 'camera' | 'library'): Promise<string | undefined> {
+export async function pickImage(source: 'camera' | 'library'): Promise<string | undefined> {
   const permission =
     source === 'camera'
       ? await ImagePicker.requestCameraPermissionsAsync()

@@ -1,6 +1,7 @@
 export const typography = {
   micro: 11, // tab labels, banner status
   footnote: 12, // outline pills
+  beforeTileLabel: 12, // `Before` under the + on the Before you mow card's empty photo tile
   caption: 13,
   eyebrow: 13, // Eyebrow labels (regular, uppercase, letterSpacing 1)
   chip: 14, // selectable Chip labels
