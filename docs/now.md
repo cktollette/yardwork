@@ -83,6 +83,23 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    and put in HOC before too", Prove, v1, S; see Merged since build 21). RISKY UI CHANGE: flag
    it first in the digest. Next refill comes from the Notion backlog.
 
+11. Mow timing from temperature (backlog row "Cadence recommendations (GDD)", Guide, v1, L).
+   Picked 2026-12-14 as the refill that most moves mows logged per active user per month: it
+   tells the user when the grass has grown enough to mow again. Blocked on a spec (asked of the
+   design track below); build it in the split the spec gives. What the app track found:
+   - Every other open v1 backlog row is shipped already (rows flipped 2026-12-14), needs a
+     backend (community rows), needs a restructuring migration (multiple photos per mow), or
+     is as unspecified as this one.
+   - No daily temperature data in the app today: the OpenWeather call is current conditions
+     only. Open-Meteo gives daily highs and lows (past days plus forecast) with no key; its free
+     tier is non-commercial, and its terms name evaluation and prototyping as free use, so it
+     can carry TestFlight. A paid Open-Meteo plan (commercial licence) is needed before an App
+     Store launch; that goes to Kent under Needs your call when launch is near, with the price.
+   - Model: growth potential (PACE Turf, Gelernter and Stowell 2005; 0 to 1 from the daily
+     mean air temperature, cool-season optimum 20 C, warm-season 31 C) summed since the last mow
+     is the published turf measure for "how much has it grown". Plain GDD (base 50 F) is the
+     simpler alternative. Pick one in the spec; grass type already lives on the lawn.
+
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
 confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
@@ -633,6 +650,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
+
+4. From the app track (2026-12-14): spec App track item 11, mow timing from temperature
+   (backlog row "Cadence recommendations (GDD)"). Needed: where the recommendation shows (Home,
+   the Mow tab Ready line, or both), its wording and states (not enough history, dormant season,
+   due, not yet due), and whether it is free or Pro (CLAUDE.md: interpretation is Pro, so a
+   due date is likely Pro and the raw growth number free; say which). The app track notes in
+   item 11 cover the data source and the two models.
 
 ## Recommended adds (for the digest)
 
