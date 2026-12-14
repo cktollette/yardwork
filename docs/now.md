@@ -99,6 +99,12 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
      mean air temperature, cool-season optimum 20 C, warm-season 31 C) summed since the last mow
      is the published turf measure for "how much has it grown". Plain GDD (base 50 F) is the
      simpler alternative. Pick one in the spec; grass type already lives on the lawn.
+   - Built ahead of the spec (2026-12-14, D-114), because both models need it: a
+     `DailyTemperatureService` (`src/weather/`) that returns each local day's high and low at
+     the lawn, from up to 92 days back through 15 days ahead (16 including today), from
+     Open-Meteo, with the coordinate rounded to about 1 km. Nothing calls it yet, so no request
+     leaves the device. A screen that calls it does not merge until the design track has added
+     Open-Meteo to `site/privacy.html` and `site/trust.html` (asked below).
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -657,6 +663,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    due, not yet due), and whether it is free or Pro (CLAUDE.md: interpretation is Pro, so a
    due date is likely Pro and the raw growth number free; say which). The app track notes in
    item 11 cover the data source and the two models.
+   When item 11 ships, the site's privacy policy and "Your data" page name Open-Meteo as a
+   weather source (it receives the lawn's coordinate rounded to about 1 km, no account, no key).
 
 ## Recommended adds (for the digest)
 

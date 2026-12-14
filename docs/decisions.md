@@ -166,3 +166,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   `Skip`), never as a sheet before `Start`. Alternative rejected: a pre-start sheet, which delays
   the clock and adds a tap to every mow. The photo is staged in the photo store at once so it
   survives a kill. Reversible: cheap.
+- **D-114** (2026-12-14): Daily highs and lows for mow timing (App track item 11) come from
+  Open-Meteo, not OpenWeather. Alternative rejected: OpenWeather's history needs the One Call
+  3.0 subscription with a card on file, while Open-Meteo needs no key and is free for
+  prototyping. A paid Open-Meteo plan is needed before an App Store launch (goes to Kent with
+  the price). Reversible: cheap, the provider sits behind `DailyTemperatureService`.

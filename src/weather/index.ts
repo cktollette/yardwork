@@ -5,3 +5,9 @@
  */
 export type { Weather, WeatherService } from './WeatherService';
 export { weatherService } from './OpenWeatherService';
+export type {
+  DailyTemperature,
+  DailyTemperatureRange,
+  DailyTemperatureService,
+} from './DailyTemperatureService';
+export { dailyTemperatureService } from './OpenMeteoDailyTemperatureService';
