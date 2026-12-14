@@ -21,6 +21,7 @@ jest.mock('../photos', () => ({
   photoStore: {
     copyIntoStore: jest.fn(async (uri: string) => `file:///app/mow-photos/copied-${uri.split('/').pop()}`),
     deleteFile: jest.fn(async () => undefined),
+    isStored: jest.fn((uri: string) => uri.startsWith('file:///app/mow-photos/')),
   },
 }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -42,6 +43,45 @@ function makeNewMow(overrides: Partial<NewMow> = {}): NewMow {
     ...overrides,
   };
 }
+
+describe('MowRepository - staged Before photo (D-113)', () => {
+  it('stages a camera photo into the store and returns the store URI', async () => {
+    const uri = await mowRepository.stageBeforePhoto('file:///tmp/cam.jpg');
+    expect(photoStore.copyIntoStore).toHaveBeenCalledWith('file:///tmp/cam.jpg');
+    expect(uri).toBe('file:///app/mow-photos/copied-cam.jpg');
+  });
+
+  it('adopts a staged photo on save without copying it again', async () => {
+    const staged = 'file:///app/mow-photos/staged.jpg';
+    const saved = await mowRepository.saveMow(makeNewMow({ beforePhotoUri: staged }));
+    expect(saved.beforePhotoUri).toBe(staged);
+    expect(photoStore.copyIntoStore).not.toHaveBeenCalled();
+  });
+
+  it('never deletes an adopted photo when the save fails', async () => {
+    const staged = 'file:///app/mow-photos/staged.jpg';
+    // A first save writes the schema version, so the next setItem is the mow write.
+    await mowRepository.saveMow(makeNewMow());
+    jest.clearAllMocks();
+    (AsyncStorage.setItem as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+    await expect(
+      mowRepository.saveMow(
+        makeNewMow({ beforePhotoUri: staged, afterPhotoUri: 'file:///tmp/after.jpg' }),
+      ),
+    ).rejects.toThrow('disk full');
+    expect(photoStore.deleteFile).not.toHaveBeenCalledWith(staged);
+    // The After photo was copied by this save, so it is cleaned up.
+    expect(photoStore.deleteFile).toHaveBeenCalledWith('file:///app/mow-photos/copied-after.jpg');
+  });
+
+  it('releases only files in the store', async () => {
+    await mowRepository.releaseStagedPhoto('file:///app/mow-photos/staged.jpg');
+    await mowRepository.releaseStagedPhoto('file:///tmp/picker.jpg');
+    await mowRepository.releaseStagedPhoto(undefined);
+    expect(photoStore.deleteFile).toHaveBeenCalledTimes(1);
+    expect(photoStore.deleteFile).toHaveBeenCalledWith('file:///app/mow-photos/staged.jpg');
+  });
+});
 
 describe('MowRepository — photo file lifecycle', () => {
   it('copies a picked temp URI into the store on save and persists the APP URI', async () => {

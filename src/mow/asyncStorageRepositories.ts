@@ -83,8 +83,16 @@ class AsyncStorageMowRepository implements MowRepository {
       // Screens pass picker TEMP URIs; copy them into app-owned storage first so
       // the persisted record points at durable files (D-057). The repository is
       // the single choke point for photo file I/O — no screen touches the store.
+      // A Before photo staged while the timer ran (D-113) is already in the
+      // store: it is adopted as-is, and never deleted on a failed save (the
+      // caller still owns it and may retry).
       const { beforePhotoUri: rawBefore, afterPhotoUri: rawAfter, ...rest } = input;
-      const beforePhotoUri = rawBefore ? await photoStore.copyIntoStore(rawBefore) : undefined;
+      const adoptBefore = rawBefore != null && photoStore.isStored(rawBefore);
+      const beforePhotoUri = rawBefore
+        ? adoptBefore
+          ? rawBefore
+          : await photoStore.copyIntoStore(rawBefore)
+        : undefined;
       const afterPhotoUri = rawAfter ? await photoStore.copyIntoStore(rawAfter) : undefined;
       const mow: Mow = {
         ...rest,
@@ -98,7 +106,7 @@ class AsyncStorageMowRepository implements MowRepository {
         await AsyncStorage.setItem(MOWS_KEY, JSON.stringify(mows));
       } catch (err) {
         // Orphan-safety: the record didn't persist, so drop the files we copied.
-        await photoStore.deleteFile(beforePhotoUri);
+        if (!adoptBefore) await photoStore.deleteFile(beforePhotoUri);
         await photoStore.deleteFile(afterPhotoUri);
         throw err;
       }
@@ -244,6 +252,16 @@ class AsyncStorageMowRepository implements MowRepository {
       mows[index] = { ...mows[index], activity };
       await AsyncStorage.setItem(MOWS_KEY, JSON.stringify(mows));
     });
+  }
+
+  async stageBeforePhoto(sourceUri: string): Promise<string> {
+    return photoStore.copyIntoStore(sourceUri);
+  }
+
+  async releaseStagedPhoto(uri: string | undefined): Promise<void> {
+    // Only a file this store staged is ours to delete; anything else is left alone.
+    if (!uri || !photoStore.isStored(uri)) return;
+    await photoStore.deleteFile(uri);
   }
 
   async attachActivityIfMissing(id: string, activity: Activity): Promise<boolean> {

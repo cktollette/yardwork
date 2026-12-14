@@ -4,6 +4,8 @@ import {
   CURRENT_TIMER_VERSION,
   RUNNING_TIMER_KEY,
   loadTimerState,
+  salvageDraft,
+  salvageStagedPhoto,
   saveTimerState,
 } from './timerStorage';
 
@@ -45,7 +47,65 @@ describe('timer blob migration chain (oldest device shape -> current)', () => {
     expect(activeDurationSeconds(restored as TimerState, T0 + 999_000)).toBe(300); // frozen
   });
 
-  it('current v2 envelope round-trips (running and paused)', async () => {
+  it('a v2 envelope (pre-D-113) loads with no Before you mow fields', async () => {
+    const paused = pause(start(T0), T0 + 60_000);
+    await AsyncStorage.setItem(RUNNING_TIMER_KEY, JSON.stringify({ v: 2, state: paused }));
+    const restored = await loadTimerState();
+    expect(restored).toEqual(paused);
+    expect(restored).not.toHaveProperty('beforePhotoUri');
+    expect(restored).not.toHaveProperty('hocInches');
+    expect(restored).not.toHaveProperty('beforeSkipped');
+  });
+
+  it('v3 round-trips the Before you mow fields through Pause', async () => {
+    const withBefore: TimerState = {
+      ...start(T0),
+      beforePhotoUri: 'file:///app/mow-photos/b.jpg',
+      hocInches: 3.25,
+      beforeSkipped: true,
+    };
+    const paused = pause(withBefore, T0 + 60_000);
+    await saveTimerState(paused);
+    const restored = await loadTimerState();
+    expect(restored).toEqual(paused);
+    expect(restored?.beforeSkipped).toBe(true);
+    expect(restored?.hocInches).toBe(3.25);
+  });
+
+  it('a malformed Before you mow field is dropped, the timer is kept', async () => {
+    const bad = {
+      ...start(T0),
+      beforePhotoUri: 'https://example.com/x.jpg',
+      hocInches: 99,
+      beforeSkipped: 'yes',
+    };
+    await AsyncStorage.setItem(RUNNING_TIMER_KEY, JSON.stringify({ v: 3, state: bad }));
+    const restored = await loadTimerState();
+    expect(restored).toEqual({ segments: [], runningSince: T0 });
+  });
+
+  it('an unrecoverable blob still yields its staged photo and height of cut', async () => {
+    const raw = JSON.stringify({
+      v: 3,
+      state: {
+        segments: 'garbage',
+        runningSince: T0,
+        beforePhotoUri: 'file:///app/mow-photos/b.jpg',
+        hocInches: 3,
+      },
+    });
+    expect(salvageDraft(raw)).toEqual({
+      startedAt: T0,
+      endedAt: T0,
+      durationSeconds: 0,
+      beforePhotoUri: 'file:///app/mow-photos/b.jpg',
+      hocInches: 3,
+    });
+    expect(salvageStagedPhoto(raw)).toBe('file:///app/mow-photos/b.jpg');
+    expect(salvageStagedPhoto('not json')).toBeUndefined();
+  });
+
+  it('current envelope round-trips (running and paused)', async () => {
     await saveTimerState(start(T0));
     expect(await loadTimerState()).toEqual({ segments: [], runningSince: T0 });
 

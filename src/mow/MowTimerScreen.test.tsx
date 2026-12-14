@@ -1,6 +1,7 @@
 import { Alert, Modal, StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import MowTimerScreen from './MowTimerScreen';
+import HocField from './HocField';
 import type { TimerState } from './mowSegments';
 import { colors } from '../theme';
 
@@ -23,8 +24,16 @@ jest.mock('./asyncStorageRepositories', () => ({
     getOrCreateDefault: jest.fn(() => Promise.resolve({ id: 'prop-1', zones: [] })),
   },
   // The Ready sub line reads the newest mow; no mows by default.
-  mowRepository: { listMows: jest.fn(() => Promise.resolve([])) },
+  mowRepository: {
+    listMows: jest.fn(() => Promise.resolve([])),
+    stageBeforePhoto: jest.fn(async (uri: string) => `file:///app/mow-photos/${uri.split('/').pop()}`),
+    releaseStagedPhoto: jest.fn(async () => undefined),
+  },
 }));
+// The Before you mow card opens the camera through PhotoSlots' picker.
+jest.mock('./PhotoSlots', () => ({ pickImage: jest.fn() }));
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { pickImage: mockPickImage } = require('./PhotoSlots');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { mowRepository } = require('./asyncStorageRepositories');
 // The screen is a tab; it only ticks while focused. No navigator here, so the
@@ -516,5 +525,154 @@ describe('MowTimerScreen — restore', () => {
     expect(texts(tree)).toContain('PAUSED');
     expect(has(tree, 'Resume')).toBe(true);
     expect(labelText(tree)).toContain('05:00'); // frozen 5:00, independent of now
+  });
+});
+
+describe('MowTimerScreen - Before you mow card (D-113)', () => {
+  const card = (tree: ReactTestRenderer) => texts(tree).includes('BEFORE YOU MOW');
+  const alertButtons = () =>
+    ((Alert.alert as jest.Mock).mock.calls.at(-1)?.[2] ?? []) as {
+      text: string;
+      onPress?: () => void;
+    }[];
+  async function takePhoto(tree: ReactTestRenderer, picked: string) {
+    mockPickImage.mockResolvedValueOnce(picked);
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Take a before photo' }).props.onPress();
+    });
+  }
+
+  it('shows in Mowing and Paused, never in Ready', async () => {
+    const tree = await renderTimer();
+    expect(card(tree)).toBe(false);
+    press(tree, 'Start');
+    expect(card(tree)).toBe(true);
+    NOW = T0 + 60_000;
+    press(tree, 'Pause');
+    expect(card(tree)).toBe(true);
+    press(tree, 'Finish');
+    expect(card(tree)).toBe(false);
+  });
+
+  it('seeds the height of cut from the last mow at Start', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'm1', startedAt: T0 - 86_400_000, endedAt: T0, durationSeconds: 1, hocInches: 3.5 },
+    ]);
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    expect(timerStorage.saveTimerState).toHaveBeenCalledWith({
+      segments: [],
+      runningSince: T0,
+      hocInches: 3.5,
+    });
+    expect(tree.root.findByType(HocField).props.value).toBe(3.5);
+  });
+
+  it('Skip hides it for the rest of the mow, through Pause and Resume', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    press(tree, 'Skip');
+    expect(card(tree)).toBe(false);
+    expect(timerStorage.saveTimerState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ beforeSkipped: true }),
+    );
+    NOW = T0 + 60_000;
+    press(tree, 'Pause');
+    press(tree, 'Resume');
+    expect(card(tree)).toBe(false);
+  });
+
+  it('Skip survives a relaunch', async () => {
+    timerStorage.loadTimerState.mockResolvedValue({
+      segments: [],
+      runningSince: T0,
+      beforeSkipped: true,
+    });
+    const tree = await renderTimer();
+    expect(has(tree, 'Pause')).toBe(true);
+    expect(card(tree)).toBe(false);
+  });
+
+  it('stages the camera photo and carries it and the height of cut to Save mow', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    await takePhoto(tree, 'file:///tmp/cam.jpg');
+    expect(mockPickImage).toHaveBeenCalledWith('camera');
+    expect(mowRepository.stageBeforePhoto).toHaveBeenCalledWith('file:///tmp/cam.jpg');
+    expect(has(tree, 'Before photo')).toBe(true);
+    act(() => tree.root.findByType(HocField).props.onChange(3));
+    NOW = T0 + 1_800_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    expect(navigation.navigate).toHaveBeenCalledWith('SaveMow', {
+      draft: expect.objectContaining({
+        beforePhotoUri: 'file:///app/mow-photos/cam.jpg',
+        hocInches: 3,
+      }),
+    });
+  });
+
+  it('a cancelled camera stages nothing', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    await takePhoto(tree, undefined as never);
+    expect(mowRepository.stageBeforePhoto).not.toHaveBeenCalled();
+    expect(has(tree, 'Take a before photo')).toBe(true);
+  });
+
+  it('a failed stage shows Could not save photo and leaves the timer running', async () => {
+    mowRepository.stageBeforePhoto.mockRejectedValueOnce(new Error('disk'));
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    await takePhoto(tree, 'file:///tmp/cam.jpg');
+    expect(Alert.alert).toHaveBeenCalledWith('Could not save photo', 'Please try again.');
+    expect(has(tree, 'Take a before photo')).toBe(true);
+    expect(has(tree, 'Pause')).toBe(true);
+  });
+
+  it('Retake replaces the photo and deletes the old staged file', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    await takePhoto(tree, 'file:///tmp/one.jpg');
+    press(tree, 'Before photo');
+    expect((Alert.alert as jest.Mock).mock.calls.at(-1)?.[0]).toBe('Before photo');
+    expect(alertButtons().map((b) => b.text)).toEqual(['Retake', 'Remove', 'Cancel']);
+    mockPickImage.mockResolvedValueOnce('file:///tmp/two.jpg');
+    await act(async () => {
+      alertButtons().find((b) => b.text === 'Retake')!.onPress!();
+    });
+    expect(timerStorage.saveTimerState).toHaveBeenLastCalledWith(
+      expect.objectContaining({ beforePhotoUri: 'file:///app/mow-photos/two.jpg' }),
+    );
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith('file:///app/mow-photos/one.jpg');
+  });
+
+  it('Remove clears the photo and deletes the staged file', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    await takePhoto(tree, 'file:///tmp/one.jpg');
+    press(tree, 'Before photo');
+    await act(async () => {
+      alertButtons().find((b) => b.text === 'Remove')!.onPress!();
+    });
+    expect(has(tree, 'Take a before photo')).toBe(true);
+    expect(timerStorage.saveTimerState).toHaveBeenLastCalledWith({ segments: [], runningSince: T0 });
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith('file:///app/mow-photos/one.jpg');
+  });
+
+  it('a photo staged after the mow was finished elsewhere is deleted, not applied', async () => {
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    let resolvePick!: (uri: string) => void;
+    mockPickImage.mockReturnValueOnce(new Promise((r) => (resolvePick = r)));
+    act(() => {
+      tree.root.findByProps({ accessibilityLabel: 'Take a before photo' }).props.onPress();
+    });
+    act(() => publishTimerCleared()); // the banner's Finish while the camera is open
+    await act(async () => resolvePick('file:///tmp/late.jpg'));
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith('file:///app/mow-photos/late.jpg');
+    expect(timerStorage.saveTimerState).not.toHaveBeenCalledWith(
+      expect.objectContaining({ beforePhotoUri: expect.anything() }),
+    );
   });
 });

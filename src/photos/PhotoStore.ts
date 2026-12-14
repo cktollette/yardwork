@@ -23,4 +23,10 @@ export interface PhotoStore {
    * is a silent no-op — the same rule as deleting a missing mow id (D-027).
    */
   deleteFile(uri: string | undefined): Promise<void>;
+  /**
+   * Whether `uri` is already a file in this store (for example a Before photo
+   * staged while the mow was running, D-113), so it can be adopted as-is
+   * instead of copied and re-encoded a second time.
+   */
+  isStored(uri: string): boolean;
 }

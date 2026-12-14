@@ -34,6 +34,15 @@ export function publishTimerState(state: TimerState): void {
   emit();
 }
 
+/**
+ * The latest timer state, read at call time. For code that resumes after an
+ * await (the camera on the Before you mow card) and must not act on a stale
+ * render's copy.
+ */
+export function getInProgressTimerState(): TimerState {
+  return current.state;
+}
+
 /** Reset the store to idle: call on Finish. */
 export function publishTimerCleared(): void {
   current = { loaded: true, state: IDLE_TIMER };

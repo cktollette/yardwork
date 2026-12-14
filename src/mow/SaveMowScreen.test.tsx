@@ -4,7 +4,11 @@ import SaveMowScreen from './SaveMowScreen';
 import type { DraftMow } from './timer';
 
 jest.mock('./asyncStorageRepositories', () => ({
-  mowRepository: { listMows: jest.fn(), saveMow: jest.fn() },
+  mowRepository: {
+    listMows: jest.fn(),
+    saveMow: jest.fn(),
+    releaseStagedPhoto: jest.fn(async () => undefined),
+  },
   propertyRepository: { getOrCreateDefault: jest.fn() },
 }));
 
@@ -1150,5 +1154,84 @@ describe('SaveMowScreen - pre-emergent job', () => {
     await choosePre(t);
     await pressSavePre(t);
     expect(Alert.alert).toHaveBeenCalledWith('Could not save pre-emergent', 'Please try again.');
+  });
+});
+
+describe('SaveMowScreen - from the Before you mow card (D-113)', () => {
+  const STAGED = 'file:///app/mow-photos/staged.jpg';
+  const fromCard = (): DraftMow => ({ ...draft(1800), beforePhotoUri: STAGED, hocInches: 3 });
+  function savedPayload(): Record<string, unknown> {
+    return (mowRepository.saveMow as jest.Mock).mock.calls[0][0];
+  }
+
+  it('fills the Before tile and the height of cut, over the last mow prefill', async () => {
+    mowRepository.listMows.mockResolvedValue([{ id: 'm0', hocInches: 2.5 }]);
+    const tree = await renderSaveWith(fromCard());
+    expect(tree.root.findByType('PhotoSlots' as never).props.before).toBe(STAGED);
+    await pressSave(tree);
+    expect(savedPayload()).toEqual(
+      expect.objectContaining({ beforePhotoUri: STAGED, hocInches: 3 }),
+    );
+    // Adopted by the save: nothing to delete, now or on leaving.
+    act(() => tree.unmount());
+    expect(mowRepository.releaseStagedPhoto).not.toHaveBeenCalled();
+  });
+
+  it('a leaf cleanup drops the height of cut and keeps the Before photo', async () => {
+    const tree = await renderSaveWith(fromCard());
+    await act(async () => {
+      tree.root
+        .find(
+          (n) =>
+            n.props.accessibilityLabel === 'Job: Leaf cleanup' &&
+            n.props.accessibilityState !== undefined,
+        )
+        .props.onPress();
+    });
+    await act(async () => {
+      tree.root.findByProps({ label: 'Save leaf cleanup' }).props.onPress();
+    });
+    expect(savedPayload()).toEqual(
+      expect.objectContaining({ job: 'leaf_cleanup', beforePhotoUri: STAGED }),
+    );
+    expect('hocInches' in savedPayload()).toBe(false);
+  });
+
+  it('Discard deletes the staged photo', async () => {
+    const tree = await renderSaveWith(fromCard());
+    await act(async () => {
+      tree.root.findByProps({ label: 'Discard' }).props.onPress();
+    });
+    expect(navigation.goBack).toHaveBeenCalled();
+    act(() => tree.unmount()); // goBack unmounts the form
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith(STAGED);
+  });
+
+  it('a staged photo replaced on this form is deleted once the save lands', async () => {
+    const tree = await renderSaveWith(fromCard());
+    act(() => {
+      tree.root.findByType('PhotoSlots' as never).props.onChange('before', 'file:///tmp/other.jpg');
+    });
+    mowRepository.saveMow.mockImplementationOnce(async (input: object) => ({
+      ...input,
+      beforePhotoUri: 'file:///app/mow-photos/other.jpg',
+      id: 'mow-1',
+    }));
+    await pressSave(tree);
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith(STAGED);
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledTimes(1);
+    act(() => tree.unmount());
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed save keeps the staged photo for the retry', async () => {
+    mowRepository.saveMow.mockRejectedValueOnce(new Error('disk'));
+    const tree = await renderSaveWith(fromCard());
+    await pressSave(tree);
+    expect(mowRepository.releaseStagedPhoto).not.toHaveBeenCalled();
+    await pressSave(tree);
+    expect(mowRepository.saveMow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ beforePhotoUri: STAGED }),
+    );
   });
 });

@@ -32,6 +32,16 @@ export interface Segment {
 export interface TimerState {
   segments: Segment[];
   runningSince: number | null;
+  /**
+   * Before you mow card values (D-113), all optional. `beforePhotoUri` is a
+   * file already staged in the photo store (it survives a kill); `hocInches`
+   * is the height of cut set on the card; `beforeSkipped` hides the card for
+   * the rest of this mow. Carried through pause and resume, and into the
+   * draft at finalize.
+   */
+  beforePhotoUri?: string;
+  hocInches?: number;
+  beforeSkipped?: boolean;
 }
 
 /** The idle starting state (no timer). */
@@ -69,6 +79,7 @@ export function start(now: number): TimerState {
 export function pause(state: TimerState, now: number): TimerState {
   if (state.runningSince === null) return state;
   return {
+    ...state,
     segments: [...state.segments, { startedAt: state.runningSince, endedAt: now }],
     runningSince: null,
   };
@@ -77,7 +88,7 @@ export function pause(state: TimerState, now: number): TimerState {
 /** Resume: open a new interval. No-op when already running. */
 export function resume(state: TimerState, now: number): TimerState {
   if (state.runningSince !== null) return state;
-  return { segments: state.segments, runningSince: now };
+  return { ...state, segments: state.segments, runningSince: now };
 }
 
 /**
@@ -90,7 +101,18 @@ export function finalize(state: TimerState, now: number): DraftMow {
     state.runningSince !== null
       ? [...state.segments, { startedAt: state.runningSince, endedAt: now }]
       : state.segments;
-  return buildDraftFromSegments(finalSegments);
+  return { ...buildDraftFromSegments(finalSegments), ...beforeFields(state) };
+}
+
+/** The Before you mow values a draft carries (the photo and the height of cut). */
+export function beforeFields(state: {
+  beforePhotoUri?: string;
+  hocInches?: number;
+}): Pick<DraftMow, 'beforePhotoUri' | 'hocInches'> {
+  return {
+    ...(state.beforePhotoUri ? { beforePhotoUri: state.beforePhotoUri } : {}),
+    ...(state.hocInches != null ? { hocInches: state.hocInches } : {}),
+  };
 }
 
 /**

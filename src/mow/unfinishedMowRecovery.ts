@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { Alert } from 'react-native';
+import { mowRepository } from './asyncStorageRepositories';
 import { formatMowDate } from './format';
 import type { DraftMow } from './timer';
 import {
@@ -7,6 +8,7 @@ import {
   loadTimerState,
   loadUnrecoverableRaw,
   salvageDraft,
+  salvageStagedPhoto,
 } from './timerStorage';
 
 /**
@@ -31,7 +33,8 @@ export const RECOVERY_DISMISS_LABEL = 'Dismiss';
  * start time, and duration can be corrected there). A record exists
  * only if the user taps Save there; abandoning SaveMow leaves the store untouched.
  * Both "Yes" and "Dismiss" clear the quarantine slot, so nothing is written on
- * dismiss and the prompt never returns.
+ * dismiss and the prompt never returns. A staged Before photo (D-113) rides
+ * the draft into SaveMow on "Yes" and is deleted on "Dismiss".
  *
  * The prompt shows at most once per app session (a ref guards re-renders).
  * `openSaveMow` is passed in so this hook stays free of navigation typing and is
@@ -70,6 +73,10 @@ export function useUnfinishedMowRecovery(openSaveMow: (draft: DraftMow) => void)
           style: 'cancel',
           onPress: () => {
             void clearUnrecoverable();
+            // A Before photo staged for this mow (D-113) has no other owner.
+            mowRepository.releaseStagedPhoto(salvageStagedPhoto(raw)).catch((e: unknown) => {
+              if (__DEV__) console.warn(`[mow] could not delete a staged photo: ${String(e)}`);
+            });
           },
         },
         {

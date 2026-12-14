@@ -14,6 +14,11 @@ jest.mock('./timerStorage', () => ({
   loadUnrecoverableRaw: jest.fn(),
   clearUnrecoverable: jest.fn(),
   salvageDraft: jest.fn(),
+  salvageStagedPhoto: jest.fn(),
+}));
+
+jest.mock('./asyncStorageRepositories', () => ({
+  mowRepository: { releaseStagedPhoto: jest.fn(async () => undefined) },
 }));
 
 import {
@@ -21,7 +26,9 @@ import {
   loadTimerState,
   loadUnrecoverableRaw,
   salvageDraft,
+  salvageStagedPhoto,
 } from './timerStorage';
+import { mowRepository } from './asyncStorageRepositories';
 
 const loadState = loadTimerState as jest.Mock;
 const loadRaw = loadUnrecoverableRaw as jest.Mock;
@@ -118,4 +125,20 @@ it('Dismiss clears the slot and routes nowhere', async () => {
 
   expect(clearRaw).toHaveBeenCalled();
   expect(open).not.toHaveBeenCalled();
+});
+
+it('Dismiss deletes a staged Before photo', async () => {
+  const staged = 'file:///app/mow-photos/staged.jpg';
+  loadRaw.mockResolvedValue('{"segments":"x"}');
+  salvage.mockReturnValue({ ...DRAFT, beforePhotoUri: staged });
+  (salvageStagedPhoto as jest.Mock).mockReturnValue(staged);
+  const release = mowRepository.releaseStagedPhoto as jest.Mock;
+  release.mockClear();
+  await mountHook();
+
+  const dismiss = alertButtons().find((b) => b.text === RECOVERY_DISMISS_LABEL)!;
+  await act(async () => {
+    dismiss.onPress?.();
+  });
+  expect(release).toHaveBeenCalledWith(staged);
 });

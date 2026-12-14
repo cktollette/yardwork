@@ -79,12 +79,9 @@ queued build 22 at `d4fe37e` (build 21 plus late wearable activity; its `build:l
 so it built without comparing commits); the late smoke run failed, the hand run at 11:43 passed. Both were dispatched by hand (builds 20 and 21, smoke run green).
 Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again.
 
-10. Before you mow card: on the Mow tab while the timer runs, ask for a Before photo and the
-   height of cut, so the mow carries them to Save mow (backlog row "Add prompt to take before
-   pic and put in HOC before too", Prove, v1, S). Spec: `docs/design/redesign.md`, Mow
-   (record), "Before you mow card" (D-113): layout, the camera-only tile, `Skip`, staging the
-   photo through the mow repository so it survives a kill, timer envelope v3, states, tests.
-   Flip the Notion backlog row to Shipped when it merges.
+10. Before you mow card: SHIPPED 2026-12-14 (D-113, backlog row "Add prompt to take before pic
+   and put in HOC before too", Prove, v1, S; see Merged since build 21). RISKY UI CHANGE: flag
+   it first in the digest. Next refill comes from the Notion backlog.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -97,7 +94,23 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 21. Late wearable activity is in build 22 (queued 2026-12-13 at `d4fe37e`);
-the photo store chore is NOT in a TestFlight build yet (next build Saturday 2026-12-19):
+the photo store chore and the Before you mow card are NOT in a TestFlight build yet (next build
+Saturday 2026-12-19):
+
+- Before you mow card (D-113). RISKY UI CHANGE, look at it first. While a timed mow runs or is
+  paused, the Mow tab shows a card under the clock: `BEFORE YOU MOW` with `Skip`, a camera-only
+  Before tile (72 pt, 56 pt on a phone shorter than 700 pt) and the height of cut stepper,
+  prefilled from the last mow. The photo is copied into the photo store the moment it is taken,
+  so it survives a kill; Save mow opens with that photo in its Before tile and that height of
+  cut. `Skip` hides the card for the rest of the mow (also after a relaunch). Discard, Retake,
+  Remove, and dismissing an unrecoverable timer delete the staged file. Timer state is now
+  envelope v3 (additive, chain-tested from v1). No native change. Known limit: a height of cut
+  cleared on the card falls back to the last mow's on Save mow. Verified by types, unit tests,
+  CI, and an independent review. Never run on a phone. Check on device: on the smallest phone
+  you have, start a mow and see that the card and the 112 pt `Pause` fit above the tab bar; take
+  a Before photo and confirm the camera returns to a running timer; set the height of cut,
+  Pause, Finish, and see both on Save mow; start another mow, take a photo, force-quit, reopen:
+  the photo is still on the card.
 
 - Photo store on the current Expo APIs (chore #43). NO UI CHANGE. Saving a mow photo still
   downscales it to 1600 px, re-encodes it as JPEG 0.7 (EXIF and GPS stripped), and moves it into

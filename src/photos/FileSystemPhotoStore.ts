@@ -19,7 +19,16 @@ const QUALITY = 0.7;
 /** App-owned subdirectory under the document dir. */
 const SUBDIR = 'mow-photos';
 
+function storeDir(): Directory {
+  return new Directory(Paths.document, SUBDIR);
+}
+
 export class FileSystemPhotoStore implements PhotoStore {
+  isStored(uri: string): boolean {
+    const dir = storeDir().uri;
+    return uri.startsWith(dir) && uri.length > dir.length && !uri.includes('..');
+  }
+
   async copyIntoStore(sourceUri: string): Promise<string> {
     // Re-encode: downscale + JPEG compress. The re-encode also STRIPS EXIF,
     // including the GPS tags a camera stamps on a home photo (D-057) - the
@@ -37,7 +46,7 @@ export class FileSystemPhotoStore implements PhotoStore {
       context.release();
     }
     // mkdir -p semantics: no throw when the directory already exists.
-    const dir = new Directory(Paths.document, SUBDIR);
+    const dir = storeDir();
     dir.create({ intermediates: true, idempotent: true });
     const dest = new File(dir, `${generateId()}.jpg`);
     // `move` is async in this version (the folder and file calls above are
