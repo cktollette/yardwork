@@ -29,7 +29,9 @@ export interface DailyTemperatureService {
   /**
    * Daily highs and lows for a coordinate, oldest first, or `null` when no
    * reading is available (non-200, timeout, network error, malformed body).
-   * A day the provider has no value for is left out rather than guessed.
+   * A day the provider has no value for is left out rather than guessed, so
+   * a caller that sums over a span must check the dates run without a gap
+   * (and gate or count the missing days) before trusting the sum.
    * Never throws: callers treat `null` as "no data" and show their gate.
    */
   getDailyTemperatures(

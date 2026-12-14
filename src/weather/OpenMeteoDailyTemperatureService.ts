@@ -3,7 +3,7 @@ import type {
   DailyTemperatureRange,
   DailyTemperatureService,
 } from './DailyTemperatureService';
-import { coarseCoordinate } from './OpenWeatherService';
+import { coarseCoordinate } from './coarseCoordinate';
 
 /**
  * Open-Meteo-backed DailyTemperatureService.
@@ -11,7 +11,9 @@ import { coarseCoordinate } from './OpenWeatherService';
  * The ONLY place Open-Meteo's request and response shape appear. No API key.
  * The free tier is non-commercial (its terms name evaluation and prototyping
  * as free use), so it carries TestFlight; a paid plan is needed before an App
- * Store launch (docs/now.md, App track item 11). Every failure collapses to
+ * Store launch (docs/now.md, App track item 11); the paid plan uses another
+ * host (`customer-api.open-meteo.com`) and an `apikey` parameter, so the
+ * endpoint and key handling change then. Every failure collapses to
  * `null`, and the coordinate is rounded to about 1 km before it is sent, as
  * for current weather (#94).
  */
@@ -43,6 +45,8 @@ const isTemp = (v: unknown): v is number => typeof v === 'number' && Number.isFi
  * Parse the `daily` block into days, oldest first, or null when the block is
  * malformed. A day with a missing or non-numeric high or low, or a malformed
  * date, is dropped (and dev-logged); a high below its low is dropped too.
+ * Days asked for with none usable is null (no data), never an empty list
+ * that a sum would read as no growth.
  */
 export function parseDailyTemperatures(data: unknown): DailyTemperature[] | null {
   if (typeof data !== 'object' || data === null) return null;
@@ -72,6 +76,7 @@ export function parseDailyTemperatures(data: unknown): DailyTemperature[] | null
     days.push({ date, highF, lowF });
   });
   if (dropped > 0) warn(`dropped ${dropped} day(s) with no usable high and low`);
+  if (time.length > 0 && days.length === 0) return null;
   return days.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
 }
 

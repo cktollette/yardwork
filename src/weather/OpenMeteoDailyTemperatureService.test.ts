@@ -125,6 +125,7 @@ describe('OpenMeteoDailyTemperatureService', () => {
     globalThis.fetch = jest.fn().mockRejectedValue(new TypeError('Network request failed'));
     const service = new OpenMeteoDailyTemperatureService();
     expect(await service.getDailyTemperatures(33, -96, { pastDays: 1, forecastDays: 1 })).toBeNull();
+    expect(console.warn).toHaveBeenLastCalledWith(expect.stringContaining('Network request failed'));
 
     mockFetch({
       ok: true,
@@ -133,6 +134,21 @@ describe('OpenMeteoDailyTemperatureService', () => {
       },
     });
     expect(await service.getDailyTemperatures(33, -96, { pastDays: 1, forecastDays: 1 })).toBeNull();
+    expect(console.warn).toHaveBeenLastCalledWith(expect.stringContaining('Unexpected token'));
+  });
+
+  it('a 200 with no usable day is null (no data), not an empty list', async () => {
+    mockFetch({
+      ok: true,
+      json: async () =>
+        okBody({ temperature_2m_max: [null, null, null], temperature_2m_min: [40, 41, 42] }),
+    });
+    const days = await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33, -96, {
+      pastDays: 2,
+      forecastDays: 1,
+    });
+    expect(days).toBeNull();
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('malformed'));
   });
 
   it('times out a hung request and returns null', async () => {

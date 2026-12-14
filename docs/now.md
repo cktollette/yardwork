@@ -101,10 +101,10 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
      simpler alternative. Pick one in the spec; grass type already lives on the lawn.
    - Built ahead of the spec (2026-12-14, D-114), because both models need it: a
      `DailyTemperatureService` (`src/weather/`) that returns each local day's high and low at
-     the lawn, from up to 92 days back to 16 ahead, from Open-Meteo, with the coordinate rounded
-     to about 1 km. Nothing calls it yet, so no request leaves the device. When a screen starts
-     calling it, the same PR must add Open-Meteo to the third parties in `site/privacy.html` and
-     `site/trust.html` (design track, asked below).
+     the lawn, from up to 92 days back through 15 days ahead (16 including today), from
+     Open-Meteo, with the coordinate rounded to about 1 km. Nothing calls it yet, so no request
+     leaves the device. A screen that calls it does not merge until the design track has added
+     Open-Meteo to `site/privacy.html` and `site/trust.html` (asked below).
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
