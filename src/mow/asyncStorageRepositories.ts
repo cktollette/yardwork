@@ -261,7 +261,13 @@ class AsyncStorageMowRepository implements MowRepository {
   async releaseStagedPhoto(uri: string | undefined): Promise<void> {
     // Only a file this store staged is ours to delete; anything else is left alone.
     if (!uri || !photoStore.isStored(uri)) return;
-    await photoStore.deleteFile(uri);
+    // Queued behind any save in flight, and never a file a saved mow points at:
+    // a staged photo that a save already adopted belongs to that mow now.
+    await this.enqueue(async () => {
+      const mows = await readArray<Mow>(MOWS_KEY);
+      if (mows.some((m) => m.beforePhotoUri === uri || m.afterPhotoUri === uri)) return;
+      await photoStore.deleteFile(uri);
+    });
   }
 
   async attachActivityIfMissing(id: string, activity: Activity): Promise<boolean> {

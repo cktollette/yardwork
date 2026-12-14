@@ -221,9 +221,19 @@ export default function MowTimerScreen({ navigation }: Props) {
   const handleHocChange = (value: number | undefined) => {
     const current = getInProgressTimerState();
     if (isIdle(current)) return;
-    const { hocInches: _drop, ...rest } = current;
-    apply(value === undefined ? rest : { ...rest, hocInches: value });
+    // Cleared is kept as null so Save mow opens unset, not on the last mow's.
+    apply({ ...current, hocInches: value ?? null });
   };
+  // A Start tapped before the last mows were read seeds nothing; fill the
+  // card's height of cut once they arrive, unless it was set or cleared since.
+  const lastHoc = mostRecentHoc(lastMows.data ?? []);
+  useEffect(() => {
+    if (lastHoc === undefined) return;
+    const current = getInProgressTimerState();
+    if (isIdle(current) || current.hocInches !== undefined) return;
+    apply({ ...current, hocInches: lastHoc });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lastHoc]);
   const handleSkipBefore = () => applyBefore({ beforeSkipped: true });
 
   const handleFinish = () => {
@@ -232,7 +242,9 @@ export default function MowTimerScreen({ navigation }: Props) {
     // Finishing is safe while paused (no open interval to close).
     const draft = finalize(timer, Date.now());
     publishTimerCleared();
-    void clearTimerState();
+    clearTimerState().catch((e: unknown) => {
+      if (__DEV__) console.warn(`[mow] could not clear the finished timer: ${String(e)}`);
+    });
     navigation.navigate('SaveMow', { draft });
   };
 
@@ -281,7 +293,7 @@ export default function MowTimerScreen({ navigation }: Props) {
         {!idle && !timer.beforeSkipped && (
           <BeforeYouMowCard
             photoUri={timer.beforePhotoUri}
-            hocInches={timer.hocInches}
+            hocInches={timer.hocInches ?? undefined}
             onTakePhoto={() => void takeBeforePhoto()}
             onPhotoOptions={handleBeforePhotoOptions}
             onHocChange={handleHocChange}

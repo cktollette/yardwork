@@ -19,8 +19,11 @@ export interface DraftMow {
    * staged in the photo store. Save mow adopts it or releases it.
    */
   beforePhotoUri?: string;
-  /** Height of cut set on the Before you mow card; replaces Save mow's prefill. */
-  hocInches?: number;
+  /**
+   * Height of cut set on the Before you mow card; replaces Save mow's prefill.
+   * null: cleared on the card, so Save mow opens with it unset.
+   */
+  hocInches?: number | null;
 }
 
 /**

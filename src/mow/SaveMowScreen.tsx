@@ -60,7 +60,9 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   const [timeField, setTimeField] = useState(initialWhen.timeField);
   const [minutesField, setMinutesField] = useState(initialWhen.minutesField);
   const [notes, setNotes] = useState('');
-  const [hocInches, setHocInches] = useState<number | undefined>(draft.hocInches);
+  const [hocInches, setHocInches] = useState<number | undefined>(
+    draft.hocInches ?? undefined,
+  );
   // Clippings bags starts UNSET and never auto-fills (bags are the exception per
   // mow, not the norm). `bagsSeed` (derived below) is the last-entered count so
   // the "Add bags" affordance can seed-on-tap; the field stays undefined until
@@ -89,14 +91,21 @@ export default function SaveMowScreen({ navigation, route }: Props) {
   // no file is left behind in the store.
   const stagedRef = useRef(draft.beforePhotoUri);
   const settledRef = useRef(false);
+  const unmountedRef = useRef(false);
+  const releaseStaged = useCallback(() => {
+    if (!stagedRef.current) return;
+    mowRepository.releaseStagedPhoto(stagedRef.current).catch((e: unknown) => {
+      if (__DEV__) console.warn(`[save-mow] could not delete a staged photo: ${String(e)}`);
+    });
+  }, []);
   useEffect(
     () => () => {
-      if (settledRef.current || !stagedRef.current) return;
-      mowRepository.releaseStagedPhoto(stagedRef.current).catch((e: unknown) => {
-        if (__DEV__) console.warn(`[save-mow] could not delete a staged photo: ${String(e)}`);
-      });
+      unmountedRef.current = true;
+      // A save still in flight (a swipe back mid-save) settles it itself.
+      if (settledRef.current || savingRef.current) return;
+      releaseStaged();
     },
-    [],
+    [releaseStaged],
   );
   const [afterPhotoUri, setAfterPhotoUri] = useState<string | undefined>(undefined);
   // Lawn zones + the coverage selection (all selected by default = whole lawn).
@@ -126,7 +135,10 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       ([mows, property]) => {
         if (!active) return;
         // A height of cut set on the Before you mow card wins over the last mow's.
-        setHocInches(draft.hocInches ?? mostRecentHoc(mows));
+        // Cleared there (null) stays unset.
+        setHocInches(
+          draft.hocInches === null ? undefined : (draft.hocInches ?? mostRecentHoc(mows)),
+        );
         setHistory(mows);
         setToolTypes(mostRecentToolTypes(mows) ?? []);
         // Every zone selected by default = whole lawn (collapses to absent on save).
@@ -228,11 +240,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         // Saved: the staged Before photo is adopted, or (replaced or removed
         // on this form) no longer needed.
         settledRef.current = true;
-        if (stagedRef.current && saved.beforePhotoUri !== stagedRef.current) {
-          mowRepository.releaseStagedPhoto(stagedRef.current).catch((e: unknown) => {
-            if (__DEV__) console.warn(`[save-mow] could not delete a staged photo: ${String(e)}`);
-          });
-        }
+        if (saved.beforePhotoUri !== stagedRef.current) releaseStaged();
 
         // Best-effort provenance captures, fire-and-forget: the save is already
         // durable above. Deliberately NOT awaited: no capture failure may block,
@@ -252,6 +260,11 @@ export default function SaveMowScreen({ navigation, route }: Props) {
         navigation.replace('MowSaved', { mowId: saved.id });
       } catch {
         savingRef.current = false;
+        // The form was left while this save ran: nobody will retry it.
+        if (unmountedRef.current) {
+          releaseStaged();
+          return;
+        }
         setSaving(false);
         Alert.alert(`Could not save ${noun}`, 'Please try again.');
       }
@@ -272,6 +285,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
       afterPhotoUri,
       manual,
       navigation,
+      releaseStaged,
     ],
   );
 

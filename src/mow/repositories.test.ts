@@ -74,6 +74,14 @@ describe('MowRepository - staged Before photo (D-113)', () => {
     expect(photoStore.deleteFile).toHaveBeenCalledWith('file:///app/mow-photos/copied-after.jpg');
   });
 
+  it('never releases a staged photo a saved mow already adopted', async () => {
+    const staged = 'file:///app/mow-photos/staged.jpg';
+    await mowRepository.saveMow(makeNewMow({ beforePhotoUri: staged }));
+    jest.clearAllMocks();
+    await mowRepository.releaseStagedPhoto(staged);
+    expect(photoStore.deleteFile).not.toHaveBeenCalled();
+  });
+
   it('releases only files in the store', async () => {
     await mowRepository.releaseStagedPhoto('file:///app/mow-photos/staged.jpg');
     await mowRepository.releaseStagedPhoto('file:///tmp/picker.jpg');

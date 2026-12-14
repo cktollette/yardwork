@@ -184,7 +184,8 @@ type BeforeValues = Pick<TimerState, 'beforePhotoUri' | 'hocInches' | 'beforeSki
 
 /**
  * Keep each Before you mow field only when it is well formed: a non-empty
- * `file:` URI, a finite height of cut in the stepper's range, a boolean. A bad
+ * `file:` URI, a finite height of cut in the stepper's range (or null for
+ * cleared), a boolean. A bad
  * one is dropped (and dev-logged when `log`), the rest of the state is kept.
  */
 function sanitizeBeforeFields(s: Record<string, unknown>, log: boolean): BeforeValues {
@@ -196,7 +197,9 @@ function sanitizeBeforeFields(s: Record<string, unknown>, log: boolean): BeforeV
     } else if (log) devLog('dropped a malformed beforePhotoUri');
   }
   if (hocInches !== undefined) {
-    if (
+    if (hocInches === null) {
+      out.hocInches = null; // cleared on the card
+    } else if (
       typeof hocInches === 'number' &&
       Number.isFinite(hocInches) &&
       hocInches >= HOC_MIN &&

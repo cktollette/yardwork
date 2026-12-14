@@ -35,12 +35,13 @@ export interface TimerState {
   /**
    * Before you mow card values (D-113), all optional. `beforePhotoUri` is a
    * file already staged in the photo store (it survives a kill); `hocInches`
-   * is the height of cut set on the card; `beforeSkipped` hides the card for
+   * is the height of cut set on the card (null: cleared there, so Save mow
+   * opens unset instead of on the last mow's); `beforeSkipped` hides the card for
    * the rest of this mow. Carried through pause and resume, and into the
    * draft at finalize.
    */
   beforePhotoUri?: string;
-  hocInches?: number;
+  hocInches?: number | null;
   beforeSkipped?: boolean;
 }
 
@@ -107,11 +108,11 @@ export function finalize(state: TimerState, now: number): DraftMow {
 /** The Before you mow values a draft carries (the photo and the height of cut). */
 export function beforeFields(state: {
   beforePhotoUri?: string;
-  hocInches?: number;
+  hocInches?: number | null;
 }): Pick<DraftMow, 'beforePhotoUri' | 'hocInches'> {
   return {
     ...(state.beforePhotoUri ? { beforePhotoUri: state.beforePhotoUri } : {}),
-    ...(state.hocInches != null ? { hocInches: state.hocInches } : {}),
+    ...(state.hocInches !== undefined ? { hocInches: state.hocInches } : {}),
   };
 }
 

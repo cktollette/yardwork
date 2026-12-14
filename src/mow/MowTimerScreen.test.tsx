@@ -55,7 +55,7 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('./timerStorage', () => ({
   loadTimerState: jest.fn(),
   saveTimerState: jest.fn(),
-  clearTimerState: jest.fn(),
+  clearTimerState: jest.fn(async () => undefined),
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -674,5 +674,35 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
     expect(timerStorage.saveTimerState).not.toHaveBeenCalledWith(
       expect.objectContaining({ beforePhotoUri: expect.anything() }),
     );
+  });
+
+  it('a height of cut cleared on the card reaches Save mow as cleared (null)', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'm1', startedAt: T0 - 86_400_000, endedAt: T0, durationSeconds: 1, hocInches: 3.5 },
+    ]);
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    act(() => tree.root.findByType(HocField).props.onChange(undefined));
+    expect(tree.root.findByType(HocField).props.value).toBeUndefined();
+    NOW = T0 + 1_800_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    expect(navigation.navigate).toHaveBeenCalledWith('SaveMow', {
+      draft: expect.objectContaining({ hocInches: null }),
+    });
+  });
+
+  it('a Start before the last mows load gets the height of cut once they arrive', async () => {
+    let resolveMows!: (mows: unknown[]) => void;
+    mowRepository.listMows.mockReturnValue(new Promise((r) => (resolveMows = r)));
+    const tree = await renderTimer();
+    press(tree, 'Start');
+    expect(tree.root.findByType(HocField).props.value).toBeUndefined();
+    await act(async () =>
+      resolveMows([
+        { id: 'm1', startedAt: T0 - 86_400_000, endedAt: T0, durationSeconds: 1, hocInches: 2.75 },
+      ]),
+    );
+    expect(tree.root.findByType(HocField).props.value).toBe(2.75);
   });
 });

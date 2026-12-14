@@ -104,9 +104,10 @@ Saturday 2026-12-19):
   so it survives a kill; Save mow opens with that photo in its Before tile and that height of
   cut. `Skip` hides the card for the rest of the mow (also after a relaunch). Discard, Retake,
   Remove, and dismissing an unrecoverable timer delete the staged file. Timer state is now
-  envelope v3 (additive, chain-tested from v1). No native change. Known limit: a height of cut
-  cleared on the card falls back to the last mow's on Save mow. Verified by types, unit tests,
-  CI, and an independent review. Never run on a phone. Check on device: on the smallest phone
+  envelope v3 (additive, chain-tested from v1). A height of cut cleared on the card stays
+  unset on Save mow. A staged photo is never deleted while a save that uses it is running (a
+  swipe back mid-save), nor once a saved mow points at it. No native change. Verified by types,
+  unit tests, CI, and an independent review (its findings fixed). Never run on a phone. Check on device: on the smallest phone
   you have, start a mow and see that the card and the 112 pt `Pause` fit above the tab bar; take
   a Before photo and confirm the camera returns to a running timer; set the height of cut,
   Pause, Finish, and see both on Save mow; start another mow, take a photo, force-quit, reopen:

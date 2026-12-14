@@ -72,6 +72,11 @@ describe('timer blob migration chain (oldest device shape -> current)', () => {
     expect(restored?.hocInches).toBe(3.25);
   });
 
+  it('a height of cut cleared on the card (null) survives a reload', async () => {
+    await saveTimerState({ ...start(T0), hocInches: null });
+    expect(await loadTimerState()).toEqual({ segments: [], runningSince: T0, hocInches: null });
+  });
+
   it('a malformed Before you mow field is dropped, the timer is kept', async () => {
     const bad = {
       ...start(T0),

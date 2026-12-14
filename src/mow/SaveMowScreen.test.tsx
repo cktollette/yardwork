@@ -1234,4 +1234,45 @@ describe('SaveMowScreen - from the Before you mow card (D-113)', () => {
       expect.objectContaining({ beforePhotoUri: STAGED }),
     );
   });
+
+  it('a height of cut cleared on the card opens unset, not on the last mow', async () => {
+    mowRepository.listMows.mockResolvedValue([{ id: 'm0', hocInches: 2.5 }]);
+    const tree = await renderSaveWith({ ...draft(1800), hocInches: null });
+    await pressSave(tree);
+    expect('hocInches' in savedPayload()).toBe(false);
+  });
+
+  it('leaving by back without Discard deletes the staged photo', async () => {
+    const tree = await renderSaveWith(fromCard());
+    act(() => tree.unmount());
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith(STAGED);
+  });
+
+  it('leaving mid-save never deletes the photo the save is writing', async () => {
+    let finish!: () => void;
+    mowRepository.saveMow.mockImplementationOnce(
+      (input: object) =>
+        new Promise((r) => (finish = () => r({ ...input, id: 'mow-1' }))),
+    );
+    const tree = await renderSaveWith(fromCard());
+    await pressSave(tree);
+    act(() => tree.unmount()); // swipe back while the write runs
+    expect(mowRepository.releaseStagedPhoto).not.toHaveBeenCalled();
+    await act(async () => finish());
+    expect(mowRepository.releaseStagedPhoto).not.toHaveBeenCalled();
+  });
+
+  it('a save that fails after the form was left deletes the staged photo', async () => {
+    let fail!: () => void;
+    mowRepository.saveMow.mockImplementationOnce(
+      () => new Promise((_r, reject) => (fail = () => reject(new Error('disk')))),
+    );
+    const tree = await renderSaveWith(fromCard());
+    await pressSave(tree);
+    act(() => tree.unmount());
+    await act(async () => fail());
+    expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith(STAGED);
+    expect(Alert.alert).not.toHaveBeenCalled();
+  });
 });
+
