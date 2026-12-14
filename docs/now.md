@@ -668,8 +668,17 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Recommended adds (for the digest)
 
-- (empty) Kent approved all four from the 2026-12-07 digest the same day; they are App track
-  items 2 to 5.
+- Monthly Yard Report (Guide, v1, M). Kent asked 2026-12-14, modeled on TheGrint's round report
+  email; Notion row added as Idea. Why: a monthly nudge that compares the user to their own usual
+  pulls the one metric directly. Shape: an in-app card on Home on the 1st plus one local
+  notification, no email (no accounts or backend). Only for months with 2+ mows, so Dec to Mar is
+  skipped (Season Recap covers winter); first report early April. Five sections, all from data
+  on the device: mows and days between vs your usual; longest gap against the 1/3 rule at your
+  HOC (growth since last mow once App track item 11 ships); clipping bags after short vs long
+  gaps (gated); biggest HOC drop as a scalping flag; last 8 weeks plus season so far. Not in v1:
+  peer benchmarks (backend) and email. Interpretation is Pro, ungated until Pro exists (D-103).
+  On Kent's yes: design track specs it, app track builds it after item 11, in TestFlight by
+  mid-March.
 
 ## Proposed cuts (for the digest)
 
