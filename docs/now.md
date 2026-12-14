@@ -79,6 +79,13 @@ queued build 22 at `d4fe37e` (build 21 plus late wearable activity; its `build:l
 so it built without comparing commits); the late smoke run failed, the hand run at 11:43 passed. Both were dispatched by hand (builds 20 and 21, smoke run green).
 Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again.
 
+10. Before you mow card: on the Mow tab while the timer runs, ask for a Before photo and the
+   height of cut, so the mow carries them to Save mow (backlog row "Add prompt to take before
+   pic and put in HOC before too", Prove, v1, S). Spec: `docs/design/redesign.md`, Mow
+   (record), "Before you mow card" (D-113): layout, the camera-only tile, `Skip`, staging the
+   photo through the mow repository so it survives a kill, timer envelope v3, states, tests.
+   Flip the Notion backlog row to Shipped when it merges.
+
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
 confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
@@ -607,14 +614,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 2. Site screenshots come from the `smoke-screenshots` branch (refreshed by every smoke run).
    The dev client draws a floating gear button top right; the site copies have it painted out
    (ground and card corner redrawn, nothing else touched). Refresh the four `site/shot-*.png`
-   and `og.png` when a screen on them changes visibly. Better: have the smoke flow hide the
-   dev menu button so no edit is needed (App track item below).
-3. From the app track, 2026-12-13: the app track list is empty and the next backlog row it
-   would build is "Add prompt to take before pic and put in HOC before too" (Prove, v1, S): when
-   a mow starts, nudge a Before photo and the height of cut so Mow saved and the share card have
-   them. It needs a spec (where the prompt sits on the Mow tab, skip behavior, copy). Spec it in
-   `docs/design/` and add it to the app track list; delete this note then.
-4. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
+   and `og.png` when a screen on them changes visibly. Since #145 the smoke flow
+   hides that button, so captures from runs after 2026-12-13 need no edit.
+3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 

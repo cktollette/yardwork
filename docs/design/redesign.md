@@ -4,6 +4,8 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-14 (design track): the Before you mow card on the Mow tab (D-113).
+
 Amended 2026-12-12 (design track): local-time weeks (D-109) and the dormant-season streak rule
 (D-110) as built on 2026-12-11; the usage data switch shipped as specified (#138).
 
@@ -213,6 +215,64 @@ when live or paused), elapsed time at 88 bold, one sub line. Controls sit above 
 
 `Finish` opens Save mow. The first-mow sheet (59:492) keeps its three steps; step 3 now matches
 the button: `Tap Finish, then Save.` Button `Got it`.
+
+**Before you mow card** (specified 2026-12-14, D-113; backlog row "Add prompt to take before pic
+and put in HOC before too", Prove, v1, S). The moment to take a Before photo is when the mower
+starts, and nobody remembers it at Save. So the Mow tab asks then, without holding up the timer.
+
+- When: the Mowing and Paused states, from the moment `Start` is tapped, until `Finish` or
+  `Skip`. `Start` still starts the clock at once; nothing gates it. Not shown in Ready, and not
+  on `Log a past mow` (no timer there). Shown on every timed mow; there is no counter that stops
+  asking, because `Skip` is one tap.
+- Where: a Card, 24 under the sub line, full width minus screen padding, above the controls.
+  The clock block and the card are centered together in the space above the controls.
+- Layout, top to bottom: a row with the eyebrow `BEFORE YOU MOW` on the left and `Skip`
+  (Button/Text, 15 medium, `textSecondary`, 44 pt hit area) on the right; 12; a row with the
+  photo tile on the left and the height of cut on the right, vertically centered.
+- Photo tile: 72 x 72, radius 10. Empty: `background` fill, a `+` 22 in `textSecondary`, and
+  `Before` 12 medium under it; `accessibilityLabel` `Take a before photo`. Tapping opens the
+  camera straight away (no camera or library sheet: a Before photo is taken now; the library is
+  still on Save mow's tile). Filled: the photo, cover crop, with the white `Before` tag
+  bottom left; tapping it shows an Alert `Before photo` with `Retake`, `Remove`, `Cancel`.
+  Camera denied: the existing `Camera access needed` Alert from `PhotoSlots`.
+- Height of cut: the shared `HocField`, as on Save mow, prefilled with the most recent mow's
+  height of cut (`mostRecentHoc`), unset (`Set` pill) when no mow has one. The info button and
+  its guidance Alert come with it.
+- On a phone shorter than 700 pt the tile is 56 x 56. Nothing else changes.
+- `Skip` hides the card for the rest of this mow (it does not come back on Pause or relaunch).
+  Values already set are kept and still reach Save mow.
+
+What it carries to Save mow: the Before photo fills Save mow's `Before` tile, and the height of
+cut set here replaces the last-mow prefill. Both stay editable there. The job is picked at save,
+so a session saved as a leaf cleanup or pre-emergent drops the height of cut by the existing
+rule (its row is hidden) and keeps the Before photo. Nothing new appears on Mow saved or the
+share card; they show what they already show when a mow has these fields.
+
+Persistence (the mow can outlive the app): the in-progress timer state gains three optional
+fields, `beforePhotoUri` and `hocInches`, and `beforeSkipped`. Additive (timer envelope v3),
+tolerant reads (a malformed field is dropped and dev-logged), chain-tested from v1. A picker's
+temp file does not survive a kill, so the photo is copied into the photo store the moment it is
+taken, through the mow repository (D-057: screens never touch `PhotoStore`); add a repository
+method that stages a photo and one that releases it. Save adopts the staged file. `Discard`, a
+`Retake`, a `Remove`, and a dropped or unrecoverable timer each delete it, so no file is left
+behind. Unfinished-mow recovery carries both values into its prefilled form.
+
+| State | Card |
+|---|---|
+| Ready | none |
+| Mowing or Paused, not skipped | the card with the tile and height of cut |
+| Photo taken | tile shows the photo; card stays (it is the only content besides the clock) |
+| Skipped | none for the rest of this mow; values set before `Skip` are kept |
+| Staging the photo fails | Alert `Could not save photo` / `Please try again.`; tile stays empty, timer unaffected |
+| Timer state write fails | as today (dev-logged); the values live in memory until Finish |
+
+Tests: the card shows in Mowing and Paused and never in Ready; `Skip` survives Pause and a
+relaunch; the staged photo and height of cut arrive in Save mow; a leaf cleanup save drops the
+height of cut and keeps the photo; Discard, Retake, Remove and a dropped timer delete the staged
+file; timer envelope chain v1 to v3.
+
+Look at it on a real phone first: the card and the 112 pt `Pause` circle on a small phone
+above the tab bar, and the camera coming back to a running timer.
 
 ### Save mow (54:115)
 
