@@ -161,3 +161,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   no daemon, nothing persisted, never prompts for Health access. Alternatives rejected: a
   background fetch task (native change and battery cost for a cosmetic field); persisting a
   per-mow retry count (a storage change for little gain). Reversible: cheap.
+- **D-113** (2026-12-14): Before photo and height of cut are asked for on the Mow tab while the
+  timer runs (a card under the clock with a camera-only tile, the shared HOC stepper, and
+  `Skip`), never as a sheet before `Start`. Alternative rejected: a pre-start sheet, which delays
+  the clock and adds a tap to every mow. The photo is staged in the photo store at once so it
+  survives a kill. Reversible: cheap.
