@@ -33,6 +33,21 @@ function flatDays(meanF: number, from = 92, ahead = 15): DailyTemperature[] {
   return days;
 }
 
+/** Days whose mean F is chosen per offset from today (n < 0 is past). */
+function meanDays(meanAt: (n: number) => number, from = 92, ahead = 15): DailyTemperature[] {
+  const days: DailyTemperature[] = [];
+  for (let n = -from; n <= ahead; n++) {
+    const meanF = meanAt(n);
+    days.push({ date: addDays(TODAY, n), highF: meanF + 10, lowF: meanF - 10 });
+  }
+  return days;
+}
+
+/** Cool-season mean F giving a growth potential of `gp` (warm side of the optimum). */
+const coolMeanFor = (gp: number) => (20 + 5.5 * Math.sqrt(-2 * Math.log(gp))) * (9 / 5) + 32;
+/** A day of no growth at all. */
+const FROZEN = -20;
+
 const COOL_LAWN = [{ areaSqFt: 5000, grassType: 'Fescue' }];
 
 describe('growthPotential', () => {
@@ -70,8 +85,10 @@ describe('lawnGrassClass', () => {
     ).toBe('cool');
   });
 
-  it('is null with no classed zone', () => {
+  it('is null with no classed zone, and tolerates a malformed stored value', () => {
     expect(lawnGrassClass([])).toBeNull();
+    expect(lawnGrassClass([{ areaSqFt: 5000, grassType: 'toString' }])).toBeNull();
+    expect(lawnGrassClass([{ areaSqFt: 5000, grassType: 7 as unknown as string }])).toBeNull();
     expect(lawnGrassClass([{ areaSqFt: 5000, grassType: 'Other' }, { areaSqFt: 10 }])).toBeNull();
   });
 });
@@ -100,8 +117,10 @@ describe('computeGrowth', () => {
   });
 
   it('counts growing days from the day after the last mow through today', () => {
+    // The mow day is frozen and every other day ideal: counting the mow day
+    // instead of today would give 4, not 5.
     const result = computeGrowth({
-      days: flatDays(F_AT_OPT.cool),
+      days: meanDays((n) => (n === -5 ? FROZEN : F_AT_OPT.cool)),
       zones: COOL_LAWN,
       mows: [mowDaysAgo(5)],
       now: NOW,
@@ -109,6 +128,18 @@ describe('computeGrowth', () => {
     expect(result).toMatchObject({ kind: 'ready', lastMowDay: '2026-07-10', grassClass: 'cool' });
     if (result.kind !== 'ready') throw new Error('not ready');
     expect(result.growingDays).toBeCloseTo(5, 10); // Jul 11 to Jul 15, ideal weather
+  });
+
+  it('places a mow on its local day, near midnight too', () => {
+    const lateNight = new Date(2026, 6, 12, 23, 45).getTime();
+    const justAfter = new Date(2026, 6, 13, 0, 15).getTime();
+    const days = flatDays(F_AT_OPT.cool);
+    expect(
+      computeGrowth({ days, zones: COOL_LAWN, mows: [{ startedAt: lateNight }], now: NOW }),
+    ).toMatchObject({ lastMowDay: '2026-07-12' });
+    expect(
+      computeGrowth({ days, zones: COOL_LAWN, mows: [{ startedAt: justAfter }], now: NOW }),
+    ).toMatchObject({ lastMowDay: '2026-07-13' });
   });
 
   it('a mow today has grown nothing yet', () => {
@@ -186,10 +217,42 @@ describe('computeGrowth', () => {
     });
 
     it('reads only the newest 5 intervals', () => {
-      // Six intervals of 3 days, then one of 6 days that would drag the median.
-      const mows = [0, 3, 6, 9, 12, 15, 21].map((n) => mowDaysAgo(n + 1));
+      // Newest five: 3, 3, 4, 4, 4 (median 4). Four older 2-day intervals would
+      // pull the median of all nine down to 3.
+      const mows = [1, 4, 7, 11, 15, 19, 21, 23, 25, 27].map((n) => mowDaysAgo(n));
       const result = computeGrowth({ days: flatDays(F_AT_OPT.cool), zones: COOL_LAWN, mows, now: NOW });
-      expect(result).toMatchObject({ qualifyingIntervals: 5, usual: 3 });
+      expect(result).toMatchObject({ qualifyingIntervals: 5, usual: 4 });
+    });
+
+    it('averages the middle two for an even count', () => {
+      // Intervals 2, 3, 4, 5 growing days: median 3.5.
+      const mows = [1, 3, 6, 10, 15].map((n) => mowDaysAgo(n));
+      const result = computeGrowth({ days: flatDays(F_AT_OPT.cool), zones: COOL_LAWN, mows, now: NOW });
+      expect(result).toMatchObject({ qualifyingIntervals: 4, usual: 3.5 });
+    });
+
+    it('keeps gaps of exactly 2 and 21 days and drops 22', () => {
+      const days = flatDays(F_AT_OPT.cool);
+      expect(
+        computeGrowth({ days, zones: COOL_LAWN, mows: [1, 3, 24].map((n) => mowDaysAgo(n)), now: NOW }),
+      ).toMatchObject({ qualifyingIntervals: 2 });
+      expect(
+        computeGrowth({ days, zones: COOL_LAWN, mows: [1, 23].map((n) => mowDaysAgo(n)), now: NOW }),
+      ).toMatchObject({ qualifyingIntervals: 0 });
+    });
+
+    it('keeps an interval just over 1.0 growing day and drops one just under', () => {
+      // Two-day intervals: days 1 to 2 back at GP 0.51 (1.02), days 3 to 4 back at 0.49 (0.98).
+      const days = meanDays((n) =>
+        n >= -2 ? coolMeanFor(0.51) : n >= -4 ? coolMeanFor(0.49) : F_AT_OPT.cool,
+      );
+      const result = computeGrowth({
+        days,
+        zones: COOL_LAWN,
+        mows: [0, 2, 4].map((n) => mowDaysAgo(n)),
+        now: NOW,
+      });
+      expect(result).toMatchObject({ qualifyingIntervals: 1 });
     });
 
     it('drops an interval older than the weather the service returns', () => {
@@ -242,7 +305,7 @@ describe('computeGrowth', () => {
     });
 
     it('is beyond the forecast when 15 days ahead do not reach it', () => {
-      // History grew in ideal weather; now it is cool (GP about 0.3 a day).
+      // History grew in ideal weather; now it is cool (GP about 0.16 a day).
       const days = flatDays(F_AT_OPT.cool).map((d) =>
         d.date > addDays(TODAY, -3) ? { ...d, highF: 59, lowF: 39 } : d,
       );
@@ -253,6 +316,45 @@ describe('computeGrowth', () => {
         now: NOW,
       });
       expect(result).toMatchObject({ usual: 7, dormant: false, due: { kind: 'beyond' } });
+    });
+
+    // Usual 1.1: two-day intervals at GP 0.55. Mowed today; the forecast is
+    // frozen except where noted, and runs 20 days so the 15-day limit is what stops.
+    const smallUsual = [0, 2, 4, 6].map((n) => mowDaysAgo(n));
+    const forecast = (special: Record<number, number>) =>
+      meanDays(
+        (n) => (n <= 0 ? coolMeanFor(0.55) : n in special ? special[n] : FROZEN),
+        92,
+        20,
+      );
+
+    it('walks exactly 15 days ahead and no further', () => {
+      const onDay15 = computeGrowth({
+        days: forecast({ 14: coolMeanFor(0.55), 15: F_AT_OPT.cool }),
+        zones: COOL_LAWN,
+        mows: smallUsual,
+        now: NOW,
+      });
+      expect(onDay15).toMatchObject({ due: { kind: 'on', date: addDays(TODAY, 15) } });
+      if (onDay15.kind === 'ready') expect(onDay15.usual).toBeCloseTo(1.1, 6);
+
+      const onDay16 = computeGrowth({
+        days: forecast({ 15: coolMeanFor(0.55), 16: F_AT_OPT.cool }),
+        zones: COOL_LAWN,
+        mows: smallUsual,
+        now: NOW,
+      });
+      expect(onDay16).toMatchObject({ due: { kind: 'beyond' } });
+    });
+
+    it('gives no due line when the forecast stops short without reaching the usual', () => {
+      const result = computeGrowth({
+        days: forecast({}).filter((d) => d.date <= addDays(TODAY, 5)),
+        zones: COOL_LAWN,
+        mows: smallUsual,
+        now: NOW,
+      });
+      expect(result).toMatchObject({ kind: 'ready', due: null });
     });
   });
 
@@ -273,10 +375,41 @@ describe('computeGrowth', () => {
   });
 });
 
+describe('dormant threshold and window', () => {
+  // The last 7 days are frozen except 6 days back; 7 days back is ideal and
+  // outside the window.
+  const days = (gp: number) =>
+    meanDays((n) => (n === -6 ? coolMeanFor(gp) : n === -7 ? F_AT_OPT.cool : n > -7 ? FROZEN : F_AT_OPT.cool));
+
+  it('is dormant just under 0.7 and not just over', () => {
+    const mows = [mowDaysAgo(8)];
+    expect(computeGrowth({ days: days(0.69), zones: COOL_LAWN, mows, now: NOW })).toMatchObject({
+      dormant: true,
+    });
+    expect(computeGrowth({ days: days(0.71), zones: COOL_LAWN, mows, now: NOW })).toMatchObject({
+      dormant: false,
+    });
+  });
+
+  it('a first mow yesterday still gets the dormant line from the fetched range', () => {
+    const mows = [mowDaysAgo(1)];
+    const pastDays = neededPastDays(mows, NOW);
+    expect(pastDays).toBe(6);
+    const result = computeGrowth({
+      days: meanDays(() => FROZEN, pastDays),
+      zones: COOL_LAWN,
+      mows,
+      now: NOW,
+    });
+    expect(result).toMatchObject({ kind: 'ready', dormant: true });
+  });
+});
+
 describe('neededPastDays', () => {
-  it('reaches back to the day after the 6th newest mow, capped at 92', () => {
-    expect(neededPastDays([], NOW)).toBe(0);
-    expect(neededPastDays([mowDaysAgo(5)], NOW)).toBe(4);
+  it('reaches back to the day after the 6th newest mow, at least 6 days, capped at 92', () => {
+    expect(neededPastDays([], NOW)).toBe(6);
+    expect(neededPastDays([mowDaysAgo(5)], NOW)).toBe(6);
+    expect(neededPastDays([mowDaysAgo(12)], NOW)).toBe(11);
     const mows = [1, 4, 8, 13, 20, 30, 50].map((n) => mowDaysAgo(n));
     expect(neededPastDays(mows, NOW)).toBe(29); // 6th newest is 30 days back
     expect(neededPastDays([mowDaysAgo(200)], NOW)).toBe(92);
@@ -285,6 +418,10 @@ describe('neededPastDays', () => {
   });
 
   it('ignores the time of day', () => {
-    expect(neededPastDays([{ startedAt: NOW - 2 * DAY_MS }], NOW)).toBe(1);
+    const late = new Date(2026, 6, 5, 23, 45).getTime();
+    const early = new Date(2026, 6, 5, 0, 15).getTime();
+    expect(neededPastDays([{ startedAt: late }], NOW)).toBe(9);
+    expect(neededPastDays([{ startedAt: early }], NOW)).toBe(9);
+    expect(neededPastDays([{ startedAt: NOW - 10 * DAY_MS }], NOW)).toBe(9);
   });
 });

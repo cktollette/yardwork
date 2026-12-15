@@ -19,7 +19,7 @@ export const GP_CONSTANTS: Record<GrassClass, { optimumC: number; variance: numb
   cool: { optimumC: 20, variance: 5.5 },
 };
 
-const GRASS_CLASS: Record<string, GrassClass> = {
+const GRASS_CLASS: ReadonlyMap<string, GrassClass> = new Map(Object.entries({
   Bermuda: 'warm',
   Zoysia: 'warm',
   'St. Augustine': 'warm',
@@ -28,7 +28,7 @@ const GRASS_CLASS: Record<string, GrassClass> = {
   Fescue: 'cool',
   'Kentucky Bluegrass': 'cool',
   Ryegrass: 'cool',
-};
+} as Record<string, GrassClass>));
 
 /** Intervals considered for your usual: the newest 5 (from the 6 newest mows). */
 export const USUAL_MAX_INTERVALS = 5;
@@ -82,7 +82,10 @@ export type GrowthResult =
       qualifyingIntervals: number;
       /** Median growing days between mows, or null while learning. */
       usual: number | null;
-      /** Null while learning or dormant. */
+      /**
+       * Null while learning or dormant, and when the forecast stops short of
+       * 15 days without reaching the usual (no honest answer to give).
+       */
       due: Due | null;
     };
 
@@ -100,7 +103,8 @@ export function growthPotential(highF: number, lowF: number, grassClass: GrassCl
 export function lawnGrassClass(zones: readonly GrowthZone[]): GrassClass | null {
   let best: { cls: GrassClass; area: number } | null = null;
   for (const zone of zones) {
-    const cls = zone.grassType ? GRASS_CLASS[zone.grassType] : undefined;
+    // A Map, so a malformed stored value ("toString") is just unclassed.
+    const cls = typeof zone.grassType === 'string' ? GRASS_CLASS.get(zone.grassType) : undefined;
     if (!cls) continue;
     const area = Number.isFinite(zone.areaSqFt) ? zone.areaSqFt : 0;
     if (best === null || area > best.area) best = { cls, area };
@@ -134,14 +138,17 @@ export function daysBetween(a: string, b: string): number {
 
 /**
  * Days of weather the model needs before today: from the day after the oldest
- * mow it reads (the 6th newest mow) through today, capped at the service's 92.
- * Zero with no mows. Feeds the fetch's `pastDays`.
+ * mow it reads (the 6th newest mow) through today, and never fewer than the
+ * dormant window's 6 days before today; capped at the service's 92. Feeds the
+ * fetch's `pastDays`.
  */
 export function neededPastDays(mows: readonly GrowthMow[], now: number): number {
+  const dormantDays = DORMANT_WINDOW_DAYS - 1;
   const days = mowDays(mows);
-  if (days.length === 0) return 0;
+  if (days.length === 0) return dormantDays;
   const oldest = days[Math.min(days.length, USUAL_MAX_INTERVALS + 1) - 1];
-  return Math.min(MAX_PAST_DAYS, Math.max(0, daysBetween(oldest, localDayKey(now)) - 1));
+  const sinceOldest = daysBetween(oldest, localDayKey(now)) - 1;
+  return Math.min(MAX_PAST_DAYS, Math.max(dormantDays, sinceOldest));
 }
 
 /** Local days of mow-job sessions, newest first. */
@@ -221,7 +228,8 @@ export function computeGrowth(input: {
       const beforeToday = growingDays - (lastMowDay >= today ? 0 : (gp.get(today) ?? 0));
       due = beforeToday < usual ? { kind: 'today' } : { kind: 'now', pastBy: growingDays - usual };
     } else {
-      due = { kind: 'beyond' };
+      // Beyond only when all 15 forecast days were walked; a short forecast
+      // that never reaches the usual leaves no due line rather than a guess.
       let total = growingDays;
       for (let n = 1; n <= MAX_FORECAST_DAYS_AHEAD; n++) {
         const day = addDays(today, n);
@@ -232,6 +240,7 @@ export function computeGrowth(input: {
           due = { kind: 'on', date: day };
           break;
         }
+        if (n === MAX_FORECAST_DAYS_AHEAD) due = { kind: 'beyond' };
       }
     }
   }
