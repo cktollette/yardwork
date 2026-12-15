@@ -111,6 +111,19 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
      two PRs: the pure model, then the card with the cache and the first call. That second PR
      carries the exact privacy and "Your data" text in the spec (section 4), so the policy
      changes with the build; the design track does not change the site ahead of it.
+   - PR 1 of 2 SHIPPED 2026-12-15: the pure model, `src/growth/growth.ts` (`computeGrowth`:
+     growth potential per local day, growing days since the last mow, your usual as the median
+     of the qualifying intervals among the newest 5 (needs 3), the due walk, dormant;
+     `neededPastDays` for the fetch range). No UI, no call to the service yet. Next: PR 2, the
+     Home card, the cache, the first call, and the site copy from the spec's section 4, in one
+     PR. Two choices the model made where the spec is silent (design track, fold into the
+     spec): the fetch reaches back at least 6 days even with one recent mow, so the dormant
+     line works for a new user; and a forecast that stops short of 15 days without reaching
+     the usual gives no due line instead of `Not due for 2+ weeks`. Open question for the spec
+     before PR 2: the model returns "no data" when any day since the last mow is missing,
+     which includes a last mow more than 92 days back (opening Home in spring before the first
+     mow of the year is the normal case); the state table needs a row for it (recommend: the
+     count from the oldest day there is and the line `Counting since Sep 14`).
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
