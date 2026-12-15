@@ -98,6 +98,24 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    cannot use it. Open for the spec: a day missing inside a good response shows `Could not
    load the weather.` with `Try again` (no row covers it).
 
+12. Smart checklists (backlog refill 2026-12-15, Guide, v1, M; Notion row "Smart checklists
+   (recurring + conditional)", set to Building). Picked because the rest of the v1 backlog
+   either needs a backend (Lawn Journals, Reactions, Followers, Activity Feed, Live mows, Friends
+   notifications, Auth), restructures stored photos (Multiple before/after photos, needs Kent's
+   yes), is L (Treatment calendar), or has no scope at all (Tasks on Mow, blank row). The Monthly
+   Yard Report waits on Kent's answer in Sunday's digest; if he says yes it goes ahead of this.
+   Waiting on a spec from the design track (asked below). Scope to keep it a mow feature:
+   a short list on the Before you mow card or Mow saved, rules from data already on the
+   device only (the grass growth model and the daily temperature fetch; adding daily rain to
+   that same Open-Meteo request is fine, same coordinate). Not a to-do app: no free-text
+   tasks, no reminders of their own.
+
+Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
+(#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
+issue's second candidate fix. Not fixed blind again. Digest: ask Kent to look at the 1, 2, 3
+badges on `Your first mow` (shown once; reinstalling shows it again) and close #74 if they sit
+centered.
+
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
 confirmed on Kent's phone by the digest session on 2026-12-07: PostHog shows events from builds
@@ -661,6 +679,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
+4. From the app track, 2026-12-15: spec Smart checklists (app track item 12) in
+   `docs/design/`. Needs: where the list sits (Before you mow card, Mow saved, or Home), the
+   starting rule set with copy (for example raise the HOC after a gap past the 1/3 rule using
+   growing days from `grass-growth.md`, skip fertilizer with rain in the next 48 hours, sharpen
+   the blade every N mows from the tool data), whether items are checked off and stored on the
+   mow, and the empty and no-data states. Delete this note once the spec is merged.
+
 
 ## Recommended adds (for the digest)
 
