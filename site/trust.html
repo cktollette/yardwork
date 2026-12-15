@@ -113,7 +113,7 @@
     </ul>
 
     <h2>What leaves your device, and who gets it</h2>
-    <p>Only in these five cases. The app does not upload your log, your photos, or your Apple Health numbers.</p>
+    <p>Only in these six cases. The app does not upload your log, your photos, or your Apple Health numbers.</p>
     <ul class="flows">
       <li>
         <span class="who">Map area, to Mapbox</span>
@@ -123,8 +123,9 @@
       <li>
         <span class="who">One coordinate, to OpenWeather</span>
         <span class="when">When you save a mow</span>
-        <p>The center of your traced lawn, or your last known location if you have not traced a lawn and have already allowed location access, so the mow gets its weather stamp. The request also carries your IP address. It does not include your name, your email, or any Klippa ID.</p>
+        <p>The center of your traced lawn, or your last known location if you have not traced a lawn and have already allowed location access, rounded to about half a mile, so the mow gets its weather stamp. The request also carries your IP address. It does not include your name, your email, or any Klippa ID.</p>
       </li>
+      <li><span class="who">One coordinate, to Open-Meteo</span><span class="when">When Home shows grass growth, at most every few hours</span><p>The same rounded coordinate, so the app can get daily high and low temperatures for your lawn. The request also carries your IP address. It includes nothing about you or your mows, and needs no account.</p></li>
       <li>
         <span class="who">Anonymous usage events and crash reports, to us through PostHog</span>
         <span class="when">Starting with a beta build after 1.0.0 (15)</span>

@@ -1,6 +1,4 @@
-import * as Location from 'expo-location';
-import { polygonCentroid } from '../lawn/centroid';
-import { poolZoneVertices } from '../lawn/zones';
+import { resolveLawnCoordinate } from './lawnCoordinate';
 import { weatherService } from './OpenWeatherService';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 
@@ -28,33 +26,10 @@ function warn(message: string): void {
   if (__DEV__) console.warn(`[weather] ${message}`);
 }
 
-/**
- * Resolve a coordinate to fetch weather for:
- *   1. the lawn centroid — the vertex-average of ALL vertices pooled across every
- *      zone, so the point sits in the middle of the traced area (no permission
- *      needed); else
- *   2. the device's last known position, but ONLY if location permission is
- *      already granted — never trigger a new prompt here.
- * Returns null when neither source yields a coordinate.
- */
+/** The lawn's coordinate for the stamp (shared with grass growth). */
 async function resolveCoordinates(): Promise<{ lat: number; lon: number } | null> {
   const property = await propertyRepository.getOrCreateDefault();
-  // polygonCentroid([]) is null, so a lawn with no zones falls through to
-  // device location unchanged.
-  const centroid = polygonCentroid(poolZoneVertices(property.zones));
-  if (centroid) {
-    const [lon, lat] = centroid;
-    return { lat, lon };
-  }
-
-  // getForegroundPermissionsAsync checks without prompting; a non-granted status
-  // (denied or undetermined) means we treat location as unavailable.
-  const { status } = await Location.getForegroundPermissionsAsync();
-  if (status !== 'granted') return null;
-
-  const last = await Location.getLastKnownPositionAsync();
-  if (!last) return null;
-  return { lat: last.coords.latitude, lon: last.coords.longitude };
+  return resolveLawnCoordinate(property.zones);
 }
 
 export async function captureWeatherForMow(
