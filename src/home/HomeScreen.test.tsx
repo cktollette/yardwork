@@ -19,6 +19,17 @@ jest.mock('../mow/asyncStorageRepositories', () => ({
 }));
 // The launch-time unfinished-mow recovery hook is covered by its own test; stub
 // it here so Home's tests stay focused on the dashboard and touch no storage.
+// Grass growth reads a cache and the weather; its own tests cover that. Home
+// tests drive the weather state directly (loading unless a test says otherwise).
+let mockGrowthWeather: unknown = { phase: 'loading' };
+const mockGrowthRetry = jest.fn();
+const mockGrowthActive: boolean[] = [];
+jest.mock('../growth/useGrassGrowth', () => ({
+  useGrassGrowth: (active: boolean) => {
+    mockGrowthActive.push(active);
+    return { weather: mockGrowthWeather, retry: mockGrowthRetry };
+  },
+}));
 jest.mock('../mow/unfinishedMowRecovery', () => ({
   useUnfinishedMowRecovery: jest.fn(),
 }));
@@ -177,6 +188,8 @@ function setTimer(state: TimerState): void {
 }
 
 beforeEach(() => {
+  mockGrowthWeather = { phase: 'loading' };
+  mockGrowthActive.length = 0;
   jest.spyOn(Date, 'now').mockImplementation(() => NOW);
   setTimer(IDLE_TIMER);
   getProperty.mockResolvedValue(PROPERTY);
@@ -704,5 +717,89 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
     const t = await renderHome();
     expect(text(t)).toContain('Your 2026 season');
     expect(text(t)).not.toContain('Pre-emergent reminder');
+  });
+});
+
+describe('HomeScreen - grass growth card (D-115)', () => {
+  const FESCUE: Property = {
+    ...PROPERTY,
+    zones: [{ id: 'front', name: 'Front', vertices: [], areaSqFt: 6200, grassType: 'Fescue' }],
+  };
+  const order = (t: ReactTestRenderer) => {
+    const all = text(t);
+    return ['Log a past mow', 'GRASS GROWTH', 'ALL TIME'].map((s) => all.indexOf(s));
+  };
+
+  it('sits under the button stack and above ALL TIME', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+    const [buttonsAt, cardAt, allTimeAt] = order(t);
+    expect(buttonsAt).toBeGreaterThan(-1);
+    expect(cardAt).toBeGreaterThan(buttonsAt);
+    expect(allTimeAt).toBeGreaterThan(cardAt);
+    // Loading with nothing cached: a muted dash.
+    expect(text(t)).toContain('"--"');
+  });
+
+  it('shows the growth from the weather it is given', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([makeMow({ startedAt: NOW - 3 * DAY })]);
+    const days = [-2, -1, 0].map((n) => ({
+      date: new Date(NOW + n * DAY).toLocaleDateString('en-CA'),
+      highF: 78,
+      lowF: 58,
+    }));
+    mockGrowthWeather = { phase: 'ready', cache: { fetchedAt: NOW, days }, failed: false };
+    const t = await renderHome();
+    expect(text(t)).toContain('"3.0"');
+    expect(text(t)).toContain('Log 3 more mows to learn your pace');
+  });
+
+  it('with no lawn, links to lawn drawing', async () => {
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+    await pressText(t, 'Draw your lawn to see grass growth');
+    expect(text(t)).toContain('LAWN_DRAW p1 create');
+  });
+
+  it('Try again retries the weather', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([makeMow({})]);
+    mockGrowthWeather = { phase: 'failed' };
+    const t = await renderHome();
+    await pressText(t, 'Try again');
+    expect(mockGrowthRetry).toHaveBeenCalled();
+  });
+
+  it('sends no weather request when the card cannot show growth', async () => {
+    getProperty.mockResolvedValue(PROPERTY); // zones with no grass type
+    listMows.mockResolvedValue([makeMow({})]);
+    await renderHome();
+    expect(mockGrowthActive).not.toContain(true);
+
+    mockGrowthActive.length = 0;
+    getProperty.mockResolvedValue(FESCUE);
+    await renderHome();
+    expect(mockGrowthActive).toContain(true);
+  });
+
+  it('is not shown when the log holds no mow (only a leaf cleanup)', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([makeMow({ job: 'leaf_cleanup' })]);
+    const t = await renderHome();
+    expect(text(t)).not.toContain('GRASS GROWTH');
+    expect(mockGrowthActive).not.toContain(true);
+  });
+
+  it('is not shown on the empty state or while a mow is in progress', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([]);
+    expect(text(await renderHome())).not.toContain('GRASS GROWTH');
+
+    setTimer(start(NOW - 60_000));
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    expect(text(await renderHome())).not.toContain('GRASS GROWTH');
   });
 });

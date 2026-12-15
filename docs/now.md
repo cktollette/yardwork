@@ -83,47 +83,20 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    and put in HOC before too", Prove, v1, S; see Merged since build 21). RISKY UI CHANGE: flag
    it first in the digest. Next refill comes from the Notion backlog.
 
-11. Mow timing from temperature (backlog row "Cadence recommendations (GDD)", Guide, v1, L).
-   Picked 2026-12-14 as the refill that most moves mows logged per active user per month: it
-   tells the user when the grass has grown enough to mow again. Blocked on a spec (asked of the
-   design track below); build it in the split the spec gives. What the app track found:
-   - Every other open v1 backlog row is shipped already (rows flipped 2026-12-14), needs a
-     backend (community rows), needs a restructuring migration (multiple photos per mow), or
-     is as unspecified as this one.
-   - No daily temperature data in the app today: the OpenWeather call is current conditions
-     only. Open-Meteo gives daily highs and lows (past days plus forecast) with no key; its free
-     tier is non-commercial, and its terms name evaluation and prototyping as free use, so it
-     can carry TestFlight. A paid Open-Meteo plan (commercial licence) is needed before an App
-     Store launch; that goes to Kent under Needs your call when launch is near, with the price.
-   - Model: growth potential (PACE Turf, Gelernter and Stowell 2005; 0 to 1 from the daily
-     mean air temperature, cool-season optimum 20 C, warm-season 31 C) summed since the last mow
-     is the published turf measure for "how much has it grown". Plain GDD (base 50 F) is the
-     simpler alternative. Pick one in the spec; grass type already lives on the lawn.
-   - Built ahead of the spec (2026-12-14, D-114), because both models need it: a
-     `DailyTemperatureService` (`src/weather/`) that returns each local day's high and low at
-     the lawn, from up to 92 days back through 15 days ahead (16 including today), from
-     Open-Meteo, with the coordinate rounded to about 1 km. Nothing calls it yet, so no request
-     leaves the device. A screen that calls it does not merge without the Open-Meteo text in
-     `site/privacy.html` and `site/trust.html` (see the spec line below).
-   - Spec ready 2026-12-15: `docs/design/grass-growth.md` (D-115). Growth potential, not GDD;
-     a `GRASS GROWTH` card on Home (growing days since the last mow, a bar against your usual,
-     a due line); free count, Pro interpretation, all shown until Pro exists (D-103). Build in
-     two PRs: the pure model, then the card with the cache and the first call. That second PR
-     carries the exact privacy and "Your data" text in the spec (section 4), so the policy
-     changes with the build; the design track does not change the site ahead of it.
-   - PR 1 of 2 SHIPPED 2026-12-15: the pure model, `src/growth/growth.ts` (`computeGrowth`:
-     growth potential per local day, growing days since the last mow, your usual as the median
-     of the qualifying intervals among the newest 5 (needs 3), the due walk, dormant;
-     `neededPastDays` for the fetch range). No UI, no call to the service yet. Next: PR 2, the
-     Home card, the cache, the first call, and the site copy from the spec's section 4, in one
-     PR. Two choices the model made where the spec is silent (design track, fold into the
-     spec): the fetch reaches back at least 6 days even with one recent mow, so the dormant
-     line works for a new user; and a forecast that stops short of 15 days without reaching
-     the usual gives no due line instead of `Not due for 2+ weeks`. Open question for the spec
-     before PR 2: the model returns "no data" when any day since the last mow is missing,
-     which includes a last mow more than 92 days back (opening Home in spring before the first
-     mow of the year is the normal case); the state table needs a row for it (recommend: the
-     count from the oldest day there is and the line `Counting since Sep 14`).
+11. Grass growth (mow timing from temperature): SHIPPED 2026-12-15 (D-114, D-115; backlog row
+   "Cadence recommendations (GDD)", Guide, v1, L; see Merged since build 21). Built in three
+   PRs: the daily temperature service, the pure model, then the Home card with the cache, the
+   first Open-Meteo call, and the privacy and "Your data" text from the spec. Paid Open-Meteo
+   plan needed before an App Store launch (its free tier is non-commercial); that goes to Kent
+   with the price when launch is near. Choices where the spec is silent (D-116; design track,
+   fold into `grass-growth.md`): a last mow older than the 92 days of weather (opening Home in
+   spring before the first mow) counts from the oldest day there is, with the header `counting
+   since Sep 14`; the fetch reaches back at least 6 days so the dormant line works with one
+   mow; a forecast that stops short of 15 days without reaching the usual shows no due line;
+   cached values after a failed fetch with no due line read `Updated Dec 14`; the card and the
+   fetch need a logged mow and a classed grass type, so no request is sent for a card that
+   cannot use it. Open for the spec: a day missing inside a good response shows `Could not
+   load the weather.` with `Try again` (no row covers it).
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -136,8 +109,21 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 21. Late wearable activity is in build 22 (queued 2026-12-13 at `d4fe37e`);
-the photo store chore and the Before you mow card are NOT in a TestFlight build yet (next build
-Saturday 2026-12-19):
+the photo store chore, the Before you mow card, and grass growth are NOT in a TestFlight build
+yet (next build Saturday 2026-12-19):
+
+- Grass growth on Home (D-115). RISKY UI CHANGE, look at it with the Before you mow card. A
+  `GRASS GROWTH` card under the buttons: growing days since the last mow (a day of ideal
+  growing weather for the lawn's grass type counts 1), a bar against the user's usual (the
+  median between their last mows, learned after 3 intervals), and when the next mow is due.
+  It needs a grass type on the lawn (else a link to set one), and asks Open-Meteo for daily
+  highs and lows (coordinate rounded to about half a mile, no key) at most every 6 hours or
+  once a new day starts,
+  cached on the device; only when the lawn has a grass type. The privacy policy and "Your
+  data" page name Open-Meteo in the same PR (effective date December 15, 2026). Verified by
+  types, unit tests, CI, and an independent review (its findings fixed). Never run on a phone, and no real Open-Meteo response was fetched from here. Check
+  on device: set a grass type on the Lawn tab, open Home, see the card fill in within a few
+  seconds; with 4 or more mows a few days apart it shows a due line.
 
 - Before you mow card (D-113). RISKY UI CHANGE, look at it first. While a timed mow runs or is
   paused, the Mow tab shows a card under the clock: `BEFORE YOU MOW` with `Skip`, a camera-only

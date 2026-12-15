@@ -75,6 +75,12 @@ export type GrowthResult =
       grassClass: GrassClass;
       /** The last mow's local day. */
       lastMowDay: string;
+      /**
+       * Set when the last mow is older than the weather there is (more than
+       * 92 days back, as in spring before the first mow): the count runs from
+       * this day, the oldest one known. Null otherwise.
+       */
+      countingSince: string | null;
       /** Growth potential summed from the day after the last mow through today. */
       growingDays: number;
       dormant: boolean;
@@ -201,7 +207,20 @@ export function computeGrowth(input: {
   const today = localDayKey(input.now);
   const lastMowDay = days[0];
   // A last mow dated after today (a clock change) has had no growth since.
-  const growingDays = lastMowDay >= today ? 0 : sumGrowth(gp, lastMowDay, today);
+  let countingSince: string | null = null;
+  let growingDays = lastMowDay >= today ? 0 : sumGrowth(gp, lastMowDay, today);
+  if (growingDays === null) {
+    // A last mow older than the oldest weather day: count from that day, if
+    // every day from it through today is there.
+    const firstDay = input.days.reduce<string | null>(
+      (min, d) => (min === null || d.date < min ? d.date : min),
+      null,
+    );
+    if (firstDay !== null && addDays(lastMowDay, 1) < firstDay && firstDay <= today) {
+      growingDays = sumGrowth(gp, addDays(firstDay, -1), today);
+      countingSince = firstDay;
+    }
+  }
   if (growingDays === null) return { kind: 'noData' };
 
   // Dormant: the last 7 days, today included, all known and summing under 0.7.
@@ -225,8 +244,9 @@ export function computeGrowth(input: {
   let due: Due | null = null;
   if (usual !== null && !dormant) {
     if (growingDays >= usual) {
-      const beforeToday = growingDays - (lastMowDay >= today ? 0 : (gp.get(today) ?? 0));
-      due = beforeToday < usual ? { kind: 'today' } : { kind: 'now', pastBy: growingDays - usual };
+      const grown: number = growingDays;
+      const beforeToday = grown - (lastMowDay >= today ? 0 : (gp.get(today) ?? 0));
+      due = beforeToday < usual ? { kind: 'today' } : { kind: 'now', pastBy: grown - usual };
     } else {
       // Beyond only when all 15 forecast days were walked; a short forecast
       // that never reaches the usual leaves no due line rather than a guess.
@@ -249,6 +269,7 @@ export function computeGrowth(input: {
     kind: 'ready',
     grassClass,
     lastMowDay,
+    countingSince,
     growingDays,
     dormant,
     qualifyingIntervals: intervals.length,

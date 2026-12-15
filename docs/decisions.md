@@ -177,3 +177,7 @@ One line per decision: number, date, the call, reversibility. History before D-0
   Alternatives rejected: plain GDD, which keeps rising in heat that stalls cool-season turf; a
   fixed threshold for everyone, which ignores how each person mows; also putting it on the Mow
   tab, which would say the same thing twice. Reversible: cheap (derived; one cache key).
+- **D-116** (2026-12-15): Grass growth with a last mow older than the 92 days of weather counts
+  from the oldest day there is and says `counting since` that day, instead of hiding the card
+  until the next mow. Alternative rejected: a gated card in spring, the moment the count is
+  most useful. Reversible: cheap (display only).
