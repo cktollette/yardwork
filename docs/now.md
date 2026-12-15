@@ -111,6 +111,11 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
      two PRs: the pure model, then the card with the cache and the first call. That second PR
      carries the exact privacy and "Your data" text in the spec (section 4), so the policy
      changes with the build; the design track does not change the site ahead of it.
+   - PR 1 of 2 SHIPPED 2026-12-15: the pure model, `src/growth/growth.ts` (`computeGrowth`:
+     growth potential per local day, growing days since the last mow, your usual from the
+     newest 5 qualifying intervals, the due walk, dormant; `neededPastDays` for the fetch
+     range). No UI, no call to the service yet. Next: PR 2, the Home card, the cache, the
+     first call, and the site copy from the spec's section 4, in one PR.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
