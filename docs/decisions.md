@@ -171,3 +171,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   3.0 subscription with a card on file, while Open-Meteo needs no key and is free for
   prototyping. A paid Open-Meteo plan is needed before an App Store launch (goes to Kent with
   the price). Reversible: cheap, the provider sits behind `DailyTemperatureService`.
+- **D-115** (2026-12-15): Mow timing uses growth potential (PACE Turf), summed as "growing days"
+  since the last mow, against the user's own median between mows; shown as one Home card. The
+  count is free, the usual and the due date are Pro (all shown until Pro exists, as D-103).
+  Alternatives rejected: plain GDD, which keeps rising in heat that stalls cool-season turf; a
+  fixed threshold for everyone, which ignores how each person mows; also putting it on the Mow
+  tab, which would say the same thing twice. Reversible: cheap (derived; one cache key).

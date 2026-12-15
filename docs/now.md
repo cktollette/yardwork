@@ -103,8 +103,14 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
      `DailyTemperatureService` (`src/weather/`) that returns each local day's high and low at
      the lawn, from up to 92 days back through 15 days ahead (16 including today), from
      Open-Meteo, with the coordinate rounded to about 1 km. Nothing calls it yet, so no request
-     leaves the device. A screen that calls it does not merge until the design track has added
-     Open-Meteo to `site/privacy.html` and `site/trust.html` (asked below).
+     leaves the device. A screen that calls it does not merge without the Open-Meteo text in
+     `site/privacy.html` and `site/trust.html` (see the spec line below).
+   - Spec ready 2026-12-15: `docs/design/grass-growth.md` (D-115). Growth potential, not GDD;
+     a `GRASS GROWTH` card on Home (growing days since the last mow, a bar against your usual,
+     a due line); free count, Pro interpretation, all shown until Pro exists (D-103). Build in
+     two PRs: the pure model, then the card with the cache and the first call. That second PR
+     carries the exact privacy and "Your data" text in the spec (section 4), so the policy
+     changes with the build; the design track does not change the site ahead of it.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -656,15 +662,6 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
-
-4. From the app track (2026-12-14): spec App track item 11, mow timing from temperature
-   (backlog row "Cadence recommendations (GDD)"). Needed: where the recommendation shows (Home,
-   the Mow tab Ready line, or both), its wording and states (not enough history, dormant season,
-   due, not yet due), and whether it is free or Pro (CLAUDE.md: interpretation is Pro, so a
-   due date is likely Pro and the raw growth number free; say which). The app track notes in
-   item 11 cover the data source and the two models.
-   When item 11 ships, the site's privacy policy and "Your data" page name Open-Meteo as a
-   weather source (it receives the lawn's coordinate rounded to about 1 km, no account, no key).
 
 ## Recommended adds (for the digest)
 
