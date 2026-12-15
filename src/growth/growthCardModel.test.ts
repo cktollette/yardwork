@@ -54,7 +54,8 @@ describe('growthCardModel - the state table', () => {
       ready(days((n) => (n > -2 ? slow : IDEAL_COOL))),
       [mowDaysAgo(1), mowDaysAgo(5), ...HISTORY],
     );
-    expect(m.status).toMatchObject({ text: expect.stringMatching(/^Due about Jul 2\d - /) });
+    // Usual 4.0 (3.5, 4, 4, 4); 0.5 grown today, 3.5 more at 0.5 a day: 7 days.
+    expect(m.status).toMatchObject({ text: 'Due about Jul 22 - you usually mow at 4.0' });
   });
 
   it('Due today and Due now', () => {
@@ -142,6 +143,15 @@ describe('growthCardModel - the state table', () => {
     expect(m.status).toMatchObject({ text: 'Due today - updated Jul 14' });
   });
 
+  it('Fetch failed with a cache and no due line still says when it is from', () => {
+    const m = model(
+      // The forecast stops after tomorrow, short of the usual: no due line.
+      ready(days(undefined, 1), true, new Date(2026, 6, 14, 18, 0).getTime()),
+      [mowDaysAgo(1), mowDaysAgo(5), ...HISTORY],
+    );
+    expect(m.status).toEqual({ kind: 'text', text: 'Updated Jul 14', tone: 'secondary' });
+  });
+
   it('Fetch failed with no cache: the retry line', () => {
     expect(model({ phase: 'failed' }, [mowDaysAgo(1)])).toMatchObject({
       count: null,
@@ -151,7 +161,7 @@ describe('growthCardModel - the state table', () => {
 
   it('a last mow older than the weather counts from the oldest day there is', () => {
     const m = model(ready(days()), [mowDaysAgo(120)]);
-    expect(m.since).toBe(`since ${formatDayKey(addDays(TODAY, -92))}`);
+    expect(m.since).toBe(`counting since ${formatDayKey(addDays(TODAY, -92))}`);
     expect(m.count).toBe('93.0');
   });
 

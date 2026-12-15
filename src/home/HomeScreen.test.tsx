@@ -23,8 +23,12 @@ jest.mock('../mow/asyncStorageRepositories', () => ({
 // tests drive the weather state directly (loading unless a test says otherwise).
 let mockGrowthWeather: unknown = { phase: 'loading' };
 const mockGrowthRetry = jest.fn();
+const mockGrowthActive: boolean[] = [];
 jest.mock('../growth/useGrassGrowth', () => ({
-  useGrassGrowth: () => ({ weather: mockGrowthWeather, retry: mockGrowthRetry }),
+  useGrassGrowth: (active: boolean) => {
+    mockGrowthActive.push(active);
+    return { weather: mockGrowthWeather, retry: mockGrowthRetry };
+  },
 }));
 jest.mock('../mow/unfinishedMowRecovery', () => ({
   useUnfinishedMowRecovery: jest.fn(),
@@ -185,6 +189,7 @@ function setTimer(state: TimerState): void {
 
 beforeEach(() => {
   mockGrowthWeather = { phase: 'loading' };
+  mockGrowthActive.length = 0;
   jest.spyOn(Date, 'now').mockImplementation(() => NOW);
   setTimer(IDLE_TIMER);
   getProperty.mockResolvedValue(PROPERTY);
@@ -766,6 +771,26 @@ describe('HomeScreen - grass growth card (D-115)', () => {
     const t = await renderHome();
     await pressText(t, 'Try again');
     expect(mockGrowthRetry).toHaveBeenCalled();
+  });
+
+  it('sends no weather request when the card cannot show growth', async () => {
+    getProperty.mockResolvedValue(PROPERTY); // zones with no grass type
+    listMows.mockResolvedValue([makeMow({})]);
+    await renderHome();
+    expect(mockGrowthActive).not.toContain(true);
+
+    mockGrowthActive.length = 0;
+    getProperty.mockResolvedValue(FESCUE);
+    await renderHome();
+    expect(mockGrowthActive).toContain(true);
+  });
+
+  it('is not shown when the log holds no mow (only a leaf cleanup)', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([makeMow({ job: 'leaf_cleanup' })]);
+    const t = await renderHome();
+    expect(text(t)).not.toContain('GRASS GROWTH');
+    expect(mockGrowthActive).not.toContain(true);
   });
 
   it('is not shown on the empty state or while a mow is in progress', async () => {

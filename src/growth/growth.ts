@@ -244,9 +244,9 @@ export function computeGrowth(input: {
   let due: Due | null = null;
   if (usual !== null && !dormant) {
     if (growingDays >= usual) {
-      const counted = growingDays;
-      const beforeToday = counted - (lastMowDay >= today ? 0 : (gp.get(today) ?? 0));
-      due = beforeToday < usual ? { kind: 'today' } : { kind: 'now', pastBy: counted - usual };
+      const grown: number = growingDays;
+      const beforeToday = grown - (lastMowDay >= today ? 0 : (gp.get(today) ?? 0));
+      due = beforeToday < usual ? { kind: 'today' } : { kind: 'now', pastBy: grown - usual };
     } else {
       // Beyond only when all 15 forecast days were walked; a short forecast
       // that never reaches the usual leaves no due line rather than a guess.

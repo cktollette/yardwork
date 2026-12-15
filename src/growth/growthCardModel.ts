@@ -83,7 +83,12 @@ export function growthCardModel(input: {
   if (result.kind !== 'ready') return failedNoCache;
 
   const model: GrowthCardModel = {
-    since: `since ${formatDayKey(result.countingSince ?? result.lastMowDay)}`,
+    // A count that starts at the oldest weather day (not the day after a mow)
+    // says so: that day itself is counted.
+    since:
+      result.countingSince !== null
+        ? `counting since ${formatDayKey(result.countingSince)}`
+        : `since ${formatDayKey(result.lastMowDay)}`,
     count: oneDecimal(result.growingDays),
     countMuted: false,
     meter: null,
@@ -126,11 +131,13 @@ export function growthCardModel(input: {
       model.status = { kind: 'text', text: 'Not due for 2+ weeks', tone: 'secondary' };
     }
   }
-  if (weather.failed && model.status?.kind === 'text') {
-    model.status = {
-      ...model.status,
-      text: `${model.status.text} - updated ${formatDayKey(localDayKey(weather.cache.fetchedAt))}`,
-    };
+  if (weather.failed) {
+    // Cached values after a failed fetch always say when they are from.
+    const updated = `updated ${formatDayKey(localDayKey(weather.cache.fetchedAt))}`;
+    model.status =
+      model.status?.kind === 'text'
+        ? { ...model.status, text: `${model.status.text} - ${updated}` }
+        : { kind: 'text', text: `Updated ${updated.slice('updated '.length)}`, tone: 'secondary' };
   }
   return model;
 }

@@ -10,6 +10,7 @@ import StatRow, { type StatCell } from '../components/StatRow';
 import StreakRing from '../components/StreakRing';
 import { useAsyncResource } from '../components/useAsyncResource';
 import GrassGrowthCard from '../growth/GrassGrowthCard';
+import { lawnGrassClass } from '../growth/growth';
 import { growthCardModel } from '../growth/growthCardModel';
 import { useGrassGrowth } from '../growth/useGrassGrowth';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
@@ -117,9 +118,12 @@ export default function HomeScreen({ navigation }: Props) {
   const timer = useInProgressTimer();
   const tabBarClearance = useTabBarClearance();
   const [shareModel, setShareModel] = useState<ShareCardModel | null>(null);
-  // Grass growth (D-115): only with mows, and not while one is running.
-  const growthActive =
-    data !== null && data[0].length > 0 && !(timer.loaded && !isIdle(timer.state));
+  // Grass growth (D-115): only when the card can show growth (a mow logged, a
+  // classed grass type, no mow running), so no weather request is sent for a
+  // card that cannot use it.
+  const growthShown =
+    data !== null && data[0].some((m) => isMowJob(m)) && lawnGrassClass(data[1].zones) !== null;
+  const growthActive = growthShown && !(timer.loaded && !isIdle(timer.state));
   const growth = useGrassGrowth(growthActive, data?.[1].zones ?? [], data?.[0] ?? [], data);
 
   // A rejected read surfaces the error state instead of hanging on blank.
@@ -320,7 +324,7 @@ export default function HomeScreen({ navigation }: Props) {
           </View>
         )}
 
-        {homeStatus !== 'inProgress' && (
+        {homeStatus !== 'inProgress' && mows.some((m) => isMowJob(m)) && (
           <GrassGrowthCard
             model={growthCardModel({
               weather: growth.weather,

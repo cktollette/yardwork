@@ -27,8 +27,8 @@ const ZONES = [] as Zone[];
 const MOWS = [{ startedAt: NOW - 3 * 86_400_000 }];
 
 let latest!: { weather: GrassGrowthWeather; retry: () => void };
-function Harness({ active }: { active: boolean }) {
-  latest = useGrassGrowth(active, ZONES, MOWS);
+function Harness({ active, token = 0 }: { active: boolean; token?: number }) {
+  latest = useGrassGrowth(active, ZONES, MOWS, token);
   return null;
 }
 async function mount(active = true) {
@@ -38,6 +38,11 @@ async function mount(active = true) {
   });
   return tree;
 }
+/** A cache from an hour ago that reaches back far enough (6 days for one mow). */
+const FRESH = {
+  fetchedAt: NOW - 3600_000,
+  days: [{ date: '2026-12-09', highF: 60, lowF: 40 }, ...DAYS],
+};
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -58,14 +63,56 @@ describe('useGrassGrowth', () => {
   });
 
   it('uses a fresh cache without a request', async () => {
+    cache.loadGrowthCache.mockResolvedValue(FRESH);
+    await mount();
+    expect(latest.weather).toEqual({ phase: 'ready', cache: FRESH, failed: false });
+    expect(dailyTemperatureService.getDailyTemperatures).not.toHaveBeenCalled();
+  });
+
+  it('refetches a recent cache that does not reach back far enough', async () => {
     cache.loadGrowthCache.mockResolvedValue({ fetchedAt: NOW - 3600_000, days: DAYS });
     await mount();
-    expect(latest.weather).toEqual({
-      phase: 'ready',
-      cache: { fetchedAt: NOW - 3600_000, days: DAYS },
-      failed: false,
+    expect(dailyTemperatureService.getDailyTemperatures).toHaveBeenCalledTimes(1);
+  });
+
+  it('after a Try again, later visits go back to the cache rule', async () => {
+    cache.loadGrowthCache.mockResolvedValue(FRESH);
+    let tree!: ReturnType<typeof create>;
+    await act(async () => {
+      tree = create(<Harness active token={1} />);
     });
-    expect(dailyTemperatureService.getDailyTemperatures).not.toHaveBeenCalled();
+    await act(async () => latest.retry());
+    expect(dailyTemperatureService.getDailyTemperatures).toHaveBeenCalledTimes(1);
+    // A new visit (Home's fresh read) with a fresh cache: no request.
+    await act(async () => tree.update(<Harness active token={2} />));
+    expect(dailyTemperatureService.getDailyTemperatures).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows loading again while Try again runs with nothing cached', async () => {
+    dailyTemperatureService.getDailyTemperatures.mockResolvedValueOnce(null);
+    await mount();
+    let finish!: (v: unknown) => void;
+    dailyTemperatureService.getDailyTemperatures.mockReturnValueOnce(
+      new Promise((r) => (finish = r)),
+    );
+    await act(async () => latest.retry());
+    expect(latest.weather).toEqual({ phase: 'loading' });
+    await act(async () => finish(NEW_DAYS));
+    expect(latest.weather).toMatchObject({ phase: 'ready' });
+  });
+
+  it('drops an answer that arrives after the card was deactivated', async () => {
+    let finish!: (v: unknown) => void;
+    dailyTemperatureService.getDailyTemperatures.mockReturnValueOnce(
+      new Promise((r) => (finish = r)),
+    );
+    let tree!: ReturnType<typeof create>;
+    await act(async () => {
+      tree = create(<Harness active />);
+    });
+    await act(async () => tree.update(<Harness active={false} />));
+    await act(async () => finish(NEW_DAYS));
+    expect(cache.saveGrowthCache).not.toHaveBeenCalled();
   });
 
   it('refetches a cache over 6 hours old, asks 15 days ahead, and stores the answer', async () => {
@@ -102,7 +149,7 @@ describe('useGrassGrowth', () => {
   });
 
   it('a retry fetches even when the cache is fresh', async () => {
-    cache.loadGrowthCache.mockResolvedValue({ fetchedAt: NOW - 60_000, days: DAYS });
+    cache.loadGrowthCache.mockResolvedValue(FRESH);
     await mount();
     await act(async () => latest.retry());
     expect(dailyTemperatureService.getDailyTemperatures).toHaveBeenCalledTimes(1);

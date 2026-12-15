@@ -88,12 +88,15 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    PRs: the daily temperature service, the pure model, then the Home card with the cache, the
    first Open-Meteo call, and the privacy and "Your data" text from the spec. Paid Open-Meteo
    plan needed before an App Store launch (its free tier is non-commercial); that goes to Kent
-   with the price when launch is near. One state the spec did not cover, built the way the
-   app track recommended (design track, fold into `grass-growth.md`): a last mow older than the
-   92 days of weather (opening Home in spring before the first mow) counts from the oldest day
-   there is, and the header reads `since` that day. Also chosen in the model: the fetch reaches
-   back at least 6 days so the dormant line works with one mow, and a forecast that stops short
-   of 15 days without reaching the usual shows no due line.
+   with the price when launch is near. Choices where the spec is silent (D-116; design track,
+   fold into `grass-growth.md`): a last mow older than the 92 days of weather (opening Home in
+   spring before the first mow) counts from the oldest day there is, with the header `counting
+   since Sep 14`; the fetch reaches back at least 6 days so the dormant line works with one
+   mow; a forecast that stops short of 15 days without reaching the usual shows no due line;
+   cached values after a failed fetch with no due line read `Updated Dec 14`; the card and the
+   fetch need a logged mow and a classed grass type, so no request is sent for a card that
+   cannot use it. Open for the spec: a day missing inside a good response shows `Could not
+   load the weather.` with `Try again` (no row covers it).
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -114,10 +117,11 @@ yet (next build Saturday 2026-12-19):
   growing weather for the lawn's grass type counts 1), a bar against the user's usual (the
   median between their last mows, learned after 3 intervals), and when the next mow is due.
   It needs a grass type on the lawn (else a link to set one), and asks Open-Meteo for daily
-  highs and lows (coordinate rounded to about half a mile, no key) at most every 6 hours,
-  cached on the device. The privacy policy and "Your data" page name Open-Meteo in the same PR
-  (effective date December 15, 2026). Verified by types, unit tests, CI, and an independent
-  review. Never run on a phone, and no real Open-Meteo response was fetched from here. Check
+  highs and lows (coordinate rounded to about half a mile, no key) at most every 6 hours or
+  once a new day starts,
+  cached on the device; only when the lawn has a grass type. The privacy policy and "Your
+  data" page name Open-Meteo in the same PR (effective date December 15, 2026). Verified by
+  types, unit tests, CI, and an independent review (its findings fixed). Never run on a phone, and no real Open-Meteo response was fetched from here. Check
   on device: set a grass type on the Lawn tab, open Home, see the card fill in within a few
   seconds; with 4 or more mows a few days apart it shows a due line.
 

@@ -2,7 +2,13 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Zone } from '../mow/models';
 import { dailyTemperatureService } from '../weather';
 import { resolveLawnCoordinate } from '../weather/lawnCoordinate';
-import { MAX_FORECAST_DAYS_AHEAD, neededPastDays, type GrowthMow } from './growth';
+import {
+  addDays,
+  localDayKey,
+  MAX_FORECAST_DAYS_AHEAD,
+  neededPastDays,
+  type GrowthMow,
+} from './growth';
 import {
   isGrowthCacheFresh,
   loadGrowthCache,
@@ -36,6 +42,9 @@ export function useGrassGrowth(
 ): { weather: GrassGrowthWeather; retry: () => void } {
   const [weather, setWeather] = useState<GrassGrowthWeather>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
+  // Set by Try again and cleared by the load it starts: one forced fetch, so
+  // later visits go back to the 6-hour cache rule.
+  const forceRef = useRef(false);
   // The latest inputs, read when a load runs, so a new array each render does
   // not refetch; the load reruns on activation, a retry, or a new mow count.
   const inputs = useRef({ zones, mows });
@@ -47,13 +56,24 @@ export function useGrassGrowth(
     let live = true;
     (async () => {
       const now = Date.now();
+      const force = forceRef.current;
+      forceRef.current = false;
       const cache = await loadGrowthCache();
       if (!live) return;
-      if (cache && isGrowthCacheFresh(cache.fetchedAt, now) && attempt === 0) {
+      // Fresh means recent AND reaching back as far as the log now needs (a
+      // deleted newest mow can move the last mow before the cached days).
+      const oldest = cache?.days.reduce<string | undefined>(
+        (min, d) => (min === undefined || d.date < min ? d.date : min),
+        undefined,
+      );
+      const covers =
+        oldest !== undefined && oldest <= addDays(localDayKey(now), -pastDays);
+      if (cache && covers && isGrowthCacheFresh(cache.fetchedAt, now) && !force) {
         setWeather({ phase: 'ready', cache, failed: false });
         return;
       }
-      if (cache) setWeather({ phase: 'ready', cache, failed: false });
+      // Show what is cached (or a loading card) while the fetch runs.
+      setWeather(cache ? { phase: 'ready', cache, failed: false } : { phase: 'loading' });
       const coordinate = await resolveLawnCoordinate(inputs.current.zones as Zone[]).catch(
         (e: unknown) => {
           if (__DEV__) console.warn(`[growth] could not resolve a coordinate: ${String(e)}`);
@@ -85,6 +105,9 @@ export function useGrassGrowth(
     };
   }, [active, attempt, pastDays, refreshToken]);
 
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const retry = useCallback(() => {
+    forceRef.current = true;
+    setAttempt((n) => n + 1);
+  }, []);
   return { weather, retry };
 }
