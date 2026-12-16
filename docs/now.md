@@ -100,10 +100,18 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
 
 12. Smart checklists: SHIPPED 2026-12-16 (D-117, D-118; backlog row "Smart checklists
    (recurring + conditional)", Guide, v1, M; see Merged since build 21). Design track: fold
-   D-118 into `smart-checklists.md`. Known gap, not fixed: the Mow tab re-reads the log on
-   focus, so a Start tapped the instant Save mow closes can miss that mow's checks for rules 4
-   and 5 (the height of cut seed has the same race). App track list is empty again; the next
-   refill waits on Kent's Monthly Yard Report answer on Sunday.
+   D-118 into `smart-checklists.md`.
+
+13. Checklist reads a fresh log: SHIPPED 2026-12-16 (follow-up to item 12, no backlog row).
+   The checklist now reads the log itself when a mow starts instead of using the Mow tab's
+   copy, which reloads on focus and could miss a mow saved moments before Start (and its
+   blade or oil check). Left as is: the height of cut seed still uses the tab's copy (only
+   matters if Start is tapped before the focus reload lands, and the user sees the value).
+   Refill check 2026-12-16: nothing left in the v1 backlog is buildable without Kent. The
+   rest needs a backend (Community rows, Auth), restructures stored photos (Multiple
+   before/after photos), needs a Spotify account and credentials (Spotify listening stats),
+   or turns on fertilizer logging, which D-117 kept out (Treatment calendar). Tasks on Mow is
+   proposed as a cut below. The Monthly Yard Report is the next build on Kent's yes.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -706,7 +714,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Proposed cuts (for the digest)
 
-- (empty) Marketplace and Remote consulting were cut by Kent on 2026-12-07 (D-101).
+- Tasks on Mow (Track, v1, M; Notion row blank since August). Smart checklists (D-117) now
+  puts tasks on the mow at the moment it starts, from rules, and stores what was done on it.
+  A free-text task list on top would be the to-do app D-117 ruled out. Cut it. First shown
+  2026-12-20.
+- Marketplace and Remote consulting were cut by Kent on 2026-12-07 (D-101).
 
 ## Needs your call
 

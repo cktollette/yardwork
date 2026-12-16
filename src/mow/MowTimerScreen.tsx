@@ -264,7 +264,8 @@ export default function MowTimerScreen({ navigation }: Props) {
   };
 
   // Smart checklists (D-117): computed once, when the card first shows for this
-  // mow and the log has been read (so the height of cut is seeded first), then
+  // mow and the screen's log read has settled (so the height of cut is seeded
+  // first; loadChecklist reads the log again itself, fresh), then
   // kept with the timer so a relaunch shows the same list.
   const { height: windowHeight } = useWindowDimensions();
   const checklistMax = windowHeight < SMALL_PHONE_HEIGHT ? CHECKLIST_MAX_SMALL : CHECKLIST_MAX;
@@ -282,7 +283,6 @@ export default function MowTimerScreen({ navigation }: Props) {
     const startedFor = getInProgressTimerState();
     loadChecklist({
       now: Date.now(),
-      mows: lastMows.data ?? [],
       hocInches: startedFor.hocInches,
       max: checklistMax,
     })
