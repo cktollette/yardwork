@@ -181,3 +181,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   from the oldest day there is and says `counting since` that day, instead of hiding the card
   until the next mow. Alternative rejected: a gated card in spring, the moment the count is
   most useful. Reversible: cheap (display only).
+- **D-117** (2026-12-16): Smart checklists live only on the Before you mow card, at most 3 items
+  (2 on a short phone), from five rules: raise the deck after a long gap, mow tall in heat for
+  cool-season grass, wet clippings after rain, sharpen the blade every 20 mowing hours, change a
+  gas mower's oil every 50. Checked ids are stored on the mow; recurring counts derive from them.
+  Alternatives rejected: a fertilizer rule (the app logs no fertilizer, and the guardrails rule
+  out a fertilizer store); a list on Mow saved (too late) or Home (reads as a to-do app).
+  Reversible: cheap.
