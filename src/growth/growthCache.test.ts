@@ -22,7 +22,7 @@ describe('growth cache', () => {
   it('round-trips under a versioned envelope', async () => {
     await saveGrowthCache({ fetchedAt: 1000, days: [DAY] });
     expect(JSON.parse((await AsyncStorage.getItem(GROWTH_CACHE_KEY)) as string)).toEqual({
-      v: 1,
+      v: 2,
       fetchedAt: 1000,
       days: [DAY],
     });
@@ -76,4 +76,22 @@ describe('isGrowthCacheFresh', () => {
   it('is stale when fetched in the future (a clock change)', () => {
     expect(isGrowthCacheFresh(morning + 1000, morning)).toBe(false);
   });
+
+  it('keeps rain through a round trip (v2), and a v1 cache reads as days without rain', async () => {
+    const wet = { ...DAY, rainIn: 0.3 };
+    await saveGrowthCache({ fetchedAt: 1000, days: [wet] });
+    expect(await loadGrowthCache()).toEqual({ fetchedAt: 1000, days: [wet] });
+    await AsyncStorage.setItem(GROWTH_CACHE_KEY, JSON.stringify({ v: 1, fetchedAt: 5, days: [DAY] }));
+    expect(await loadGrowthCache()).toEqual({ fetchedAt: 5, days: [DAY] });
+  });
+
+  it('a malformed rainIn drops only the rain', async () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    await AsyncStorage.setItem(
+      GROWTH_CACHE_KEY,
+      JSON.stringify({ v: 2, fetchedAt: 5, days: [{ ...DAY, rainIn: -2 }, { ...DAY, date: '2026-12-15', rainIn: 'x' }] }),
+    );
+    expect((await loadGrowthCache())?.days).toEqual([DAY, { ...DAY, date: '2026-12-15' }]);
+  });
 });
+

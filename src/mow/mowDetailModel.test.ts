@@ -182,3 +182,20 @@ describe('buildMowDetailModel', () => {
     expect(model.weather).toBe('58F');
   });
 });
+
+describe('buildMowDetailModel - Done row (D-117)', () => {
+  it('lists the checked items past tense, in rule order, and counts as a detail', () => {
+    const model = buildMowDetailModel(mow({ checks: ['change_oil', 'raise_deck'] }), []);
+    expect(model.done).toEqual(['Raised deck', 'Changed oil']);
+    expect(model.hasDetails).toBe(true);
+  });
+
+  it('no checks, or only unknown ones: no row', () => {
+    jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(buildMowDetailModel(mow(), []).done).toEqual([]);
+    const odd = buildMowDetailModel(mow({ checks: ['fertilize'] as never }), []);
+    expect(odd.done).toEqual([]);
+    expect(odd.hasDetails).toBe(false);
+    jest.restoreAllMocks();
+  });
+});

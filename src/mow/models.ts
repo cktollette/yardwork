@@ -6,6 +6,7 @@
  * Property — no orphan mows, ever.
  */
 
+import type { ChecklistId } from '../checklist/checklist';
 import type { EquipmentType } from '../equipment/models';
 import type { Weather } from '../weather/WeatherService';
 import type { Activity } from '../activity/ActivityService';
@@ -136,6 +137,13 @@ export interface Mow {
    * preEmergentOf (src/mow/preEmergent.ts), which drops malformed parts.
    */
   preEmergent?: PreEmergentDetails;
+  /**
+   * Smart checklists items checked on the Before you mow card (v18, D-117),
+   * carried through Save mow. Absent when none was checked; never edited
+   * after the save. Read it through checksOf (src/checklist/checklist.ts),
+   * which drops unknown ids. Rules 4 and 5 count mowing hours from it.
+   */
+  checks?: ChecklistId[];
   /**
    * Optional before/after photos of the lawn (D-057). Two independent, optional
    * slots — NOT a photo list. Each holds an APP-OWNED file URI (the picker's

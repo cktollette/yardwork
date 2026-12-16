@@ -122,4 +122,52 @@ describe('timer blob migration chain (oldest device shape -> current)', () => {
     const raw = await AsyncStorage.getItem(RUNNING_TIMER_KEY);
     expect(JSON.parse(raw as string).v).toBe(CURRENT_TIMER_VERSION);
   });
+
+  it('a v3 envelope (pre-D-117) loads with no checklist, so the list is computed', async () => {
+    const state = { ...start(T0), hocInches: 3 };
+    await AsyncStorage.setItem(RUNNING_TIMER_KEY, JSON.stringify({ v: 3, state }));
+    const restored = await loadTimerState();
+    expect(restored).toEqual(state);
+    expect(restored).not.toHaveProperty('checklist');
+  });
+
+  it('v4 round-trips the checklist through Pause, and finalize-salvage keeps checked ids', async () => {
+    const checklist = [
+      { id: 'raise_deck' as const, title: 'Raise to 3.5" for this cut', reason: 'r', hocTo: 3.5, checked: true, hocFrom: 3 },
+      { id: 'sharpen_blade' as const, title: 'Sharpen the mower blade', reason: 'r', checked: false },
+    ];
+    const paused = pause({ ...start(T0), hocInches: 3.5, checklist }, T0 + 60_000);
+    await saveTimerState(paused);
+    const raw = await AsyncStorage.getItem(RUNNING_TIMER_KEY);
+    expect(JSON.parse(raw as string).v).toBe(4);
+    expect(await loadTimerState()).toEqual(paused);
+    expect(salvageDraft(raw as string)).toEqual(
+      expect.objectContaining({ checks: ['raise_deck'], hocInches: 3.5 }),
+    );
+  });
+
+  it('a malformed checklist item is dropped and the rest kept; a non-list is dropped', async () => {
+    const good = { id: 'wet_grass', title: 'Expect wet clippings', reason: 'r', checked: false };
+    const state = {
+      ...start(T0),
+      checklist: [
+        good,
+        { id: 'fertilize', title: 'x', reason: 'r', checked: false },
+        { id: 'change_oil', title: '', reason: 'r', checked: false },
+        { id: 'heat_hoc', title: 't', reason: 'r', checked: 'yes' },
+        { id: 'raise_deck', title: 't', reason: 'r', checked: false, hocTo: 9 },
+        good,
+      ],
+    };
+    await AsyncStorage.setItem(RUNNING_TIMER_KEY, JSON.stringify({ v: 4, state }));
+    expect((await loadTimerState())?.checklist).toEqual([good]);
+
+    await AsyncStorage.setItem(
+      RUNNING_TIMER_KEY,
+      JSON.stringify({ v: 4, state: { ...start(T0), checklist: 'oops' } }),
+    );
+    const restored = await loadTimerState();
+    expect(restored).toEqual(start(T0));
+  });
 });
+

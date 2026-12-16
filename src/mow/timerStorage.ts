@@ -1,10 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { isChecklistId } from '../checklist/checklist';
 import type { DraftMow } from './timer';
 import { HOC_MAX, HOC_MIN } from './hoc';
 import {
   beforeFields,
   buildDraftFromSegments,
   type Segment,
+  type TimerChecklistItem,
   type TimerState,
 } from './mowSegments';
 
@@ -28,6 +30,9 @@ import {
  * `hocInches`, `beforeSkipped`). Additive: v1 and v2 blobs read as having none,
  * and a malformed one of the three is dropped (dev-logged), never a reason to
  * quarantine the timer itself.
+ * v4 (D-117) adds the optional Smart checklists list (`checklist`), additively:
+ * older blobs read as not computed yet, and a malformed item is dropped
+ * (dev-logged) without touching the rest.
  *
  * A blob that survives parsing but fails structural validation is NEVER dropped
  * silently: it is copied to `UNRECOVERABLE_TIMER_KEY` (and only then removed from
@@ -40,7 +45,7 @@ export const RUNNING_TIMER_KEY = '@yardwork/mow-timer/running';
 export const UNRECOVERABLE_TIMER_KEY = '@yardwork/mow-timer/unrecoverable';
 
 /** Current on-disk envelope version. */
-export const CURRENT_TIMER_VERSION = 3;
+export const CURRENT_TIMER_VERSION = 4;
 
 interface TimerEnvelope {
   v: number;
@@ -180,7 +185,51 @@ export function salvageStagedPhoto(raw: string): string | undefined {
   }
 }
 
-type BeforeValues = Pick<TimerState, 'beforePhotoUri' | 'hocInches' | 'beforeSkipped'>;
+type BeforeValues = Pick<
+  TimerState,
+  'beforePhotoUri' | 'hocInches' | 'beforeSkipped' | 'checklist'
+>;
+
+const isHoc = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isFinite(v) && v >= HOC_MIN && v <= HOC_MAX;
+
+/** One checklist item when well formed (known id, copy, flags), else null. */
+function sanitizeChecklistItem(value: unknown): TimerChecklistItem | null {
+  if (value === null || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  if (!isChecklistId(v.id) || typeof v.checked !== 'boolean') return null;
+  if (typeof v.title !== 'string' || !v.title || typeof v.reason !== 'string') return null;
+  if (v.hocTo !== undefined && !isHoc(v.hocTo)) return null;
+  if (v.hocFrom !== undefined && v.hocFrom !== null && !isHoc(v.hocFrom)) return null;
+  return {
+    id: v.id,
+    checked: v.checked,
+    title: v.title,
+    reason: v.reason,
+    ...(v.hocTo !== undefined ? { hocTo: v.hocTo as number } : {}),
+    ...(v.hocFrom !== undefined ? { hocFrom: v.hocFrom as number | null } : {}),
+  };
+}
+
+/** The stored list with malformed and repeated items dropped, or undefined. */
+function sanitizeChecklist(value: unknown, log: boolean): TimerChecklistItem[] | undefined {
+  if (!Array.isArray(value)) {
+    if (log) devLog('dropped a malformed checklist');
+    return undefined;
+  }
+  const out: TimerChecklistItem[] = [];
+  for (const raw of value) {
+    const item = sanitizeChecklistItem(raw);
+    if (!item) {
+      if (log) devLog('dropped a malformed checklist item');
+    } else if (out.some((i) => i.id === item.id)) {
+      if (log) devLog('dropped a duplicate checklist item');
+    } else {
+      out.push(item);
+    }
+  }
+  return out;
+}
 
 /**
  * Keep each Before you mow field only when it is well formed: a non-empty
@@ -190,7 +239,7 @@ type BeforeValues = Pick<TimerState, 'beforePhotoUri' | 'hocInches' | 'beforeSki
  */
 function sanitizeBeforeFields(s: Record<string, unknown>, log: boolean): BeforeValues {
   const out: BeforeValues = {};
-  const { beforePhotoUri, hocInches, beforeSkipped } = s;
+  const { beforePhotoUri, hocInches, beforeSkipped, checklist } = s;
   if (beforePhotoUri !== undefined) {
     if (typeof beforePhotoUri === 'string' && beforePhotoUri.startsWith('file:')) {
       out.beforePhotoUri = beforePhotoUri;
@@ -199,18 +248,17 @@ function sanitizeBeforeFields(s: Record<string, unknown>, log: boolean): BeforeV
   if (hocInches !== undefined) {
     if (hocInches === null) {
       out.hocInches = null; // cleared on the card
-    } else if (
-      typeof hocInches === 'number' &&
-      Number.isFinite(hocInches) &&
-      hocInches >= HOC_MIN &&
-      hocInches <= HOC_MAX
-    ) {
+    } else if (isHoc(hocInches)) {
       out.hocInches = hocInches;
     } else if (log) devLog('dropped a malformed hocInches');
   }
   if (beforeSkipped !== undefined) {
     if (typeof beforeSkipped === 'boolean') out.beforeSkipped = beforeSkipped;
     else if (log) devLog('dropped a malformed beforeSkipped');
+  }
+  if (checklist !== undefined) {
+    const items = sanitizeChecklist(checklist, log);
+    if (items) out.checklist = items;
   }
   return out;
 }

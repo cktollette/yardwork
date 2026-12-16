@@ -409,3 +409,21 @@ describe('MowDetailScreen - season opener', () => {
     expect(mowRepository.listMows).not.toHaveBeenCalled();
   });
 });
+
+describe('MowDetailScreen - Done row (D-117)', () => {
+  it('lists the checked items as pills after Tools', async () => {
+    mowRepository.getMowById.mockResolvedValue({ ...FULL, checks: ['sharpen_blade', 'raise_deck'] });
+    const tree = await renderDetail();
+    expect(texts(hosts(tree, 'mow-done')[0])).toEqual(['Raised deck', 'Sharpened blade']);
+    const all = texts(tree.root);
+    expect(all.indexOf('Done')).toBeGreaterThan(all.indexOf('Tools'));
+  });
+
+  it('no checks: no row', async () => {
+    mowRepository.getMowById.mockResolvedValue(FULL);
+    const tree = await renderDetail();
+    expect(hosts(tree, 'mow-done')).toHaveLength(0);
+    expect(texts(tree.root)).not.toContain('Done');
+  });
+});
+

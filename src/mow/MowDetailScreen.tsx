@@ -240,6 +240,20 @@ export default function MowDetailScreen({ navigation, route }: Props) {
       ),
     });
   }
+  if (model.done.length > 0) {
+    detailRows.push({
+      key: 'done',
+      node: (first) => (
+        <DetailRow key="done" label="Done" first={first}>
+          <View style={styles.pills} testID="mow-done">
+            {model.done.map((label) => (
+              <Pill key={label} label={label} />
+            ))}
+          </View>
+        </DetailRow>
+      ),
+    });
+  }
 
   return (
     <>

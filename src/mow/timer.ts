@@ -1,3 +1,5 @@
+import type { ChecklistId } from '../checklist/checklist';
+
 /**
  * Pure, framework-free mow-timer logic.
  *
@@ -24,6 +26,8 @@ export interface DraftMow {
    * null: cleared on the card, so Save mow opens with it unset.
    */
   hocInches?: number | null;
+  /** Smart checklists items checked on the card (D-117); absent when none. */
+  checks?: ChecklistId[];
 }
 
 /**

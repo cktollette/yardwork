@@ -6,12 +6,13 @@ import { localDayKey } from './growth';
  * The grass growth weather cache (docs/design/grass-growth.md, section 4): the
  * DailyTemperatureService days as returned, with when they were fetched, so
  * Home can show the card without a request on every visit and keep showing it
- * when a fetch fails. Versioned envelope `{ v: 1, fetchedAt, days }`; reads
- * are tolerant (a malformed day is dropped and dev-logged, a malformed blob
+ * when a fetch fails. Versioned envelope `{ v, fetchedAt, days }`. v2 (Smart
+ * checklists, D-117) adds an optional `rainIn` per day, additively: a v1 cache
+ * reads as days without rain until the next fetch replaces it. Reads are tolerant (a malformed day is dropped and dev-logged, a malformed blob
  * reads as no cache) and never throw.
  */
 export const GROWTH_CACHE_KEY = '@yardwork/growth/daily';
-export const GROWTH_CACHE_VERSION = 1;
+export const GROWTH_CACHE_VERSION = 2;
 /** Refetch after this long, or on a new local day, whichever comes first. */
 export const GROWTH_CACHE_MAX_AGE_MS = 6 * 60 * 60 * 1000;
 
@@ -40,6 +41,16 @@ function isDay(value: unknown): value is DailyTemperature {
   );
 }
 
+/** A day with a malformed `rainIn` keeps its temperatures and loses only the rain. */
+function withValidRain(day: DailyTemperature): DailyTemperature {
+  if (day.rainIn === undefined) return day;
+  if (typeof day.rainIn === 'number' && Number.isFinite(day.rainIn) && day.rainIn >= 0) {
+    return { date: day.date, highF: day.highF, lowF: day.lowF, rainIn: day.rainIn };
+  }
+  devLog(`cache: dropped a malformed rainIn on ${day.date}`);
+  return { date: day.date, highF: day.highF, lowF: day.lowF };
+}
+
 /** The cached days, or null when there is none or it cannot be read. */
 export async function loadGrowthCache(): Promise<GrowthCache | null> {
   let raw: string | null;
@@ -64,7 +75,7 @@ export async function loadGrowthCache(): Promise<GrowthCache | null> {
       devLog('cache ignored: malformed envelope');
       return null;
     }
-    const days = parsed.days.filter(isDay);
+    const days = parsed.days.filter(isDay).map(withValidRain);
     if (days.length < parsed.days.length) {
       devLog(`cache: dropped ${parsed.days.length - days.length} malformed day(s)`);
     }

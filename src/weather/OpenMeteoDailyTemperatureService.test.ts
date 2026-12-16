@@ -63,7 +63,8 @@ describe('OpenMeteoDailyTemperatureService', () => {
     expect(url).toContain('longitude=-96.80&');
     expect(url).not.toContain('33.104871');
     expect(url).not.toContain('96.795512');
-    expect(url).toContain('daily=temperature_2m_max,temperature_2m_min');
+    expect(url).toContain('daily=temperature_2m_max,temperature_2m_min,precipitation_sum');
+    expect(url).toContain('precipitation_unit=inch');
     expect(url).toContain('temperature_unit=fahrenheit');
     expect(url).toContain('timezone=auto');
     expect(url).toContain('past_days=10');
@@ -207,4 +208,28 @@ describe('parseDailyTemperatures', () => {
       ),
     ).toBeNull();
   });
+
+  describe('rain (D-117)', () => {
+    it('adds each day\'s rain in inches when the provider gives it', () => {
+      expect(parseDailyTemperatures(okBody({ precipitation_sum: [0, 0.42, null] }))).toEqual([
+        { date: '2026-12-12', highF: 61.2, lowF: 40.1, rainIn: 0 },
+        { date: '2026-12-13', highF: 58.4, lowF: 38.0, rainIn: 0.42 },
+        { date: '2026-12-14', highF: 64.9, lowF: 44.6 },
+      ]);
+    });
+
+    it('a negative or non-numeric amount is left out, never read as dry', () => {
+      const days = parseDailyTemperatures(okBody({ precipitation_sum: [-1, 'wet', 0.1] }));
+      expect(days?.map((d) => d.rainIn)).toEqual([undefined, undefined, 0.1]);
+    });
+
+    it('a misshapen rain block costs only the rain', () => {
+      for (const precipitation_sum of [[0.1], 'lots', { a: 1 }]) {
+        const days = parseDailyTemperatures(okBody({ precipitation_sum }));
+        expect(days).toHaveLength(3);
+        expect(days?.some((d) => 'rainIn' in d)).toBe(false);
+      }
+    });
+  });
 });
+

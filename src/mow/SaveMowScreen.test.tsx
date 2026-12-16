@@ -1164,6 +1164,20 @@ describe('SaveMowScreen - from the Before you mow card (D-113)', () => {
     return (mowRepository.saveMow as jest.Mock).mock.calls[0][0];
   }
 
+  it('carries the checked Smart checklists ids into the saved mow (D-117)', async () => {
+    const tree = await renderSaveWith({ ...fromCard(), checks: ['raise_deck', 'sharpen_blade'] });
+    await pressSave(tree);
+    expect(savedPayload()).toEqual(
+      expect.objectContaining({ checks: ['raise_deck', 'sharpen_blade'] }),
+    );
+  });
+
+  it('no checked items: no checks field', async () => {
+    const tree = await renderSaveWith(fromCard());
+    await pressSave(tree);
+    expect(savedPayload()).not.toHaveProperty('checks');
+  });
+
   it('fills the Before tile and the height of cut, over the last mow prefill', async () => {
     mowRepository.listMows.mockResolvedValue([{ id: 'm0', hocInches: 2.5 }]);
     const tree = await renderSaveWith(fromCard());

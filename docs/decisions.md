@@ -188,3 +188,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   Alternatives rejected: a fertilizer rule (the app logs no fertilizer, and the guardrails rule
   out a fertilizer store); a list on Mow saved (too late) or Home (reads as a to-do app).
   Reversible: cheap.
+- **D-118** (2026-12-16): Where the Smart checklists spec is silent: the timer keeps each shown
+  item's words (and the height it sets) so they never change mid-mow; rule 1 stays quiet with
+  the deck already at 4.5; checking rule 1 or 2 never lowers a taller height set by hand; the
+  recurring count includes the mow the item was checked on; rules 2 and 3 read the grass growth
+  cache only when it was fetched today (the Mow tab never fetches), and rule 3 needs both days'
+  amounts (today's is Open-Meteo's daily total, forecast included). Alternatives rejected:
+  recomputing the copy on relaunch, fetching weather from the Mow tab. Reversible: cheap.

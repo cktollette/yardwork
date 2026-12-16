@@ -1,8 +1,17 @@
 import { Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
 import Card from '../components/Card';
 import Eyebrow from '../components/Eyebrow';
 import { colors, radii, spacing, typography } from '../theme';
 import HocField from './HocField';
+
+/** One Smart checklists row as the card draws it (D-117). */
+export type BeforeChecklistRow = {
+  id: string;
+  title: string;
+  reason: string;
+  checked: boolean;
+};
 
 type Props = {
   /** The staged Before photo, or undefined while none is taken. */
@@ -17,12 +26,17 @@ type Props = {
   onSkip: () => void;
   /** True while a photo is being staged: the tile does nothing. */
   busy?: boolean;
+  /** Smart checklists rows, already capped; none draws no rule and no section. */
+  checklist?: readonly BeforeChecklistRow[];
+  onToggleCheck?: (id: string) => void;
 };
 
 /** Tile size from the spec, smaller on a phone shorter than 700 pt. */
 const TILE = 72;
 const TILE_SMALL = 56;
-const SMALL_PHONE_HEIGHT = 700;
+export const SMALL_PHONE_HEIGHT = 700;
+/** The round check, 22 pt (D-117). */
+const CHECK_SIZE = 22;
 
 /**
  * The Before you mow card (D-113, redesign spec, Mow (record)): shown under the
@@ -40,6 +54,8 @@ export default function BeforeYouMowCard({
   onHocChange,
   onSkip,
   busy = false,
+  checklist = [],
+  onToggleCheck,
 }: Props) {
   const { height } = useWindowDimensions();
   const tile = height < SMALL_PHONE_HEIGHT ? TILE_SMALL : TILE;
@@ -96,6 +112,42 @@ export default function BeforeYouMowCard({
           <HocField value={hocInches} onChange={onHocChange} />
         </View>
       </View>
+      {checklist.length > 0 && (
+        <View style={styles.checklist} testID="before-checklist">
+          {checklist.map((item) => (
+            <Pressable
+              key={item.id}
+              onPress={() => onToggleCheck?.(item.id)}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: item.checked }}
+              accessibilityLabel={item.title}
+              testID={`check-${item.id}`}
+              style={({ pressed }) => [styles.checkRow, pressed && styles.pressed]}
+            >
+              <View style={[styles.checkCircle, item.checked && styles.checkCircleOn]}>
+                {item.checked && (
+                  <Svg width={12} height={12} viewBox="0 0 12 12" testID={`tick-${item.id}`}>
+                    <Path
+                      d="M2.5 6.2l2.3 2.3 4.7-5"
+                      fill="none"
+                      stroke={colors.textOnColor}
+                      strokeWidth={1.8}
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </Svg>
+                )}
+              </View>
+              <View style={styles.checkText}>
+                <Text style={styles.checkTitle}>{item.title}</Text>
+                <Text style={styles.checkReason} numberOfLines={2}>
+                  {item.reason}
+                </Text>
+              </View>
+            </Pressable>
+          ))}
+        </View>
+      )}
     </Card>
   );
 }
@@ -126,5 +178,31 @@ const styles = StyleSheet.create({
   },
   tagLabel: { fontSize: typography.footnote, fontWeight: '600', color: colors.ink },
   hoc: { flex: 1 },
+  checklist: {
+    borderTopWidth: 1,
+    borderTopColor: colors.hairlineOnSurface,
+    paddingTop: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  checkRow: {
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+    paddingVertical: spacing.xs,
+  },
+  checkCircle: {
+    width: CHECK_SIZE,
+    height: CHECK_SIZE,
+    borderRadius: CHECK_SIZE / 2,
+    borderWidth: 1.5,
+    borderColor: colors.outline,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkCircleOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  checkText: { flex: 1 },
+  checkTitle: { fontSize: typography.bodySmall, fontWeight: '500', color: colors.ink },
+  checkReason: { fontSize: typography.caption, color: colors.textSecondary },
   pressed: { opacity: 0.7 },
 });

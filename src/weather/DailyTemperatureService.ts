@@ -16,6 +16,12 @@ export type DailyTemperature = {
   highF: number;
   /** Daily low in F. */
   lowF: number;
+  /**
+   * The day's total rainfall in inches (Smart checklists, D-117): past days
+   * measured, today and later forecast. Absent when the provider gave none
+   * for the day; a missing amount is never read as a dry day.
+   */
+  rainIn?: number;
 };
 
 export type DailyTemperatureRange = {
