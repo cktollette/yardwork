@@ -1,6 +1,6 @@
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
 import { loadGrowthCache } from '../growth/growthCache';
-import { propertyRepository } from '../mow/asyncStorageRepositories';
+import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import {
   computeChecklist,
   type ChecklistEquipment,
@@ -25,16 +25,18 @@ async function orElse<T>(read: () => Promise<T>, fallback: T, what: string): Pro
 
 /**
  * The Smart checklists items for a mow that just started (D-117): reads the
- * lawn, the Garage, and the grass growth cache (never the network), then runs
- * the rules. Never throws: a failed read keeps the rules that need it quiet.
+ * log, the lawn, the Garage, and the grass growth cache (never the network),
+ * then runs the rules. The log is read here, not taken from the screen, so a
+ * mow saved moments before Start (and the checks on it) always counts.
+ * Never throws: a failed read keeps the rules that need it quiet.
  */
 export async function loadChecklist(input: {
   now: number;
-  mows: readonly ChecklistMow[];
   hocInches: number | null | undefined;
   max: number;
 }): Promise<ChecklistItem[]> {
-  const [zones, equipment, cache] = await Promise.all([
+  const [mows, zones, equipment, cache] = await Promise.all([
+    orElse<ChecklistMow[]>(() => mowRepository.listMows(), [], 'the log'),
     orElse<GrowthZone[]>(
       async () => (await propertyRepository.getOrCreateDefault()).zones,
       [],
@@ -45,7 +47,7 @@ export async function loadChecklist(input: {
   ]);
   return computeChecklist({
     now: input.now,
-    mows: input.mows,
+    mows,
     zones,
     days: cache?.days ?? null,
     fetchedAt: cache?.fetchedAt ?? null,
