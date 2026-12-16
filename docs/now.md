@@ -104,11 +104,16 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    notifications, Auth), restructures stored photos (Multiple before/after photos, needs Kent's
    yes), is L (Treatment calendar), or has no scope at all (Tasks on Mow, blank row). The Monthly
    Yard Report waits on Kent's answer in Sunday's digest; if he says yes it goes ahead of this.
-   Waiting on a spec from the design track (asked below). Scope to keep it a mow feature:
+   Scope to keep it a mow feature:
    a short list on the Before you mow card or Mow saved, rules from data already on the
    device only (the grass growth model and the daily temperature fetch; adding daily rain to
    that same Open-Meteo request is fine, same coordinate). Not a to-do app: no free-text
    tasks, no reminders of their own.
+   Spec ready 2026-12-16: `docs/design/smart-checklists.md` (D-117). Up to 3 checkable rows on
+   the Before you mow card from five rules (raise deck, heat HOC, wet clippings, blade every
+   20 h, gas mower oil every 50 h); checked ids stored on the mow (`checks`), shown on Mow
+   detail as a `Done` row; rain added to the same Open-Meteo request (cache v2); the two site
+   phrase changes go in the same PR. One PR.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -679,13 +684,6 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
-4. From the app track, 2026-12-15: spec Smart checklists (app track item 12) in
-   `docs/design/`. Needs: where the list sits (Before you mow card, Mow saved, or Home), the
-   starting rule set with copy (for example raise the HOC after a gap past the 1/3 rule using
-   growing days from `grass-growth.md`, skip fertilizer with rain in the next 48 hours, sharpen
-   the blade every N mows from the tool data), whether items are checked off and stored on the
-   mow, and the empty and no-data states. Delete this note once the spec is merged.
-
 
 ## Recommended adds (for the digest)
 
