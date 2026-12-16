@@ -47,7 +47,21 @@ describe('loadChecklist', () => {
     expect(items.map((i) => i.id)).toEqual(['sharpen_blade', 'change_oil']);
   });
 
-  it('a failed read keeps only the rules that need it quiet, and never throws', async () => {
+  it('a failed log read quiets only the hour rules, and is dev-logged', async () => {
+    mowRepository.listMows.mockRejectedValue(new Error('disk'));
+    loadGrowthCache.mockResolvedValue({
+      fetchedAt: NOW - 3600_000,
+      days: [
+        { date: '2026-06-14', highF: 78, lowF: 58, rainIn: 0.3 },
+        { date: '2026-06-15', highF: 78, lowF: 58, rainIn: 0.1 },
+      ],
+    });
+    const items = await loadChecklist({ now: NOW, hocInches: 3, max: 3 });
+    expect(items.map((i) => i.id)).toEqual(['wet_grass']);
+    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('could not read the log'));
+  });
+
+  it('every read failing still never throws', async () => {
     mowRepository.listMows.mockRejectedValue(new Error('disk'));
     propertyRepository.getOrCreateDefault.mockRejectedValue(new Error('disk'));
     equipmentRepository.list.mockRejectedValue(new Error('disk'));
