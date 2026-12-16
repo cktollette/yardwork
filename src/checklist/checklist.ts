@@ -155,6 +155,12 @@ export function computeChecklist(input: {
   zones: readonly GrowthZone[];
   /** The grass growth cache's days, or null when there is none. */
   days: readonly DailyTemperature[] | null;
+  /**
+   * When those days were fetched. Rules 2 and 3 read today's forecast and
+   * yesterday's rain, so they stay quiet unless the fetch is from today (an
+   * older cache holds an old forecast for both).
+   */
+  fetchedAt: number | null;
   hocInches: number | null | undefined;
   equipment: readonly ChecklistEquipment[];
   max: number;
@@ -166,7 +172,9 @@ export function computeChecklist(input: {
       : null;
   const items: ChecklistItem[] = [];
   const today = localDayKey(now);
-  const byDay = new Map((days ?? []).map((d) => [d.date, d]));
+  const fetchedToday =
+    input.fetchedAt !== null && days !== null && localDayKey(input.fetchedAt) === today;
+  const byDay = new Map((fetchedToday ? days : []).map((d) => [d.date, d]));
 
   // 1. Raise the deck after a long gap (growth well past the usual).
   if (days !== null) {

@@ -98,22 +98,12 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    cannot use it. Open for the spec: a day missing inside a good response shows `Could not
    load the weather.` with `Try again` (no row covers it).
 
-12. Smart checklists (backlog refill 2026-12-15, Guide, v1, M; Notion row "Smart checklists
-   (recurring + conditional)", set to Building). Picked because the rest of the v1 backlog
-   either needs a backend (Lawn Journals, Reactions, Followers, Activity Feed, Live mows, Friends
-   notifications, Auth), restructures stored photos (Multiple before/after photos, needs Kent's
-   yes), is L (Treatment calendar), or has no scope at all (Tasks on Mow, blank row). The Monthly
-   Yard Report waits on Kent's answer in Sunday's digest; if he says yes it goes ahead of this.
-   Scope to keep it a mow feature:
-   a short list on the Before you mow card or Mow saved, rules from data already on the
-   device only (the grass growth model and the daily temperature fetch; adding daily rain to
-   that same Open-Meteo request is fine, same coordinate). Not a to-do app: no free-text
-   tasks, no reminders of their own.
-   Spec ready 2026-12-16: `docs/design/smart-checklists.md` (D-117). Up to 3 checkable rows on
-   the Before you mow card from five rules (raise deck, heat HOC, wet clippings, blade every
-   20 h, gas mower oil every 50 h); checked ids stored on the mow (`checks`), shown on Mow
-   detail as a `Done` row; rain added to the same Open-Meteo request (cache v2); the two site
-   phrase changes go in the same PR. One PR.
+12. Smart checklists: SHIPPED 2026-12-16 (D-117, D-118; backlog row "Smart checklists
+   (recurring + conditional)", Guide, v1, M; see Merged since build 21). Design track: fold
+   D-118 into `smart-checklists.md`. Known gap, not fixed: the Mow tab re-reads the log on
+   focus, so a Start tapped the instant Save mow closes can miss that mow's checks for rules 4
+   and 5 (the height of cut seed has the same race). App track list is empty again; the next
+   refill waits on Kent's Monthly Yard Report answer on Sunday.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -132,8 +122,24 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 21. Late wearable activity is in build 22 (queued 2026-12-13 at `d4fe37e`);
-the photo store chore, the Before you mow card, and grass growth are NOT in a TestFlight build
+the photo store chore, the Before you mow card, grass growth, and Smart checklists are NOT in a
+TestFlight build
 yet (next build Saturday 2026-12-19):
+
+- Smart checklists (D-117). RISKY UI CHANGE, look at it with the Before you mow card. Under
+  the photo and height of cut, the Before you mow card can show up to 3 checkable rows (2 on a
+  phone shorter than 700 pt): `Raise to 3.5" for this cut` when the grass has grown 1.5 times
+  your usual since the last mow, `Mow at 3.5" in this heat` (cool-season grass, 90 F or more
+  today), `Expect wet clippings` (0.25 in of rain since yesterday), `Sharpen the mower blade`
+  (every 20 mowing hours), `Change the mower oil` (gas mower, every 50). Checking the first two
+  sets the height of cut; checked items show on Mow detail as a `Done` row. No rule, no rows.
+  The daily Open-Meteo request now also asks for rainfall (privacy policy and "Your data"
+  updated, effective December 16, 2026). Storage: timer v4, mow schema v18, weather cache v2,
+  all additive. Verified by types, unit tests, CI, and an independent review (its findings
+  fixed). Never run on a phone. Check on device: with 20 or more hours of mowing logged,
+  start a mow and see `Sharpen the mower blade` on the card; check it and see that it and
+  `Pause` still fit above the tab bar on your smallest phone; save, open the mow, see `Done`
+  with `Sharpened blade`.
 
 - Grass growth on Home (D-115). RISKY UI CHANGE, look at it with the Before you mow card. A
   `GRASS GROWTH` card under the buttons: growing days since the last mow (a day of ideal

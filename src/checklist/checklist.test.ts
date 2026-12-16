@@ -37,6 +37,7 @@ function run(overrides: Partial<Parameters<typeof computeChecklist>[0]> = {}) {
     mows: [],
     zones: FESCUE,
     days: idealDays(),
+    fetchedAt: NOW - 3600_000,
     hocInches: 3,
     equipment: [],
     max: 3,
@@ -124,6 +125,16 @@ describe('rule 2, heat_hoc', () => {
     expect(run({ days: hot(95), hocInches: undefined })).toEqual([]);
     expect(run({ days: hot(95), zones: [{ areaSqFt: 1, grassType: 'Bermuda' }] })).toEqual([]);
     expect(run({ days: hot(95).filter((d) => d.date !== TODAY) })).toEqual([]);
+  });
+
+  it('rules 2 and 3 stay quiet on a cache fetched before today', () => {
+    const days = hot(95).map((d) =>
+      d.date === TODAY ? { ...d, rainIn: 1 } : d.date === addDays(TODAY, -1) ? { ...d, rainIn: 1 } : d,
+    );
+    expect(ids(run({ days }))).toEqual(['heat_hoc', 'wet_grass']);
+    const yesterdayEvening = noon(addDays(TODAY, -1)) + 8 * 3600_000;
+    expect(run({ days, fetchedAt: yesterdayEvening })).toEqual([]);
+    expect(run({ days, fetchedAt: null })).toEqual([]);
   });
 
   it('never shows beside raise_deck', () => {

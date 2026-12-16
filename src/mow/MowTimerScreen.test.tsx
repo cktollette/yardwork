@@ -871,4 +871,59 @@ describe('MowTimerScreen - Smart checklists (D-117)', () => {
     await act(async () => resolve([BLADE]));
     expect(rows(tree)).toHaveLength(0);
   });
+
+  it('checking and unchecking heat_hoc sets 3.5 and restores the earlier height', async () => {
+    const tree = await startWith([HEAT], 2.75);
+    toggle(tree, HEAT.title);
+    expect(tree.root.findByType(HocField).props.value).toBe(3.5);
+    toggle(tree, HEAT.title);
+    expect(tree.root.findByType(HocField).props.value).toBe(2.75);
+  });
+
+  it('checking never lowers a height already set above the one the item names', async () => {
+    const tree = await startWith([RAISE]);
+    act(() => tree.root.findByType(HocField).props.onChange(4));
+    toggle(tree, RAISE.title);
+    expect(tree.root.findByType(HocField).props.value).toBe(4);
+    expect(lastSaved().checklist?.[0]).toEqual({ ...RAISE, checked: true });
+    toggle(tree, RAISE.title);
+    expect(tree.root.findByType(HocField).props.value).toBe(4);
+  });
+
+  it('Skip puts back a height a checked item set', async () => {
+    const tree = await startWith([RAISE]);
+    toggle(tree, RAISE.title);
+    press(tree, 'Skip');
+    expect(lastSaved()).toEqual(expect.objectContaining({ hocInches: 3, checklist: [] }));
+  });
+
+  it('a checked heat item is unchecked when the deck is lowered below 3.5 by hand', async () => {
+    const tree = await startWith([HEAT]);
+    toggle(tree, HEAT.title);
+    act(() => tree.root.findByType(HocField).props.onChange(3.25));
+    expect(rows(tree)[0].props.accessibilityState).toEqual({ checked: false });
+    expect(lastSaved().checklist?.[0]).toEqual({ ...HEAT, checked: false });
+  });
+
+  it('a mow started while the last list was loading gets its own list', async () => {
+    let resolveFirst!: (items: unknown[]) => void;
+    mockLoadChecklist.mockReturnValueOnce(new Promise((r) => (resolveFirst = r)));
+    mockLoadChecklist.mockResolvedValueOnce([BLADE]);
+    const tree = await renderTimer();
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Start' }).props.onPress();
+    });
+    NOW = T0 + 60_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    NOW = T0 + 120_000;
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Start' }).props.onPress();
+    });
+    await act(async () => resolveFirst([RAISE]));
+    await act(async () => {});
+    expect(mockLoadChecklist).toHaveBeenCalledTimes(2);
+    expect(rows(tree).map((r) => r.props.accessibilityLabel)).toEqual([BLADE.title]);
+  });
 });
+

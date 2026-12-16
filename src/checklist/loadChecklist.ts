@@ -48,6 +48,7 @@ export async function loadChecklist(input: {
     mows: input.mows,
     zones,
     days: cache?.days ?? null,
+    fetchedAt: cache?.fetchedAt ?? null,
     hocInches: input.hocInches,
     equipment,
     max: input.max,

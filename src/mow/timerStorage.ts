@@ -220,8 +220,13 @@ function sanitizeChecklist(value: unknown, log: boolean): TimerChecklistItem[] |
   const out: TimerChecklistItem[] = [];
   for (const raw of value) {
     const item = sanitizeChecklistItem(raw);
-    if (item && !out.some((i) => i.id === item.id)) out.push(item);
-    else if (log) devLog('dropped a malformed checklist item');
+    if (!item) {
+      if (log) devLog('dropped a malformed checklist item');
+    } else if (out.some((i) => i.id === item.id)) {
+      if (log) devLog('dropped a duplicate checklist item');
+    } else {
+      out.push(item);
+    }
   }
   return out;
 }

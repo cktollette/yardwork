@@ -224,11 +224,17 @@ export default function MowTimerScreen({ navigation }: Props) {
     const current = getInProgressTimerState();
     if (isIdle(current)) return;
     // Cleared is kept as null so Save mow opens unset, not on the last mow's.
-    // An unchecked heat item drops once the deck is raised to it by hand.
+    // An unchecked heat item drops once the deck is raised to it by hand; a
+    // checked one is unchecked if the deck is then lowered below it, so the
+    // mow never records a tall cut it did not get.
     const checklist =
       value !== undefined && value >= HEAT_HOC_IN
         ? current.checklist?.filter((i) => i.id !== 'heat_hoc' || i.checked)
-        : current.checklist;
+        : current.checklist?.map((i) => {
+            if (i.id !== 'heat_hoc' || !i.checked) return i;
+            const { hocFrom: _drop, ...rest } = i;
+            return { ...rest, checked: false };
+          });
     apply({
       ...current,
       hocInches: value ?? null,
@@ -245,20 +251,34 @@ export default function MowTimerScreen({ navigation }: Props) {
     apply({ ...current, hocInches: lastHoc });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [lastHoc]);
-  // A skipped card stores nothing: its checked items are dropped too (D-117).
-  const handleSkipBefore = () => applyBefore({ beforeSkipped: true, checklist: [] });
+  // A skipped card stores nothing: its checked items are dropped too (D-117),
+  // and a height of cut a checked item set goes back to what it replaced.
+  const handleSkipBefore = () => {
+    const current = getInProgressTimerState();
+    const restore = current.checklist?.find((i) => i.checked && i.hocFrom !== undefined);
+    applyBefore({
+      beforeSkipped: true,
+      checklist: [],
+      ...(restore ? { hocInches: restore.hocFrom } : {}),
+    });
+  };
 
   // Smart checklists (D-117): computed once, when the card first shows for this
   // mow and the log has been read (so the height of cut is seeded first), then
   // kept with the timer so a relaunch shows the same list.
   const { height: windowHeight } = useWindowDimensions();
   const checklistMax = windowHeight < SMALL_PHONE_HEIGHT ? CHECKLIST_MAX_SMALL : CHECKLIST_MAX;
-  const computingChecklistRef = useRef(false);
+  // The load in flight, if any (a token, so a stale load never clears a newer one).
+  const computingChecklistRef = useRef<object | null>(null);
+  // Bumped when a list arrives for a mow that has since been finished, so the
+  // mow started meanwhile gets its own.
+  const [checklistRetry, setChecklistRetry] = useState(0);
   const needsChecklist = !idle && !timer.beforeSkipped && timer.checklist === undefined;
   const mowsSettled = lastMows.status === 'success' || lastMows.status === 'error';
   useEffect(() => {
     if (!needsChecklist || !mowsSettled || computingChecklistRef.current) return;
-    computingChecklistRef.current = true;
+    const token = {};
+    computingChecklistRef.current = token;
     const startedFor = getInProgressTimerState();
     loadChecklist({
       now: Date.now(),
@@ -271,20 +291,24 @@ export default function MowTimerScreen({ navigation }: Props) {
         // Finished, skipped, or already listed meanwhile: nothing to add. A
         // different mow (finished and restarted) computes its own list.
         if (isIdle(current) || current.beforeSkipped || current.checklist !== undefined) return;
-        if (firstStart(current) !== firstStart(startedFor)) return;
+        if (firstStart(current) !== firstStart(startedFor)) {
+          computingChecklistRef.current = null; // before the rerun this triggers
+          setChecklistRetry((n) => n + 1);
+          return;
+        }
         apply({ ...current, checklist: items.map((item) => ({ ...item, checked: false })) });
       })
       .catch((e: unknown) => {
         if (__DEV__) console.warn(`[mow] could not build the checklist: ${String(e)}`);
       })
       .finally(() => {
-        computingChecklistRef.current = false;
+        if (computingChecklistRef.current === token) computingChecklistRef.current = null;
       });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [needsChecklist, mowsSettled]);
+  }, [needsChecklist, mowsSettled, checklistRetry]);
 
-  // Checking rule 1 or 2 sets the height of cut it names; unchecking puts
-  // back the value it replaced. Other items only flip.
+  // Checking rule 1 or 2 raises the height of cut to the one it names (never
+  // lowers it); unchecking puts back the value it replaced. Other items only flip.
   const handleToggleCheck = (id: string) => {
     const current = getInProgressTimerState();
     if (isIdle(current) || !current.checklist) return;
@@ -292,13 +316,15 @@ export default function MowTimerScreen({ navigation }: Props) {
     const checklist = current.checklist.map((item) => {
       if (item.id !== id) return item;
       if (!item.checked) {
-        if (item.hocTo === undefined) return { ...item, checked: true };
-        const hocFrom = current.hocInches ?? null;
+        const before = current.hocInches ?? null;
+        if (item.hocTo === undefined || (before !== null && before >= item.hocTo)) {
+          return { ...item, checked: true };
+        }
         hocInches = item.hocTo;
-        return { ...item, checked: true, hocFrom };
+        return { ...item, checked: true, hocFrom: before };
       }
       const { hocFrom, ...rest } = item;
-      if (item.hocTo !== undefined && hocFrom !== undefined) hocInches = hocFrom;
+      if (hocFrom !== undefined) hocInches = hocFrom;
       return { ...rest, checked: false };
     });
     apply({ ...current, checklist, hocInches });
