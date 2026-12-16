@@ -1,3 +1,4 @@
+import { CHECK_DONE_LABELS, checksOf } from '../checklist/checklist';
 import type { StatCell } from '../components/StatRow';
 import { hasDrawableZone } from '../lawn/lawnArtGeometry';
 import { coveredAreaSqFt } from '../lawn/zones';
@@ -52,6 +53,8 @@ export interface MowDetailModel {
   toolsLabel: 'Tools' | 'Method';
   /** Pill labels for that row; empty drops the row. */
   tools: string[];
+  /** Smart checklists items checked before this mow, past tense; empty drops the `Done` row. */
+  done: string[];
   notes: string | null;
   /** True when the details card has at least one row. */
   hasDetails: boolean;
@@ -124,6 +127,7 @@ export function buildMowDetailModel(
 
   const tools = leaf ? leafMethodsOf(mow).map(leafMethodLabel) : sessionBadgeLabels(mow);
   const notes = nonEmpty(mow.notes);
+  const done = checksOf(mow).map((id) => CHECK_DONE_LABELS[id]);
 
   const jobRows: { label: string; value: string }[] = [];
   if (job === 'pre_emergent') {
@@ -151,12 +155,14 @@ export function buildMowDetailModel(
     zones: zonesRow,
     toolsLabel: leaf ? 'Method' : 'Tools',
     tools,
+    done,
     notes,
     hasDetails:
       jobRows.length > 0 ||
       weather !== null ||
       zonesRow !== null ||
       tools.length > 0 ||
+      done.length > 0 ||
       notes !== null,
     beforePhotoUri: nonEmpty(mow.beforePhotoUri),
     afterPhotoUri: nonEmpty(mow.afterPhotoUri),

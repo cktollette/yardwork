@@ -253,3 +253,10 @@ describe('applyMowEdit - job and leaf methods', () => {
     expect('job' in editedMow).toBe(false);
   });
 });
+
+describe('applyMowEdit - checks (D-117)', () => {
+  it('an edit never changes the checked items', () => {
+    const mow = { ...makeMow(), checks: ['sharpen_blade' as const] };
+    expect(applyMowEdit(mow, { notes: 'x', hocInches: 2 }).checks).toEqual(['sharpen_blade']);
+  });
+});

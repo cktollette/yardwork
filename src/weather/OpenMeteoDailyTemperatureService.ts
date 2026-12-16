@@ -40,6 +40,7 @@ function clampDays(value: number, max: number): number {
 }
 
 const isTemp = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+const isRain = (v: unknown): v is number => isTemp(v) && v >= 0;
 
 /**
  * Parse the `daily` block into days, oldest first, or null when the block is
@@ -52,13 +53,23 @@ export function parseDailyTemperatures(data: unknown): DailyTemperature[] | null
   if (typeof data !== 'object' || data === null) return null;
   const daily = (data as { daily?: unknown }).daily;
   if (typeof daily !== 'object' || daily === null) return null;
-  const { time, temperature_2m_max: highs, temperature_2m_min: lows } = daily as {
+  const {
+    time,
+    temperature_2m_max: highs,
+    temperature_2m_min: lows,
+    precipitation_sum: rain,
+  } = daily as {
     time?: unknown;
     temperature_2m_max?: unknown;
     temperature_2m_min?: unknown;
+    precipitation_sum?: unknown;
   };
   if (!Array.isArray(time) || !Array.isArray(highs) || !Array.isArray(lows)) return null;
   if (highs.length !== time.length || lows.length !== time.length) return null;
+  // Rain is optional: a missing or misshapen block costs only the rain, never
+  // the temperatures the growth card needs.
+  const rainDays = Array.isArray(rain) && rain.length === time.length ? rain : null;
+  if (rain !== undefined && rainDays === null) warn('ignored a malformed precipitation_sum');
 
   const days: DailyTemperature[] = [];
   let dropped = 0;
@@ -73,7 +84,8 @@ export function parseDailyTemperatures(data: unknown): DailyTemperature[] | null
       dropped += 1;
       return;
     }
-    days.push({ date, highF, lowF });
+    const rainIn = rainDays?.[i];
+    days.push(isRain(rainIn) ? { date, highF, lowF, rainIn } : { date, highF, lowF });
   });
   if (dropped > 0) warn(`dropped ${dropped} day(s) with no usable high and low`);
   if (time.length > 0 && days.length === 0) return null;
@@ -100,7 +112,8 @@ export class OpenMeteoDailyTemperatureService implements DailyTemperatureService
       // timezone=auto: days are the lawn's local calendar days, not GMT ones.
       const url =
         `${ENDPOINT}?latitude=${coarseCoordinate(lat)}&longitude=${coarseCoordinate(lon)}` +
-        '&daily=temperature_2m_max,temperature_2m_min&temperature_unit=fahrenheit' +
+        '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum' +
+        '&temperature_unit=fahrenheit&precipitation_unit=inch' +
         `&timezone=auto&past_days=${pastDays}&forecast_days=${forecastDays}`;
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) {

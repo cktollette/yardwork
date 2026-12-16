@@ -232,6 +232,8 @@ export default function SaveMowScreen({ navigation, route }: Props) {
           ...jobFields,
           ...(clippingBags != null && !isPre ? { clippingBags } : {}),
           ...(zoneIds && zoneIds.length > 0 ? { zoneIds } : {}),
+          // Checked on the Before you mow card (D-117); never edited here.
+          ...(draft.checks && draft.checks.length > 0 ? { checks: draft.checks } : {}),
           // Picker temp URIs; the repository copies them into app-owned storage
           // (a Before photo staged on the Mow tab is already there and adopted).
           ...(beforePhotoUri ? { beforePhotoUri } : {}),

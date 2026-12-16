@@ -30,6 +30,10 @@ jest.mock('./asyncStorageRepositories', () => ({
     releaseStagedPhoto: jest.fn(async () => undefined),
   },
 }));
+// Smart checklists read the lawn, Garage, and weather cache; none by default.
+jest.mock('../checklist/loadChecklist', () => ({ loadChecklist: jest.fn(async () => []) }));
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { loadChecklist: mockLoadChecklist } = require('../checklist/loadChecklist');
 // The Before you mow card opens the camera through PhotoSlots' picker.
 jest.mock('./PhotoSlots', () => ({ pickImage: jest.fn() }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
@@ -656,7 +660,11 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
       alertButtons().find((b) => b.text === 'Remove')!.onPress!();
     });
     expect(has(tree, 'Take a before photo')).toBe(true);
-    expect(timerStorage.saveTimerState).toHaveBeenLastCalledWith({ segments: [], runningSince: T0 });
+    expect(timerStorage.saveTimerState).toHaveBeenLastCalledWith({
+      segments: [],
+      runningSince: T0,
+      checklist: [],
+    });
     expect(mowRepository.releaseStagedPhoto).toHaveBeenCalledWith('file:///app/mow-photos/one.jpg');
   });
 
@@ -704,5 +712,163 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
       ]),
     );
     expect(tree.root.findByType(HocField).props.value).toBe(2.75);
+  });
+});
+
+describe('MowTimerScreen - Smart checklists (D-117)', () => {
+  const RAISE = {
+    id: 'raise_deck',
+    title: 'Raise to 3.5" for this cut',
+    reason: 'It has grown a lot since Dec 5. Cutting more than a third stresses the grass.',
+    hocTo: 3.5,
+  };
+  const BLADE = {
+    id: 'sharpen_blade',
+    title: 'Sharpen the mower blade',
+    reason: '21 hours of mowing since you started logging.',
+  };
+  const HEAT = {
+    id: 'heat_hoc',
+    title: 'Mow at 3.5" in this heat',
+    reason: 'Fescue holds up to heat better when it is left tall.',
+    hocTo: 3.5,
+  };
+  const rows = (tree: ReactTestRenderer) =>
+    tree.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.accessibilityRole === 'checkbox',
+    );
+  const lastSaved = () =>
+    (timerStorage.saveTimerState as jest.Mock).mock.calls.at(-1)?.[0] as TimerState;
+  async function startWith(items: unknown[], hoc = 3) {
+    mockLoadChecklist.mockResolvedValueOnce(items);
+    mowRepository.listMows.mockResolvedValue([
+      { id: 'm1', startedAt: T0 - 86_400_000, endedAt: T0, durationSeconds: 1, hocInches: hoc },
+    ]);
+    const tree = await renderTimer();
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Start' }).props.onPress();
+    });
+    await act(async () => {});
+    return tree;
+  }
+  function toggle(tree: ReactTestRenderer, title: string) {
+    act(() => {
+      tree.root.findByProps({ accessibilityLabel: title, accessibilityRole: 'checkbox' }).props.onPress();
+    });
+  }
+
+  it('computes once at Start with the seeded height of cut and the phone cap, and keeps it', async () => {
+    const tree = await startWith([RAISE, BLADE]);
+    expect(mockLoadChecklist).toHaveBeenCalledTimes(1);
+    expect(mockLoadChecklist).toHaveBeenCalledWith(
+      expect.objectContaining({ hocInches: 3, max: 3, now: T0 }),
+    );
+    expect(rows(tree).map((r) => r.props.accessibilityLabel)).toEqual([RAISE.title, BLADE.title]);
+    expect(lastSaved().checklist).toEqual([
+      { ...RAISE, checked: false },
+      { ...BLADE, checked: false },
+    ]);
+    NOW = T0 + 60_000;
+    press(tree, 'Pause');
+    press(tree, 'Resume');
+    await act(async () => {});
+    expect(mockLoadChecklist).toHaveBeenCalledTimes(1);
+  });
+
+  it('no items: no section at all', async () => {
+    const tree = await startWith([]);
+    expect(rows(tree)).toHaveLength(0);
+    expect(tree.root.findAllByProps({ testID: 'before-checklist' })).toHaveLength(0);
+    expect(lastSaved().checklist).toEqual([]);
+  });
+
+  it('a restored list shows as stored, with no recompute', async () => {
+    timerStorage.loadTimerState.mockResolvedValue({
+      segments: [],
+      runningSince: T0,
+      hocInches: 3,
+      checklist: [{ ...BLADE, checked: true }],
+    });
+    const tree = await renderTimer();
+    await act(async () => {});
+    expect(mockLoadChecklist).not.toHaveBeenCalled();
+    expect(rows(tree)[0].props.accessibilityState).toEqual({ checked: true });
+  });
+
+  it('checking raise_deck sets the height of cut; unchecking puts it back', async () => {
+    const tree = await startWith([RAISE]);
+    toggle(tree, RAISE.title);
+    expect(tree.root.findByType(HocField).props.value).toBe(3.5);
+    expect(lastSaved().checklist?.[0]).toEqual({ ...RAISE, checked: true, hocFrom: 3 });
+    toggle(tree, RAISE.title);
+    expect(tree.root.findByType(HocField).props.value).toBe(3);
+    expect(lastSaved().checklist?.[0]).toEqual({ ...RAISE, checked: false });
+  });
+
+  it('an item without a height only flips', async () => {
+    const tree = await startWith([BLADE]);
+    toggle(tree, BLADE.title);
+    expect(rows(tree)[0].props.accessibilityState).toEqual({ checked: true });
+    expect(tree.root.findByType(HocField).props.value).toBe(3);
+  });
+
+  it('an unchecked heat item drops once the deck is raised to 3.5 by hand', async () => {
+    const tree = await startWith([HEAT, BLADE]);
+    act(() => tree.root.findByType(HocField).props.onChange(3.25));
+    expect(rows(tree)).toHaveLength(2);
+    act(() => tree.root.findByType(HocField).props.onChange(3.5));
+    expect(rows(tree).map((r) => r.props.accessibilityLabel)).toEqual([BLADE.title]);
+  });
+
+  it('a checked heat item stays when the height reaches 3.5', async () => {
+    const tree = await startWith([HEAT]);
+    toggle(tree, HEAT.title);
+    act(() => tree.root.findByType(HocField).props.onChange(3.75));
+    expect(rows(tree)).toHaveLength(1);
+  });
+
+  it('Finish carries only the checked ids to Save mow', async () => {
+    const tree = await startWith([RAISE, BLADE]);
+    toggle(tree, BLADE.title);
+    NOW = T0 + 1_800_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    const draft = (navigation.navigate as jest.Mock).mock.calls.at(-1)[1].draft;
+    expect(draft.checks).toEqual(['sharpen_blade']);
+  });
+
+  it('nothing checked: the draft has no checks', async () => {
+    const tree = await startWith([BLADE]);
+    NOW = T0 + 1_800_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    const draft = (navigation.navigate as jest.Mock).mock.calls.at(-1)[1].draft;
+    expect(draft).not.toHaveProperty('checks');
+  });
+
+  it('Skip stores nothing, checked items included', async () => {
+    const tree = await startWith([BLADE]);
+    toggle(tree, BLADE.title);
+    press(tree, 'Skip');
+    expect(lastSaved()).toEqual(expect.objectContaining({ beforeSkipped: true, checklist: [] }));
+    NOW = T0 + 1_800_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    const draft = (navigation.navigate as jest.Mock).mock.calls.at(-1)[1].draft;
+    expect(draft).not.toHaveProperty('checks');
+  });
+
+  it('a list that arrives after Finish is not added to the next mow', async () => {
+    let resolve!: (items: unknown[]) => void;
+    mockLoadChecklist.mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    const tree = await renderTimer();
+    await act(async () => {
+      tree.root.findByProps({ accessibilityLabel: 'Start' }).props.onPress();
+    });
+    NOW = T0 + 60_000;
+    press(tree, 'Pause');
+    press(tree, 'Finish');
+    await act(async () => resolve([BLADE]));
+    expect(rows(tree)).toHaveLength(0);
   });
 });

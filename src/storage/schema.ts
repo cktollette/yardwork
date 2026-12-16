@@ -79,7 +79,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 //     ({ product?, rate?: { value, unit }, wateredIn? }). Purely additive: no
 //     data transform runs on upgrade and older records load cleanly. Readers go
 //     through sessionJob and preEmergentOf, which drop malformed parts.
-export const SCHEMA_VERSION = 17;
+// v18: Mow gained optional `checks` (the Smart checklists ids checked before
+//     the mow, D-117). Purely additive: absent reads as none, so no data
+//     transform runs on upgrade. Readers go through checksOf, which drops
+//     unknown ids.
+export const SCHEMA_VERSION = 18;
 export const SCHEMA_VERSION_KEY = '@yardwork/schema-version';
 
 /**

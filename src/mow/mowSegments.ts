@@ -13,7 +13,19 @@
  * list. A `segments` field would arrive only when a reader for it does.
  */
 
+import type { ChecklistItem } from '../checklist/checklist';
 import { type DraftMow } from './timer';
+
+/**
+ * A Smart checklists item as kept with the timer (D-117): the shown item, its
+ * copy as computed when the card first showed (so a relaunch shows the same
+ * words), and whether it is checked. `hocFrom` is the height of cut before
+ * checking a rule 1 or 2 item set it (null: unset), so unchecking restores it.
+ */
+export interface TimerChecklistItem extends ChecklistItem {
+  checked: boolean;
+  hocFrom?: number | null;
+}
 
 /** One completed active interval of a mow — a closed timestamp pair. */
 export interface Segment {
@@ -43,6 +55,12 @@ export interface TimerState {
   beforePhotoUri?: string;
   hocInches?: number | null;
   beforeSkipped?: boolean;
+  /**
+   * Smart checklists items (D-117), computed once when the card first shows
+   * for this mow (an empty list: none fired) and kept so a relaunch shows the
+   * same list. Absent: not computed yet.
+   */
+  checklist?: TimerChecklistItem[];
 }
 
 /** The idle starting state (no timer). */
@@ -105,14 +123,20 @@ export function finalize(state: TimerState, now: number): DraftMow {
   return { ...buildDraftFromSegments(finalSegments), ...beforeFields(state) };
 }
 
-/** The Before you mow values a draft carries (the photo and the height of cut). */
+/**
+ * The Before you mow values a draft carries: the photo, the height of cut, and
+ * the ids of the checked Smart checklists items (absent when none, D-117).
+ */
 export function beforeFields(state: {
   beforePhotoUri?: string;
   hocInches?: number | null;
-}): Pick<DraftMow, 'beforePhotoUri' | 'hocInches'> {
+  checklist?: TimerChecklistItem[];
+}): Pick<DraftMow, 'beforePhotoUri' | 'hocInches' | 'checks'> {
+  const checks = (state.checklist ?? []).filter((i) => i.checked).map((i) => i.id);
   return {
     ...(state.beforePhotoUri ? { beforePhotoUri: state.beforePhotoUri } : {}),
     ...(state.hocInches !== undefined ? { hocInches: state.hocInches } : {}),
+    ...(checks.length > 0 ? { checks } : {}),
   };
 }
 
