@@ -123,8 +123,7 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 21. Late wearable activity is in build 22 (queued 2026-12-13 at `d4fe37e`);
 the photo store chore, the Before you mow card, grass growth, and Smart checklists are NOT in a
-TestFlight build
-yet (next build Saturday 2026-12-19):
+TestFlight build yet (next build Saturday 2026-12-19):
 
 - Smart checklists (D-117). RISKY UI CHANGE, look at it with the Before you mow card. Under
   the photo and height of cut, the Before you mow card can show up to 3 checkable rows (2 on a
