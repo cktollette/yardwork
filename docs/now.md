@@ -686,6 +686,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `docs/design/pre-emergent.md` matches what shipped in #132 to #134 as of 2026-12-11 (the
    built copy and confirms are folded in; the fall pre-emergent question is noted there as
    open with Kent).
+   `docs/design/grass-growth.md` (D-115, D-116) and `docs/design/smart-checklists.md` (D-117,
+   D-118) match what shipped in #154/#155 and #158/#159 as of 2026-12-17.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
    a color variable ignores paint opacity, so every tint is its own variable; the screen frames
    are vertical auto-layout, so an overlay added to one needs `layoutPositioning = 'ABSOLUTE'`.
