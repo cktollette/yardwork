@@ -1,6 +1,6 @@
 # Grass growth spec (mow timing from temperature)
 
-Status: ready to build (design track, 2026-12-15), for App track item 11, backlog row
+Status: built (#154, #155; spec 2026-12-15, as-built notes 2026-12-17), for App track item 11, backlog row
 "Cadence recommendations (GDD)" (Guide, v1, L). Part of the redesign spec
 (`docs/design/redesign.md`): its tokens, components, and rules apply unchanged. No new tokens.
 No Figma frame: it is one Home card built from existing parts (Card, Eyebrow, the Statistics
@@ -46,6 +46,12 @@ Fewer than 3 qualifying intervals: no usual yet (gated). One decimal.
 **Due date**: walk the forecast (up to 15 days) adding each day's GP to today's growing days;
 the first day the total reaches your usual is the due day. Already at or past it: due now. Not
 reached within the forecast: not due for 2+ weeks.
+
+**Last mow older than the weather (D-116)**: when the last mow is older than the 92 days the
+service returns, growing days count from the oldest day there is, and the count line ends
+`counting since <date>` (for example `counting since Sep 17`) instead of `since <last mow>`.
+The card is not gated: early spring after a winter off is when the count matters most. Your
+usual and the due date follow the normal rules (the long gap never qualifies as an interval).
 
 **Dormant**: the last 7 days' growing days sum to less than 0.7 (an average under 0.1 a day).
 A dormant lawn shows no due line. This is weather-based on purpose; the streak's calendar
@@ -159,6 +165,8 @@ pre-emergents; your usual drops intervals under 2 or over 21 days and under 1.0 
 takes the median of up to 5; the due walk returns today, a future day, or beyond the forecast;
 dormant under 0.7 in 7 days; every state row above renders its copy; the cache is used when the
 fetch fails and is refetched after 6 hours or a new local day.
+
+Status: both steps shipped (#154 the model, #155 the card), plus D-116 above.
 
 ## Sources
 

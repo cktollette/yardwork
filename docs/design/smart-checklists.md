@@ -1,6 +1,6 @@
 # Smart checklists spec
 
-Status: ready to build (design track, 2026-12-16), for App track item 12, backlog row "Smart
+Status: built (#158, #159; spec 2026-12-16, as-built notes 2026-12-17), for App track item 12, backlog row "Smart
 checklists (recurring + conditional)" (Guide, v1, M). Part of the redesign spec: its tokens,
 components, and rules apply unchanged. No new tokens. No Figma frame: it is rows added to the
 Before you mow card (`redesign.md`, Mow (record), D-113).
@@ -66,6 +66,21 @@ quiet for this mow.
 The list is computed once when the card first shows for this mow and kept with the timer
 state, so items do not appear or vanish mid-mow (except that rule 2 drops if the user raises
 the height of cut to 3.5 or more by hand, and rule 1 never drops once shown).
+
+As built (D-118), where the rules above were silent:
+
+- The timer keeps each shown item's words, and the height it sets, so the copy never changes
+  mid-mow or after a relaunch.
+- Rule 1 stays quiet when the height of cut is already 4.5 (it has nowhere to go).
+- Checking rule 1 or 2 never lowers a taller height the user set by hand; unchecking restores
+  the height from before the check.
+- The recurring counts (rules 4 and 5) include the mow the item was checked on, so the count
+  restarts after that mow, not before it.
+- Rules 2 and 3 read the grass growth cache only when it was fetched today. The Mow tab never
+  fetches weather; if Home has not fetched today, both rules are quiet for this mow.
+- Rule 3 needs both days' amounts. Today's amount is Open-Meteo's daily total for today,
+  forecast hours included, so a wet forecast counts before the rain falls.
+- The log is read fresh when a mow starts (#159), so a mow saved a moment ago counts.
 
 ## 3. What is stored
 
