@@ -106,6 +106,20 @@ Layout, top to bottom:
 The whole card is not a button; only the links, the info glyph, and `Try again` are. In Learning
 and Dormant the count still shows: the measurement is free and true either way.
 
+As built (D-116), where the table was silent:
+
+- The card and the fetch need a logged mow and a classed grass type. No request is sent for a
+  card that cannot use it.
+- The fetch reaches back at least 6 days, so the dormant line works with a single mow.
+- A forecast that stops short of 15 days without reaching the usual shows no due line (the
+  count and bar still show). `Not due for 2+ weeks` needs the full 15 days.
+- Cached values after a failed fetch, when the cached state has no due line, read `Updated Dec
+  14` alone in `textSecondary` instead of a line plus ` - updated Dec 14`.
+- A day missing inside an otherwise good response renders like `Fetch failed, no cache`
+  (`Could not load the weather.` and `Try again`). Decided 2026-12-17: keep it. Open-Meteo gaps
+  are rare and usually fill on the next request; guessing a missing day would put a made-up
+  number in a free measurement.
+
 ## 4. Data and privacy
 
 - Coordinate: the same one the weather stamp uses (lawn center, else last known location),

@@ -88,19 +88,19 @@ Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again
    PRs: the daily temperature service, the pure model, then the Home card with the cache, the
    first Open-Meteo call, and the privacy and "Your data" text from the spec. Paid Open-Meteo
    plan needed before an App Store launch (its free tier is non-commercial); that goes to Kent
-   with the price when launch is near. Choices where the spec is silent (D-116; design track,
-   fold into `grass-growth.md`): a last mow older than the 92 days of weather (opening Home in
+   with the price when launch is near. Choices where the spec is silent (D-116, folded into
+   `grass-growth.md` 2026-12-17): a last mow older than the 92 days of weather (opening Home in
    spring before the first mow) counts from the oldest day there is, with the header `counting
    since Sep 14`; the fetch reaches back at least 6 days so the dormant line works with one
    mow; a forecast that stops short of 15 days without reaching the usual shows no due line;
    cached values after a failed fetch with no due line read `Updated Dec 14`; the card and the
    fetch need a logged mow and a classed grass type, so no request is sent for a card that
-   cannot use it. Open for the spec: a day missing inside a good response shows `Could not
-   load the weather.` with `Try again` (no row covers it).
+   cannot use it. A day missing inside a good response keeps `Could not load the weather.`
+   with `Try again` (design track decision, in the spec).
 
 12. Smart checklists: SHIPPED 2026-12-16 (D-117, D-118; backlog row "Smart checklists
-   (recurring + conditional)", Guide, v1, M; see Merged since build 21). Design track: fold
-   D-118 into `smart-checklists.md`.
+   (recurring + conditional)", Guide, v1, M; see Merged since build 21). D-118 is folded into
+   `smart-checklists.md`.
 
 13. Checklist reads a fresh log: SHIPPED 2026-12-16 (follow-up to item 12, no backlog row).
    The checklist now reads the log itself when a mow starts instead of using the Mow tab's
