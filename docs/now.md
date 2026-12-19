@@ -77,7 +77,10 @@ Saturday schedules: on 2026-12-12 neither the TestFlight cron nor the smoke cron
 Saturday; both fired about 16 hours late, 2026-12-13 05:12 and 05:44 UTC. The late TestFlight run
 queued build 22 at `d4fe37e` (build 21 plus late wearable activity; its `build:list` step failed,
 so it built without comparing commits); the late smoke run failed, the hand run at 11:43 passed. Both were dispatched by hand (builds 20 and 21, smoke run green).
-Next Saturday, check by 16:00 UTC and dispatch by hand if they are missing again.
+On 2026-12-19 both fired about 4 hours late (TestFlight 17:36, smoke 18:51 UTC), both green:
+TestFlight queued build 23 at `6aa7ba7` (its `build:list` step again returned nothing, so it
+built without comparing commits; right this time, app files had changed), and the smoke
+screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checking Saturdays.
 
 10. Before you mow card: SHIPPED 2026-12-14 (D-113, backlog row "Add prompt to take before pic
    and put in HOC before too", Prove, v1, S; see Merged since build 21). RISKY UI CHANGE: flag
@@ -129,9 +132,8 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
 
-Merged since build 21. Late wearable activity is in build 22 (queued 2026-12-13 at `d4fe37e`);
-the photo store chore, the Before you mow card, grass growth, and Smart checklists are NOT in a
-TestFlight build yet (next build Saturday 2026-12-19):
+In build 23 (queued by the Saturday cron 2026-12-19 at `6aa7ba7`; build 21 plus everything
+below). Late wearable activity was already in build 22 (queued 2026-12-13 at `d4fe37e`):
 
 - Smart checklists (D-117). RISKY UI CHANGE, look at it with the Before you mow card. Under
   the photo and height of cut, the Before you mow card can show up to 3 checkable rows (2 on a
@@ -753,7 +755,7 @@ updated to match before App Store submission.
 - December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.
   2026-12-12: build 20, the smoke rebuild (run dispatched by hand), and build 21 (the source map
-  check) make 10 of 15. 2026-12-13: build 22 (the late Saturday cron) makes 11 of 15. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+  check) make 10 of 15. 2026-12-13: build 22 (the late Saturday cron) makes 11 of 15. 2026-12-19: build 23 (Saturday cron) makes 12 of 15. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here. The UI smoke workflow adds one simulator build after each
