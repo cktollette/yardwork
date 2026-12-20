@@ -120,7 +120,7 @@ Chore #74 (first mow sheet digits ride high, seen on a phone in September): rede
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
 issue's second candidate fix. Not fixed blind again. Digest: ask Kent to look at the 1, 2, 3
 badges on `Your first mow` (shown once; reinstalling shows it again) and close #74 if they sit
-centered.
+centered. Shown 2026-12-20.
 
 Latest TestFlight build: 1.0.0 (19), run 2026-12-06 at `e906a80` (phases 1 to 4, leaf cleanup,
 analytics, new icon, tab bar blur). Build 18 was Saturday's scheduled run at `f62393b`. Both are
@@ -714,7 +714,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   gaps (gated); biggest HOC drop as a scalping flag; last 8 weeks plus season so far. Not in v1:
   peer benchmarks (backend) and email. Interpretation is Pro, ungated until Pro exists (D-103).
   On Kent's yes: design track specs it, app track builds it after item 11, in TestFlight by
-  mid-March.
+  mid-March. Shown 2026-12-20.
 
 ## Proposed cuts (for the digest)
 
@@ -730,16 +730,17 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
   opens the season, so someone whose first one of the year is a September Poa annua
   application gets `2027 season open` in September and their summer streak drops to 1.
   Recommend: only a pre-emergent dated January to June can open the season; a later one is an
-  ordinary pre-emergent. Small change, app track builds it on your yes. Shown 2026-12-13.
+  ordinary pre-emergent. Small change, app track builds it on your yes. Shown 2026-12-13, shown 2026-12-20.
 
-Last digest sent: 2026-12-13 (before that, 2026-12-07). PostHog on 2026-12-13: no events from
-builds 20 to 22 yet (latest seen is build 19, 2026-12-10), so none is confirmed on Kent's phone.
+Last digest sent: 2026-12-20 (before that, 2026-12-13 and 2026-12-07). PostHog on 2026-12-20:
+build 22 is confirmed on Kent's phone (14 events, last 2026-12-16), no `$exception` yet; no
+events from build 23 yet.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
-  take a few days to process it. Shown 2026-12-07, shown 2026-12-13.
+  take a few days to process it. Shown 2026-12-07, shown 2026-12-13, shown 2026-12-20.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
