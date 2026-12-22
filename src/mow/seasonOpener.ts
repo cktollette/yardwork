@@ -5,8 +5,14 @@ import { isPreEmergent, type JobRecord } from './job';
  * pre-emergent, by start, in the calendar year of `now` in local time (the
  * Season Recap's season, D-103). Derived, never stored, so editing or deleting
  * sessions moves it. Only the current year has an opener: a pre-emergent dated
- * in a past year is an ordinary one. Pure, no I/O.
+ * in a past year is an ordinary one. Only a pre-emergent dated January to June
+ * can open the season (D-119, Kent 2026-12-22): a fall application (a September
+ * Poa annua pass) is an ordinary pre-emergent, so it never resets a summer
+ * streak or calls September a season opening. Pure, no I/O.
  */
+
+/** The last month (0-based, local) whose pre-emergent can open the season: June. */
+export const LAST_OPENER_MONTH = 5;
 
 type OpenerSession = JobRecord & { id?: string; startedAt: number };
 
@@ -20,7 +26,9 @@ export function seasonOpener<T extends OpenerSession>(sessions: T[], now: number
     if (!isPreEmergent(s) || !isFiniteNumber(s.startedAt)) continue;
     // A session dated after `now` cannot have opened the season yet.
     if (s.startedAt > now) continue;
-    if (new Date(s.startedAt).getFullYear() !== year) continue;
+    const started = new Date(s.startedAt);
+    if (started.getFullYear() !== year) continue;
+    if (started.getMonth() > LAST_OPENER_MONTH) continue;
     // Earliest start wins; an exact tie goes to the lower id, so the choice
     // never depends on the order the log was read in.
     if (

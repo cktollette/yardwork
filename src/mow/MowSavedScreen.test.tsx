@@ -435,10 +435,21 @@ describe('MowSavedScreen - leaf cleanup', () => {
 });
 
 describe('MowSavedScreen - season opener', () => {
+  // Only a January to June pre-emergent opens the season (D-119): pin the
+  // clock to a spring Wednesday.
+  const SPRING = Date.parse('2026-03-11T15:00:00Z');
+  beforeEach(() => {
+    jest.spyOn(Date, 'now').mockReturnValue(SPRING);
+  });
+  afterEach(() => {
+    (Date.now as jest.Mock).mockRestore();
+  });
+
   it('the first pre-emergent of the year opens the season and shares a SEASON OPEN card', async () => {
+    const opener = mow({ job: 'pre_emergent', startedAt: SPRING - 3_600_000, endedAt: SPRING });
     mowRepository.listMows.mockResolvedValue([
-      mow({ job: 'pre_emergent' }),
-      mow({ id: 'old', startedAt: NOW - WEEK, endedAt: NOW - WEEK + 1 }),
+      opener,
+      mow({ id: 'old', startedAt: SPRING - WEEK, endedAt: SPRING - WEEK + 1 }),
     ]);
     const tree = await renderSaved();
     const shown = texts(tree);
@@ -448,6 +459,16 @@ describe('MowSavedScreen - season opener', () => {
     expect(shown).not.toContain('WEEK STREAK');
     await pressButton(tree, 'Share season open');
     expect(texts(tree)).toContain('SHARE_MODAL 2026');
+  });
+
+  it('a fall pre-emergent keeps the standard screen', async () => {
+    // NOW is late November: an ordinary pre-emergent, not an opener.
+    (Date.now as jest.Mock).mockReturnValue(NOW);
+    const fall = mow({ job: 'pre_emergent' });
+    mowRepository.listMows.mockResolvedValue([fall]);
+    const tree = await renderSaved();
+    expect(texts(tree)).not.toContain('SEASON WEEK');
+    expect(texts(tree)).toContain('Pre-emergent saved');
   });
 
   it('a mow keeps the standard screen', async () => {

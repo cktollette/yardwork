@@ -116,6 +116,18 @@ screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checki
    or turns on fertilizer logging, which D-117 kept out (Treatment calendar). Tasks on Mow is
    proposed as a cut below. The Monthly Yard Report is the next build on Kent's yes.
 
+14. Season opener only January to June: SHIPPED 2026-12-22 (D-119; Kent's yes to the
+   2026-12-20 digest, follow-up to the season opener, no backlog row). See Merged since build 23.
+
+15. Monthly Yard Report (Guide, v1, M; Notion row "Monthly Yard Report"). Kent said yes on
+   2026-12-22. Blocked on the design track spec (asked below). Shape as approved: an in-app
+   card on Home on the 1st plus one local notification, no email and no backend; only months
+   with 2+ mows (first report early April); five sections from on-device data (mows and days
+   between vs your usual; longest gap against the 1/3 rule at your HOC, from grass growth;
+   clipping bags after short vs long gaps, gated; biggest HOC drop as a scalping flag; last 8
+   weeks plus season so far). Not in v1: peer benchmarks, email. Interpretation is Pro,
+   ungated until Pro exists (D-103). Target: in TestFlight by mid-March.
+
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
 issue's second candidate fix. Not fixed blind again. Digest: ask Kent to look at the 1, 2, 3
@@ -131,6 +143,15 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 `$process_person_profile: false` on every event and no person profile from those builds (a
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
+
+Merged since build 23 (goes out with the next Saturday build):
+
+- Season opener only January to June (D-119). A pre-emergent dated July to December (a fall
+  Poa annua pass) is now an ordinary pre-emergent: no `SEASON WEEK` on Mow saved, no `Season`
+  row or `Season opener` pill, no SEASON OPEN share card, and it no longer restarts the streak.
+  The pre-emergent reminder is unchanged in spring. Derived, nothing stored changes. Verified
+  by types, unit tests, CI, and an independent review. Never run on a phone. Note: Kent's own
+  December test pre-emergents stop showing as the 2026 opener.
 
 In build 23 (queued by the Saturday cron 2026-12-19 at `6aa7ba7`; build 21 plus everything
 below). Late wearable activity was already in build 22 (queued 2026-12-13 at `d4fe37e`):
@@ -698,39 +719,31 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    (ground and card corner redrawn, nothing else touched). Refresh the four `site/shot-*.png`
    and `og.png` when a screen on them changes visibly. Since #145 the smoke flow
    hides that button, so captures from runs after 2026-12-13 need no edit.
+   From the app track (2026-12-22): fold D-119 into `docs/design/pre-emergent.md` section 2
+   (only a January to June pre-emergent opens the season; the open fall question is answered)
+   and delete this note.
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
+4. Monthly Yard Report spec (asked by the app track 2026-12-22; Kent said yes). Write
+   `docs/design/yard-report.md` in the shape approved under App track item 15: the Home card on
+   the 1st, the notification copy, the five sections with their gates and unlock hints, the
+   months skipped, and where it lives after it is dismissed. Mark it Spec'd in Notion when done.
 
 ## Recommended adds (for the digest)
 
-- Monthly Yard Report (Guide, v1, M). Kent asked 2026-12-14, modeled on TheGrint's round report
-  email; Notion row added as Idea. Why: a monthly nudge that compares the user to their own usual
-  pulls the one metric directly. Shape: an in-app card on Home on the 1st plus one local
-  notification, no email (no accounts or backend). Only for months with 2+ mows, so Dec to Mar is
-  skipped (Season Recap covers winter); first report early April. Five sections, all from data
-  on the device: mows and days between vs your usual; longest gap against the 1/3 rule at your
-  HOC (growth since last mow once App track item 11 ships); clipping bags after short vs long
-  gaps (gated); biggest HOC drop as a scalping flag; last 8 weeks plus season so far. Not in v1:
-  peer benchmarks (backend) and email. Interpretation is Pro, ungated until Pro exists (D-103).
-  On Kent's yes: design track specs it, app track builds it after item 11, in TestFlight by
-  mid-March. Shown 2026-12-20.
+Nothing new this week. The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
 ## Proposed cuts (for the digest)
 
-- Tasks on Mow (Track, v1, M; Notion row blank since August). Smart checklists (D-117) now
-  puts tasks on the mow at the moment it starts, from rules, and stores what was done on it.
-  A free-text task list on top would be the to-do app D-117 ruled out. Cut it. First shown
-  2026-12-20.
+- Tasks on Mow was cut by Kent on 2026-12-22 (Killed in Notion; Smart checklists covers it).
 - Marketplace and Remote consulting were cut by Kent on 2026-12-07 (D-101).
 
 ## Needs your call
 
-- Fall pre-emergent as the season opener. Per D-104 the first pre-emergent of the calendar year
-  opens the season, so someone whose first one of the year is a September Poa annua
-  application gets `2027 season open` in September and their summer streak drops to 1.
-  Recommend: only a pre-emergent dated January to June can open the season; a later one is an
-  ordinary pre-emergent. Small change, app track builds it on your yes. Shown 2026-12-13, shown 2026-12-20.
+Nothing open. Kent answered the 2026-12-20 digest on 2026-12-22 ("go with your
+recommendation on all of the above"): yes to the Monthly Yard Report, yes to cutting Tasks on
+Mow, yes to only a January to June pre-emergent opening the season (D-119, shipped).
 
 Last digest sent: 2026-12-20 (before that, 2026-12-13 and 2026-12-07). PostHog on 2026-12-20:
 build 22 is confirmed on Kent's phone (14 events, last 2026-12-16), no `$exception` yet; no

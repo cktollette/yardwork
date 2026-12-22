@@ -86,11 +86,14 @@ describe('stats: a pre-emergent counts toward the streak and hours, never as a m
     expect(stats.mowsWithHoc).toBe(1);
     expect(stats.mowsWithTool).toBe(1);
     expect(stats.lifetimeHours).toBeCloseTo(80 / 60);
-    // The pre-emergent is this year's season opener, so the streak restarts at
-    // its week (section 2); the longest streak keeps the run before it.
-    expect(stats.currentStreakWeeks).toBe(1);
+    // A December pre-emergent is not a season opener (only January to June
+    // opens it, D-119), so the streak runs on through it.
+    expect(stats.currentStreakWeeks).toBe(2);
     expect(stats.longestStreakWeeks).toBe(2);
-    expect(deriveStats(all, { areaSqFt: 6200, now: NOW, seasonOpenAt: null }).currentStreakWeeks).toBe(2);
+    // An explicit cut at its start still restarts the streak at its week.
+    const cut = deriveStats(all, { areaSqFt: 6200, now: NOW, seasonOpenAt: PRE.startedAt });
+    expect(cut.currentStreakWeeks).toBe(1);
+    expect(cut.longestStreakWeeks).toBe(2);
     expect(stats.lifetimeDistanceMi).toBeCloseTo(1.4);
   });
 
