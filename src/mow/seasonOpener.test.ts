@@ -74,6 +74,10 @@ describe('which session opens the season', () => {
     const july1 = pre('k', new Date(2027, 6, 1, 6).getTime());
     expect(seasonOpener([june30], SEPT)?.id).toBe('j');
     expect(seasonOpener([july1], SEPT)).toBeNull();
+    // A late-December one is never the opener, that year or the next.
+    const dec31 = pre('d', new Date(2027, 11, 31, 10).getTime());
+    expect(seasonOpener([dec31], new Date(2027, 11, 31, 12).getTime())).toBeNull();
+    expect(seasonOpener([dec31], new Date(2028, 0, 2, 12).getTime())).toBeNull();
   });
 
   it('a fall pre-emergent does not reset the summer streak', () => {

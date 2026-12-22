@@ -413,6 +413,8 @@ describe('MowDetailScreen - season opener', () => {
     mowRepository.getMowById.mockResolvedValue(fall);
     mowRepository.listMows.mockResolvedValue([fall]);
     const tree = await renderDetail();
+    expect(mowRepository.listMows).toHaveBeenCalledTimes(1);
+    expect(json(tree)).toContain('PRE-EMERGENT TIME');
     expect(json(tree)).not.toContain('season opener');
   });
 
