@@ -754,6 +754,8 @@ events from build 23 yet.
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
   take a few days to process it. Shown 2026-12-07, shown 2026-12-13, shown 2026-12-20.
+  2026-12-22: Kent submitted the bank account and W-9; both are processing at Apple. Leave this
+  open until App Store Connect > Business shows the agreement Active, then move it to Done by Kent.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
