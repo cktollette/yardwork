@@ -195,3 +195,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   cache only when it was fetched today (the Mow tab never fetches), and rule 3 needs both days'
   amounts (today's is Open-Meteo's daily total, forecast included). Alternatives rejected:
   recomputing the copy on relaunch, fetching weather from the Mow tab. Reversible: cheap.
+- **D-119** (2026-12-22, Kent): only a pre-emergent dated January to June (local time) can open
+  the season (D-104). A later one, such as a September Poa annua pass, is an ordinary
+  pre-emergent and never restarts the streak. Alternative rejected: the first pre-emergent of
+  the calendar year, which turned a fall application into a September "season open".
+  Reversible: cheap (derived, nothing stored).

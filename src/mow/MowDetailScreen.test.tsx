@@ -382,7 +382,12 @@ describe('MowDetailScreen - season opener', () => {
   });
 
   it('reads the log only for a pre-emergent, and shows the Season row on the opener', async () => {
-    const opener = mow({ job: 'pre_emergent', preEmergent: { product: 'Prodiamine' } });
+    // Only a January to June pre-emergent opens the season (D-119).
+    const opener = mow({
+      job: 'pre_emergent',
+      preEmergent: { product: 'Prodiamine' },
+      startedAt: new Date(2026, 2, 7, 9, 14).getTime(),
+    });
     mowRepository.getMowById.mockResolvedValue(opener);
     mowRepository.listMows.mockResolvedValue([opener]);
     const tree = await renderDetail();
@@ -400,6 +405,16 @@ describe('MowDetailScreen - season opener', () => {
       mow({ id: 'first', job: 'pre_emergent', startedAt: new Date(2026, 2, 5).getTime() }),
     ]);
     const tree = await renderDetail();
+    expect(json(tree)).not.toContain('season opener');
+  });
+
+  it('a fall pre-emergent has no Season row, even as the only one that year', async () => {
+    const fall = mow({ job: 'pre_emergent', startedAt: new Date(2026, 8, 19, 9).getTime() });
+    mowRepository.getMowById.mockResolvedValue(fall);
+    mowRepository.listMows.mockResolvedValue([fall]);
+    const tree = await renderDetail();
+    expect(mowRepository.listMows).toHaveBeenCalledTimes(1);
+    expect(json(tree)).toContain('PRE-EMERGENT TIME');
     expect(json(tree)).not.toContain('season opener');
   });
 
