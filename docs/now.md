@@ -126,6 +126,42 @@ screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checki
    restructure, Spotify credentials, or fertilizer logging (see item 13). Nothing buildable
    without Kent; the app track takes chores and device findings until he answers.
 
+LAUNCH AND AFTER (Kent, 2026-12-23, D-122). v1 is done without community and launches free on the
+App Store. Then v1.5 (sharing), then v2 (community, no user-count gate), then Pro. Target
+submission: Tuesday 2027-01-26 (proposed to Kent 2026-12-23, not yet confirmed; submitting needs
+his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 until submission,
+`main` takes only launch fixes; v1.5 work waits on branches. Work items 16 to 19 first, one per run.
+
+16. Launch blocker, map credit. `LawnDrawScreen.tsx` sets `logoEnabled={false}` and
+   `attributionEnabled={false}`. Mapbox requires its logo and attribution on the map (they may be
+   moved, not hidden: https://docs.mapbox.com/help/dive-deeper/attribution/). Turn both on and
+   place them clear of the bottom controls. RISKY UI CHANGE: Kent checks it on his phone.
+17. Launch blocker, iPhone only. `app.json` has `ios.supportsTablet: true`, so review would test
+   iPad and the listing would need iPad screenshots, and Apple does not reliably allow dropping
+   iPad after the first release. Set it to false. Native change, batch it with item 18.
+18. Launch blocker, weather and privacy. (a) Move Open-Meteo to its commercial endpoint
+   (`customer-api.open-meteo.com` with an `apikey`) once Kent has bought the plan (Blocked on
+   Kent); keep the free endpoint for development. (b) Credit Open-Meteo (CC BY 4.0) and OpenWeather
+   in the app; nothing credits them today. (c) Add a direct `Privacy policy` link on Profile next
+   to `What we collect` (Apple 5.1.1(i) wants the policy itself easy to reach in the app).
+19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
+   (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
+   to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
+   size App Store Connect accepts, from the smoke run. Check the privacy label against what
+   the app sends, including the rounded coordinate to the weather services.
+20. v1.5 "Show off your lawn", in this order: Share card 9:16 Stories layout (S), Camera overlay
+   for consistent photos (M), Lawn Album (M), Pattern planner (L, prototype first). All on
+   device, no backend. Each needs a short spec from the design track. Start after 16 to 19.
+21. iOS 27 SDK. From April 2027 Apple refuses uploads not built with it
+   (https://developer.apple.com/ios/submit/), so no update could ship. Plan the Expo upgrade or
+   the scene support setting plus an Xcode 27 image for February, after v1 is submitted.
+22. v2 Community. Build starts once v1 is submitted, behind a switch that is off in store
+   builds; ships when it is ready or there is momentum to use (Kent). Order: accounts and
+   Supabase, following, the feed of mow cards, reactions. Before it ships: filtering, reporting
+   and blocking (Apple 1.2), in-app account deletion (5.1.1(v)), and a new privacy policy and label.
+   Supabase is free to build on; its free tier pauses after a week idle, and Pro ($25 a month)
+   plus the weather plan ($29) is over the $50 limit, so Pro needs Kent's yes.
+
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
 issue's second candidate fix. Not fixed blind again. Digest: ask Kent to look at the 1, 2, 3
@@ -741,9 +777,19 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
+4. Launch (D-122): take the word "beta" out of `privacy.html` and `trust.html` (Apple 2.2), with
+   the paid Open-Meteo change from App track item 18, and have a support page or section ready for
+   the listing. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
+5. Specs for v1.5 (App track item 20), one at a time, Stories share card first. Then the Community
+   spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
+   lawn outline or location may be shown to other users by default.
+
 ## Recommended adds (for the digest)
 
-Nothing new this week. The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
+The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
+
+- Re-version three v1 rows now that v1 is closed (not a cut): Multiple before/after photos to
+  v1.5 with the Lawn Album; Treatment calendar and Spotify listening stats to v2.
 
 ## Proposed cuts (for the digest)
 
@@ -767,6 +813,14 @@ events from build 23 yet.
   take a few days to process it. Shown 2026-12-07, shown 2026-12-13, shown 2026-12-20.
   2026-12-22: Kent submitted the bank account and W-9; both are processing at Apple. Leave this
   open until App Store Connect > Business shows the agreement Active, then move it to Done by Kent.
+
+- Open-Meteo commercial plan, needed by 2027-01-09 for item 18. Standard was listed at $29 a month
+  (inside the $50 limit; confirm at https://open-meteo.com/en/pricing). Kent buys it and adds the
+  key in expo.dev > yardwork > Environment variables as `EXPO_PUBLIC_OPEN_METEO_API_KEY`,
+  production. Shown 2026-12-23.
+- Seller name: App Store Connect > Business shows the legal name on the developer account, which
+  is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23.
+- App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
