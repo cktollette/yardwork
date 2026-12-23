@@ -200,3 +200,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   pre-emergent and never restarts the streak. Alternative rejected: the first pre-emergent of
   the calendar year, which turned a fall application into a September "season open".
   Reversible: cheap (derived, nothing stored).
+- **D-120** (2026-12-22): The Monthly Yard Report covers only the previous calendar month (no
+  archive), lives on Home from the 1st to the 10th until dismissed and on Statistics until the
+  month ends, is derived on the fly (one dismissed key stored), and judges the 1/3 rule with
+  growing days at 1.5x the usual, the same threshold as Smart checklists (D-117). Clippings
+  compare short and long gaps over the 8 weeks to the month's end. The notification carries no
+  numbers. Alternatives rejected: stored monthly snapshots (a restructure for an archive no one
+  asked for), a height-growth model in inches (no data to fit it). Reversible: cheap.
