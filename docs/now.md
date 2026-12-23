@@ -120,7 +120,8 @@ screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checki
    2026-12-20 digest, follow-up to the season opener, no backlog row). See Merged since build 23.
 
 15. Monthly Yard Report (Guide, v1, M; Notion row "Monthly Yard Report"). Kent said yes on
-   2026-12-22. Blocked on the design track spec (asked below). Shape as approved: an in-app
+   2026-12-22. Spec ready 2026-12-22: `docs/design/yard-report.md` (D-120); one PR (M), build
+   split and tests in its section 10. Shape as approved: an in-app
    card on Home on the 1st plus one local notification, no email and no backend; only months
    with 2+ mows (first report early April); five sections from on-device data (mows and days
    between vs your usual; longest gap against the 1/3 rule at your HOC, from grass growth;
@@ -709,6 +710,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `docs/design/pre-emergent.md` matches what shipped in #132 to #134 as of 2026-12-11 (the
    built copy and confirms are folded in; the fall pre-emergent question is noted there as
    open with Kent).
+   `docs/design/pre-emergent.md` has D-119 folded in (2026-12-22; the fall question is closed).
+   `docs/design/yard-report.md` (D-120) is the Monthly Yard Report spec, ready 2026-12-22.
    `docs/design/grass-growth.md` (D-115, D-116) and `docs/design/smart-checklists.md` (D-117,
    D-118) match what shipped in #154/#155 and #158/#159 as of 2026-12-17.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
@@ -719,16 +722,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    (ground and card corner redrawn, nothing else touched). Refresh the four `site/shot-*.png`
    and `og.png` when a screen on them changes visibly. Since #145 the smoke flow
    hides that button, so captures from runs after 2026-12-13 need no edit.
-   From the app track (2026-12-22): fold D-119 into `docs/design/pre-emergent.md` section 2
-   (only a January to June pre-emergent opens the season; the open fall question is answered)
-   and delete this note.
 3. Standing rule: `site/trust.html` ("Your data") is the plain-language summary of
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
-4. Monthly Yard Report spec (asked by the app track 2026-12-22; Kent said yes). Write
-   `docs/design/yard-report.md` in the shape approved under App track item 15: the Home card on
-   the 1st, the notification copy, the five sections with their gates and unlock hints, the
-   months skipped, and where it lives after it is dismissed. Mark it Spec'd in Notion when done.
 
 ## Recommended adds (for the digest)
 

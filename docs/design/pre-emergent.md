@@ -1,7 +1,7 @@
 # Pre-emergent application + Season Opener spec
 
 Status: built 2026-12-10 in three PRs (#132 job, #133 opener, #134 reminder); this file is
-updated to what shipped (design track, 2026-12-11). Specified by the design track, 2026-12-08, for App track item 4, approved by Kent
+updated to what shipped (design track, 2026-12-11; D-119, #164, folded in 2026-12-22). Specified by the design track, 2026-12-08, for App track item 4, approved by Kent
 2026-12-03. Hard date: in TestFlight by mid-February. Part of the redesign spec
 (`docs/design/redesign.md`): its tokens, components, and rules apply here unchanged, and where
 this file names a screen section there, it amends that section. No new tokens. No new Figma
@@ -10,7 +10,7 @@ frames: every screen below is an existing frame with different rows or copy.
 Pillars: the job type is Track; the reminder, the celebration and the card are Prove.
 
 What it is, in one line: a third job, `Pre-emergent`, beside `Mow` and `Leaf cleanup`; the
-first one of a calendar year opens that year's season; one local notification says when the
+first one dated January to June opens that year's season (D-119); one local notification says when the
 user's window opens.
 
 What it is not: no product list or store, no soil temperature (the weather endpoint has none,
@@ -110,7 +110,10 @@ opener's `Share season open` card when the newest session is the opener.
 
 The season is the calendar year in local time, the same season as the Season Recap (D-103).
 The season opener is derived, never stored: the earliest session by `startedAt` in that year
-whose job is `pre_emergent`, not counting one dated after now. Editing or deleting sessions moves it (delete the opener and the
+whose job is `pre_emergent` and whose local month is January to June (D-119), not counting
+one dated after now. A pre-emergent dated July to December (a fall Poa annua pass) is an
+ordinary pre-emergent: no `SEASON WEEK` on Mow saved, no `Season` row or `Season opener` pill,
+no SEASON OPEN share card, and it never restarts the streak. Editing or deleting sessions moves it (delete the opener and the
 next pre-emergent that year becomes it). Only the current year's opener gets the celebration;
 an old-dated pre-emergent saved for a past year is an ordinary pre-emergent.
 
@@ -126,11 +129,8 @@ streak's own week rule, local weeks (D-109) and the dormant rule (D-110), both b
 that winter streak ends and the season starts. The Season Recap opts out of the cut: its
 `longestStreakWeeks` and streak read the whole season.
 
-Open question with Kent (Needs your call, 2026-12-10): a fall pre-emergent (a September Poa
-annua application) is the first of the year for someone who skipped spring, so it opens the
-season in September and drops their summer streak to 1. The recommendation on the table is
-that only a pre-emergent dated January to June can open the season. Until Kent answers, the
-rule above stands as built.
+Answered by Kent 2026-12-22 (D-119): only a pre-emergent dated January to June can open the
+season. The fall question is closed; shipped in #164.
 
 Say it once in the digest when it ships: a user with a winter streak sees it go to 1 on the
 day they log their first pre-emergent. That is the point (a fresh season), and the Mow saved
