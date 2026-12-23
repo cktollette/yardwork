@@ -217,3 +217,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   compares consecutive mows that set a height, skipping one that did not.
   Alternative rejected: falling to `Season so far` whenever the weather is not loaded,
   which hid the scalp line for every lawn with no grass type. Reversible: cheap.
+- **D-122** (2026-12-23, Kent): Order after v1. v1 closes without community and launches free on the
+  App Store; then v1.5 (sharing), v2 (community), then Pro. Community has no user-count gate: it
+  ships when it is ready or when there is momentum to use. This lifts "Sequencing: users before
+  backend" (D-017 in `decisionlog.md`). Alternative rejected: holding community until 50 people
+  log mows three weeks running. Reversible: easy.
