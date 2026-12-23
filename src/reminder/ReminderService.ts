@@ -14,6 +14,10 @@ export interface ReminderService {
   schedule(at: number, content: { title: string; body: string }): Promise<void>;
   /** Removes the pre-emergent reminder, if any. */
   cancel(): Promise<void>;
-  /** Calls `onTap` when the user taps the reminder; returns an unsubscribe. */
+  /** Replaces the one Monthly Yard Report notification with one at `at`. */
+  scheduleReport(at: number, content: { title: string; body: string }): Promise<void>;
+  /** Removes the Yard Report notification, if any. */
+  cancelReport(): Promise<void>;
+  /** Calls `onTap` when the user taps either notification; returns an unsubscribe. */
   onTap(onTap: () => void): () => void;
 }

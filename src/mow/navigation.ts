@@ -32,6 +32,8 @@ export type RootStackParamList = {
   Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
   /** The full stats screen — pushed from the Profile tab (was the Stats tab). */
   Statistics: undefined;
+  /** The Monthly Yard Report for last month (D-120), from Home's card or Statistics. */
+  YardReport: undefined;
   /**
    * Save a session. `manual` (Log a past mow, or an unfinished mow recovered at
    * launch) makes the date, start time, and duration editable; the timer's

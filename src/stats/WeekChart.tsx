@@ -5,6 +5,11 @@ import { barHeights, formatWeekMinutes, formatWeekStart, type ChartWeek } from '
 type Props = {
   /** Oldest week first, the current week last (weeklyMinutes). */
   weeks: ChartWeek[];
+  /**
+   * The right axis label and the spoken name of the last bar. Default `This
+   * week`; the Yard Report names the month's last day (`Nov 30`).
+   */
+  endLabel?: string;
 };
 
 /** Geometry from the redesign spec (Statistics, chart card). */
@@ -23,7 +28,7 @@ const STUB_HEIGHT = 3;
  * them with no measuring pass, and the 4 px rounded tops stay 4 px at any
  * width (a stretched viewBox would squash them).
  */
-export default function WeekChart({ weeks }: Props) {
+export default function WeekChart({ weeks, endLabel = 'This week' }: Props) {
   if (weeks.length === 0) return null;
   const heights = barHeights(weeks, CHART_HEIGHT, BAR_MIN_HEIGHT);
   const thisWeek = weeks[weeks.length - 1];
@@ -34,7 +39,7 @@ export default function WeekChart({ weeks }: Props) {
       accessibilityRole="image"
       accessibilityLabel={`Minutes per week for the last ${weeks.length} weeks. ${active} of ${
         weeks.length
-      } weeks have time logged. This week: ${formatWeekMinutes(thisWeek.minutes)}.`}
+      } weeks have time logged. ${endLabel}: ${formatWeekMinutes(thisWeek.minutes)}.`}
       testID="week-chart"
     >
       <View style={styles.bars}>
@@ -56,7 +61,7 @@ export default function WeekChart({ weeks }: Props) {
       </View>
       <View style={styles.axis}>
         <Text style={styles.axisLabel}>{formatWeekStart(weeks[0].startMs)}</Text>
-        <Text style={styles.axisLabel}>This week</Text>
+        <Text style={styles.axisLabel}>{endLabel}</Text>
       </View>
     </View>
   );

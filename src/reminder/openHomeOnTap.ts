@@ -6,7 +6,7 @@ export interface TapNavigation {
 }
 
 /**
- * Tapping the pre-emergent reminder opens Home, but only from the tabs: a
+ * Tapping the pre-emergent reminder or the Yard Report opens Home, but only from the tabs: a
  * pushed screen (Save mow, Mow edit, the lawn editor, the equipment form) may
  * hold unsaved input, and navigating to Tabs would pop it. Returns whether it
  * navigated.

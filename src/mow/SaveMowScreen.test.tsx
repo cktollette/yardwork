@@ -3,6 +3,8 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import SaveMowScreen from './SaveMowScreen';
 import type { DraftMow } from './timer';
 
+// The Yard Report sync reads the log and the notification service; covered by its own tests.
+jest.mock('../report/syncReportFromLog', () => ({ syncReportFromLog: jest.fn() }));
 jest.mock('./asyncStorageRepositories', () => ({
   mowRepository: {
     listMows: jest.fn(),
@@ -134,6 +136,8 @@ describe('SaveMowScreen — short-mow confirmation', () => {
     await pressAlertButton('Save anyway');
 
     expect(mowRepository.saveMow).toHaveBeenCalledTimes(1);
+    // The Yard Report notification is re-synced after a save (D-120).
+    expect(jest.requireMock('../report/syncReportFromLog').syncReportFromLog).toHaveBeenCalled();
     expect(mowRepository.saveMow).toHaveBeenCalledWith({
       propertyId: 'prop-1',
       startedAt: STARTED_AT,

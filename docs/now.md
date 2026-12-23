@@ -119,15 +119,12 @@ screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checki
 14. Season opener only January to June: SHIPPED 2026-12-22 (D-119; Kent's yes to the
    2026-12-20 digest, follow-up to the season opener, no backlog row). See Merged since build 23.
 
-15. Monthly Yard Report (Guide, v1, M; Notion row "Monthly Yard Report"). Kent said yes on
-   2026-12-22. Spec ready 2026-12-22: `docs/design/yard-report.md` (D-120); one PR (M), build
-   split and tests in its section 10. Shape as approved: an in-app
-   card on Home on the 1st plus one local notification, no email and no backend; only months
-   with 2+ mows (first report early April); five sections from on-device data (mows and days
-   between vs your usual; longest gap against the 1/3 rule at your HOC, from grass growth;
-   clipping bags after short vs long gaps, gated; biggest HOC drop as a scalping flag; last 8
-   weeks plus season so far). Not in v1: peer benchmarks, email. Interpretation is Pro,
-   ungated until Pro exists (D-103). Target: in TestFlight by mid-March.
+15. Monthly Yard Report: SHIPPED 2026-12-23 (D-120, D-121; backlog row "Monthly Yard Report",
+   Guide, v1, M; see Merged since build 23). The first real report lands Jan 1 only for someone
+   with 2+ mows in December; for most users the first one is early April.
+   Refill check 2026-12-23: the rest of the v1 backlog still needs a backend, a stored-photo
+   restructure, Spotify credentials, or fertilizer logging (see item 13). Nothing buildable
+   without Kent; the app track takes chores and device findings until he answers.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -146,6 +143,22 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 23 (goes out with the next Saturday build):
+
+- Monthly Yard Report (D-120, D-121). RISKY UI CHANGE, look at it first: the Home card's three
+  lines at a small phone's width, and the 8 bar chart (it reuses the 12 bar layout). On the
+  1st to the 10th, after a month with 2+ mows, Home shows a `NOVEMBER REPORT` card under the
+  buttons (headline `6 mows - every 5 days`, one line, `See your report`, a close button).
+  Statistics carries a `November report` row all month. The report screen has five cards:
+  MOWS (count, average gap, pace against your usual), LONGEST GAP (days, and the 1/3 rule at
+  1.5x your usual), CLIPPINGS (bags after short vs long gaps over 8 weeks, gated), HEIGHT OF
+  CUT (biggest drop, `Scalping risk` at a third or more), LAST 8 WEEKS (chart, season so far).
+  One local notification, 9 AM on the 1st, set once the month has its second mow and
+  notifications are already allowed (the report screen can ask, sharing the pre-emergent
+  ask's once-a-year budget). Storage: one additive key, `@yardwork/yard-report-dismissed`.
+  While a report exists Home's weather request reaches back 92 days (same service, same
+  rounded coordinate). No native change. Verified by types, unit tests, CI, and an independent
+  review. Never run on a phone. Check on device: with 2 December mows logged, open Home on
+  Jan 1 to 10 (or set the phone's date to Jan 2).
 
 - Season opener only January to June (D-119). A pre-emergent dated July to December (a fall
   Poa annua pass) is now an ordinary pre-emergent: no `SEASON WEEK` on Mow saved, no `Season`
@@ -712,6 +725,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    open with Kent).
    `docs/design/pre-emergent.md` has D-119 folded in (2026-12-22; the fall question is closed).
    `docs/design/yard-report.md` (D-120) is the Monthly Yard Report spec, ready 2026-12-22.
+   From the app track (2026-12-23): it shipped; fold D-121 (where the build filled gaps in the
+   spec) into `yard-report.md` and delete this note.
    `docs/design/grass-growth.md` (D-115, D-116) and `docs/design/smart-checklists.md` (D-117,
    D-118) match what shipped in #154/#155 and #158/#159 as of 2026-12-17.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to

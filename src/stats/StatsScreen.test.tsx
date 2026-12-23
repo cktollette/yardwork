@@ -329,3 +329,23 @@ describe('StatsScreen - season recap card (D-103)', () => {
   });
 });
 
+
+describe('StatsScreen - Yard Report row (D-120)', () => {
+  it('last month has 2 mows: the row goes first, above the season card, and opens the report', async () => {
+    // NOW is Dec 4; Nov 20 and Nov 27 are November mows.
+    const tree = await renderStats(weekly(3), WITH_LAWN);
+    const out = json(tree);
+    expect(out).toContain('November report');
+    expect(out).toContain('2 mows - 7 days apart');
+    expect(out.indexOf('November report')).toBeLessThan(out.indexOf('2026 SEASON'));
+    pressText(tree, 'November report');
+    expect(navigation.navigate).toHaveBeenCalledWith('YardReport');
+  });
+
+  it('shows all month, after the 10th too; not with one mow last month', async () => {
+    jest.spyOn(Date, 'now').mockImplementation(() => Date.parse('2026-12-28T12:00:00Z'));
+    const nov = [mow({ startedAt: Date.parse('2026-11-05T15:00:00Z') }), mow({ startedAt: Date.parse('2026-11-12T15:00:00Z') })];
+    expect(json(await renderStats(nov))).toContain('November report');
+    expect(json(await renderStats([nov[0]]))).not.toContain('November report');
+  });
+});

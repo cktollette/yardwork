@@ -56,6 +56,8 @@ jest.mock('../reminder/ExpoReminderService', () => ({
     requestPermission: jest.fn(),
     schedule: jest.fn(),
     cancel: jest.fn(),
+    scheduleReport: jest.fn(),
+    cancelReport: jest.fn(),
     onTap: jest.fn(),
   },
 }));
@@ -63,12 +65,17 @@ jest.mock('../reminder/askedStore', () => ({
   readAskedYear: jest.fn(),
   writeAskedYear: jest.fn(),
 }));
+jest.mock('../report/dismissedStore', () => ({
+  readDismissedMonth: jest.fn(),
+  writeDismissedMonth: jest.fn(),
+}));
 import {
   mowRepository,
   propertyRepository,
 } from '../mow/asyncStorageRepositories';
 import { expoReminderService } from '../reminder/ExpoReminderService';
 import { readAskedYear, writeAskedYear } from '../reminder/askedStore';
+import { readDismissedMonth, writeDismissedMonth } from '../report/dismissedStore';
 import { useInProgressTimer } from '../mow/useInProgressTimer';
 import { useUnfinishedMowRecovery } from '../mow/unfinishedMowRecovery';
 
@@ -108,6 +115,7 @@ async function renderHome(): Promise<ReactTestRenderer> {
         <NavigationContainer>
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Tabs" component={Tabs} />
+            <Stack.Screen name="YardReport">{() => <Text>YARD_REPORT_SCREEN</Text>}</Stack.Screen>
             <Stack.Screen name="MowDetail">
               {({ route }) => <Text>{`MOW_DETAIL ${route.params.mowId}`}</Text>}
             </Stack.Screen>
@@ -198,6 +206,10 @@ beforeEach(() => {
   (expoReminderService.cancel as jest.Mock).mockResolvedValue(undefined);
   (readAskedYear as jest.Mock).mockResolvedValue(null);
   (writeAskedYear as jest.Mock).mockResolvedValue(undefined);
+  (expoReminderService.scheduleReport as jest.Mock).mockResolvedValue(undefined);
+  (expoReminderService.cancelReport as jest.Mock).mockResolvedValue(undefined);
+  (readDismissedMonth as jest.Mock).mockResolvedValue(null);
+  (writeDismissedMonth as jest.Mock).mockResolvedValue(undefined);
 });
 afterEach(() => {
   jest.restoreAllMocks();
@@ -801,5 +813,73 @@ describe('HomeScreen - grass growth card (D-115)', () => {
     setTimer(start(NOW - 60_000));
     listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
     expect(text(await renderHome())).not.toContain('GRASS GROWTH');
+  });
+});
+
+describe('HomeScreen - Monthly Yard Report card (D-120)', () => {
+  // NOW is Dec 2: November is the report month.
+  const NOV = [
+    makeMow({ id: 'n1', startedAt: TWO_WEEKS_AGO, hocInches: 3.5 }),
+    makeMow({ id: 'n2', startedAt: LAST_WEEK, hocInches: 3.5 }),
+  ];
+
+  it('shows under the buttons with the month, the headline, and the season line', async () => {
+    listMows.mockResolvedValue(NOV);
+    const t = await renderHome();
+    const all = text(t);
+    expect(all).toContain('NOVEMBER REPORT');
+    expect(all).toContain('2 mows - 7 days apart');
+    expect(all).toContain('Season so far: 2 mows - 1.4 hours');
+    expect(all.indexOf('NOVEMBER REPORT')).toBeGreaterThan(all.indexOf('Start mow'));
+    await pressText(t, 'See your report');
+    expect(text(t)).toContain('YARD_REPORT_SCREEN');
+  });
+
+  it('dismissing stores the month and hides the card', async () => {
+    listMows.mockResolvedValue(NOV);
+    const t = await renderHome();
+    (readDismissedMonth as jest.Mock).mockResolvedValue('2026-11');
+    const close = t.root.findAll(
+      (n) => n.props.accessibilityLabel === 'Dismiss report' && typeof n.props.onPress === 'function',
+    )[0];
+    await act(async () => {
+      close.props.onPress();
+    });
+    await act(async () => {});
+    expect(writeDismissedMonth).toHaveBeenCalledWith('2026-11');
+    expect(text(t)).not.toContain('NOVEMBER REPORT');
+  });
+
+  it('not for a dismissed month, after the 10th, with one mow, or while a mow runs', async () => {
+    listMows.mockResolvedValue(NOV);
+    (readDismissedMonth as jest.Mock).mockResolvedValue('2026-11');
+    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+
+    (readDismissedMonth as jest.Mock).mockResolvedValue('2026-10');
+    expect(text(await renderHome())).toContain('NOVEMBER REPORT');
+
+    (Date.now as jest.Mock).mockImplementation(() => new Date(2026, 11, 11, 9).getTime());
+    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+    (Date.now as jest.Mock).mockImplementation(() => NOW);
+
+    listMows.mockResolvedValue([NOV[0]]);
+    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+
+    listMows.mockResolvedValue(NOV);
+    setTimer(start(NOW - 60_000));
+    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+  });
+
+  it('schedules the notification once this month has 2 mows and permission is granted', async () => {
+    (expoReminderService.getPermission as jest.Mock).mockResolvedValue('granted');
+    listMows.mockResolvedValue([makeMow({ id: 'd1', startedAt: THIS_WEEK }), makeMow({ id: 'd2', startedAt: NOW - 3600_000 })]);
+    await renderHome();
+    expect(expoReminderService.scheduleReport).toHaveBeenCalledWith(
+      new Date(2027, 0, 1, 9).getTime(),
+      { title: 'Your December yard report', body: 'See how December stacked up: mows, gaps, and height of cut.' },
+    );
+    listMows.mockResolvedValue([makeMow({ id: 'd1', startedAt: THIS_WEEK })]);
+    await renderHome();
+    expect(expoReminderService.cancelReport).toHaveBeenCalled();
   });
 });

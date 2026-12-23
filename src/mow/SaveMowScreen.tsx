@@ -37,6 +37,7 @@ import { captureActivityForMow } from '../activity/captureActivityForMow';
 import { analytics, mowSavedEvent } from '../analytics';
 import type { RootStackScreenProps } from './navigation';
 import { colors, spacing, typography } from '../theme';
+import { syncReportFromLog } from '../report/syncReportFromLog';
 
 type Props = RootStackScreenProps<'SaveMow'>;
 
@@ -252,6 +253,8 @@ export default function SaveMowScreen({ navigation, route }: Props) {
           void captureWeatherForMow(saved.id);
         }
         void captureActivityForMow(saved);
+        // The Yard Report notification follows this month's mow count (D-120).
+        void syncReportFromLog();
         // Anonymous usage event: counts and categories only, never the record.
         analytics.track(mowSavedEvent(saved));
 

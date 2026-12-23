@@ -36,6 +36,7 @@ import type { MowEdit } from './editMow';
 import type { Mow } from './models';
 import type { RootStackScreenProps } from './navigation';
 import { colors, spacing, typography } from '../theme';
+import { syncReportFromLog } from '../report/syncReportFromLog';
 
 /** Order-insensitive equality for two type lists. */
 function sameTypes(a: EquipmentType[], b: EquipmentType[]): boolean {
@@ -347,6 +348,8 @@ export default function MowEditScreen({ navigation, route }: Props) {
       setBusy(true);
       try {
         await mowRepository.update(mow.id, patch);
+        // A date or job change can move this month's mow count (D-120).
+        void syncReportFromLog();
         navigation.goBack();
       } catch {
         setBusy(false);
@@ -399,6 +402,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
           setBusy(true);
           try {
             await mowRepository.delete(mow.id);
+            void syncReportFromLog();
             // Leave the form AND the read view under it: that session is gone.
             navigation.pop(2);
           } catch {

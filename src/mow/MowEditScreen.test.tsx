@@ -6,6 +6,8 @@ import type { Mow } from './models';
 import type { Weather } from '../weather/WeatherService';
 import type { Activity } from '../activity/ActivityService';
 
+// The Yard Report sync reads the log and the notification service; covered by its own tests.
+jest.mock('../report/syncReportFromLog', () => ({ syncReportFromLog: jest.fn() }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
@@ -160,6 +162,7 @@ describe('MowEditScreen — zone coverage wiring', () => {
     act(() => zonePicker(tree).props.onToggle('z1')); // deselect z1 → subset [z2]
     await saveChanges(tree);
     expect(mowRepository.update).toHaveBeenCalledWith('mow-1', { zoneIds: ['z2'] });
+    expect(jest.requireMock('../report/syncReportFromLog').syncReportFromLog).toHaveBeenCalled();
   });
 
   it('collapses an all-zones selection back to absent (undefined) in the patch', async () => {
@@ -736,6 +739,7 @@ describe('MowEditScreen - redesign', () => {
     });
 
     expect(mowRepository.delete).toHaveBeenCalledWith('mow-1');
+    expect(jest.requireMock('../report/syncReportFromLog').syncReportFromLog).toHaveBeenCalled();
     expect(navigation.pop).toHaveBeenCalledWith(2);
     alert.mockRestore();
   });
