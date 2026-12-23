@@ -6,6 +6,7 @@ import {
   addDays,
   localDayKey,
   MAX_FORECAST_DAYS_AHEAD,
+  MAX_PAST_DAYS,
   neededPastDays,
   type GrowthMow,
 } from './growth';
@@ -39,6 +40,12 @@ export function useGrassGrowth(
   mows: readonly GrowthMow[],
   /** A new value (Home's fresh read on each focus) re-checks the cache. */
   refreshToken?: unknown,
+  /**
+   * Ask for the full 92 days instead of what the growth card needs: while a
+   * Monthly Yard Report exists, so its month and the 8 weeks before its end
+   * are covered (yard-report.md section 2). Same request and cache.
+   */
+  fullHistory = false,
 ): { weather: GrassGrowthWeather; retry: () => void } {
   const [weather, setWeather] = useState<GrassGrowthWeather>({ phase: 'loading' });
   const [attempt, setAttempt] = useState(0);
@@ -49,7 +56,7 @@ export function useGrassGrowth(
   // not refetch; the load reruns on activation, a retry, or a new mow count.
   const inputs = useRef({ zones, mows });
   inputs.current = { zones, mows };
-  const pastDays = neededPastDays(mows, Date.now());
+  const pastDays = fullHistory ? MAX_PAST_DAYS : neededPastDays(mows, Date.now());
 
   useEffect(() => {
     if (!active) return;

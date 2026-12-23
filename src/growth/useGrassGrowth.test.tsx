@@ -27,8 +27,8 @@ const ZONES = [] as Zone[];
 const MOWS = [{ startedAt: NOW - 3 * 86_400_000 }];
 
 let latest!: { weather: GrassGrowthWeather; retry: () => void };
-function Harness({ active, token = 0 }: { active: boolean; token?: number }) {
-  latest = useGrassGrowth(active, ZONES, MOWS, token);
+function Harness({ active, token = 0, full = false }: { active: boolean; token?: number; full?: boolean }) {
+  latest = useGrassGrowth(active, ZONES, MOWS, token, full);
   return null;
 }
 async function mount(active = true) {
@@ -153,6 +153,17 @@ describe('useGrassGrowth', () => {
     await mount();
     await act(async () => latest.retry());
     expect(dailyTemperatureService.getDailyTemperatures).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for the full 92 days while a Yard Report exists, and a short cache refetches', async () => {
+    cache.loadGrowthCache.mockResolvedValue(FRESH);
+    await act(async () => {
+      create(<Harness active full />);
+    });
+    expect(dailyTemperatureService.getDailyTemperatures).toHaveBeenCalledWith(33.1, -96.8, {
+      pastDays: 92,
+      forecastDays: 16,
+    });
   });
 
   it('reports no coordinate without a request', async () => {

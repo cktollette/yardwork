@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
-import Card from '../components/Card';
+import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
 import Eyebrow from '../components/Eyebrow';
 import StatRow, { type StatCell } from '../components/StatRow';
@@ -13,6 +13,8 @@ import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositori
 import { formatCompact, formatThousands } from '../mow/format';
 import { formatHoc } from '../mow/hoc';
 import type { RootStackScreenProps } from '../mow/navigation';
+import ListRow from '../components/ListRow';
+import { deriveYardReport, reportHeadline } from '../report/yardReport';
 import ShareCardModal from '../share/ShareCardModal';
 import { buildSeasonRecapModel } from '../share/seasonRecapModel';
 import type { ShareCardModel } from '../share/shareCardModel';
@@ -64,6 +66,8 @@ export default function StatsScreen({ navigation }: Props) {
           weeks: weeklyMinutes(mows, now),
           // Offered Dec 1 to the end of Feb, when the season has a mow (D-103).
           recap: deriveSeasonRecap(mows, prop.zones, now),
+          // Last month's Yard Report, all month (D-120). The row needs no weather.
+          report: deriveYardReport({ sessions: mows, zones: prop.zones, days: [], now }),
         };
       },
     ),
@@ -73,7 +77,7 @@ export default function StatsScreen({ navigation }: Props) {
   if (status === 'error') return <ErrorState onRetry={reload} />;
   // First read in flight: render nothing rather than a flash of empty stats.
   if (data === null) return <View style={styles.container} />;
-  const { stats, property, weeks, recap } = data;
+  const { stats, property, weeks, recap, report } = data;
 
   const totalArea = totalAreaSqFt(property.zones);
   const thisWeek = weeks[weeks.length - 1];
@@ -119,6 +123,16 @@ export default function StatsScreen({ navigation }: Props) {
         style={styles.container}
         contentContainerStyle={[styles.content, { paddingBottom: spacing.xxl + insets.bottom }]}
       >
+        {report !== null && (
+          <Card style={styles.rowCard}>
+            <ListRow
+              title={`${report.month.label} report`}
+              subtitle={reportHeadline(report)}
+              onPress={() => navigation.navigate('YardReport')}
+            />
+          </Card>
+        )}
+
         {recap !== null && (
           <Card>
             <Eyebrow>{`${recap.year} SEASON`}</Eyebrow>
@@ -271,6 +285,7 @@ export default function StatsScreen({ navigation }: Props) {
 }
 
 const styles = StyleSheet.create({
+  rowCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
   container: {
     flex: 1,
     backgroundColor: colors.background,

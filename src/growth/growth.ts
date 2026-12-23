@@ -169,7 +169,7 @@ function mowDays(mows: readonly GrowthMow[]): string[] {
  * Sum of growth potential over the days after `fromDay` through `toDay`
  * inclusive, or null when any of those days is missing from the weather.
  */
-function sumGrowth(
+export function sumGrowth(
   gp: ReadonlyMap<string, number>,
   fromDay: string,
   toDay: string,
@@ -189,6 +189,47 @@ function median(values: number[]): number {
   return sorted.length % 2 === 1 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
 }
 
+/** Growth potential per local day for a grass class. */
+export function growthPotentialMap(
+  days: readonly DailyTemperature[],
+  grassClass: GrassClass,
+): Map<string, number> {
+  const gp = new Map<string, number>();
+  for (const d of days) gp.set(d.date, growthPotential(d.highF, d.lowF, grassClass));
+  return gp;
+}
+
+/**
+ * Your usual: the median growing days of the newest 5 intervals that qualify
+ * by gap, coverage, and growth, or null with fewer than 3. `days` are mow days
+ * newest first (as `mowDays`).
+ */
+export function usualFromMowDays(
+  days: readonly string[],
+  gp: ReadonlyMap<string, number>,
+): { usual: number | null; qualifyingIntervals: number } {
+  const intervals: number[] = [];
+  const pairs = Math.min(days.length - 1, USUAL_MAX_INTERVALS);
+  for (let i = 0; i < pairs; i++) {
+    const later = days[i];
+    const earlier = days[i + 1];
+    const gap = daysBetween(earlier, later);
+    if (gap < INTERVAL_MIN_DAYS || gap > INTERVAL_MAX_DAYS) continue;
+    const grown = sumGrowth(gp, earlier, later);
+    if (grown === null || grown < INTERVAL_MIN_GROWING_DAYS) continue;
+    intervals.push(grown);
+  }
+  return {
+    usual: intervals.length >= USUAL_MIN_INTERVALS ? median(intervals) : null,
+    qualifyingIntervals: intervals.length,
+  };
+}
+
+/** Local days of mow-job sessions started at or before `asOf`, newest first. */
+export function mowDaysAsOf(mows: readonly GrowthMow[], asOf: number): string[] {
+  return mowDays(mows.filter((m) => m.startedAt <= asOf));
+}
+
 /** The whole model: one result for the Home card. */
 export function computeGrowth(input: {
   days: readonly DailyTemperature[];
@@ -201,8 +242,7 @@ export function computeGrowth(input: {
   const days = mowDays(input.mows);
   if (days.length === 0) return { kind: 'noMows' };
 
-  const gp = new Map<string, number>();
-  for (const d of input.days) gp.set(d.date, growthPotential(d.highF, d.lowF, grassClass));
+  const gp = growthPotentialMap(input.days, grassClass);
 
   const today = localDayKey(input.now);
   const lastMowDay = days[0];
@@ -228,18 +268,7 @@ export function computeGrowth(input: {
   const dormant = dormantSum !== null && dormantSum < DORMANT_THRESHOLD;
 
   // Your usual: the newest 5 intervals that qualify by gap, coverage, and growth.
-  const intervals: number[] = [];
-  const pairs = Math.min(days.length - 1, USUAL_MAX_INTERVALS);
-  for (let i = 0; i < pairs; i++) {
-    const later = days[i];
-    const earlier = days[i + 1];
-    const gap = daysBetween(earlier, later);
-    if (gap < INTERVAL_MIN_DAYS || gap > INTERVAL_MAX_DAYS) continue;
-    const grown = sumGrowth(gp, earlier, later);
-    if (grown === null || grown < INTERVAL_MIN_GROWING_DAYS) continue;
-    intervals.push(grown);
-  }
-  const usual = intervals.length >= USUAL_MIN_INTERVALS ? median(intervals) : null;
+  const { usual, qualifyingIntervals } = usualFromMowDays(days, gp);
 
   let due: Due | null = null;
   if (usual !== null && !dormant) {
@@ -272,7 +301,7 @@ export function computeGrowth(input: {
     countingSince,
     growingDays,
     dormant,
-    qualifyingIntervals: intervals.length,
+    qualifyingIntervals,
     usual,
     due,
   };

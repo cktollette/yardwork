@@ -4,6 +4,17 @@ import type { NotificationPermission } from './seasonRow';
 
 /** The one scheduled notification's id, so rescheduling replaces it. */
 export const REMINDER_ID = 'pre-emergent-reminder';
+/** The Monthly Yard Report's notification id (D-120). */
+export const REPORT_ID = 'monthly-report';
+
+async function scheduleAt(id: string, at: number, content: { title: string; body: string }) {
+  await Notifications.cancelScheduledNotificationAsync(id);
+  await Notifications.scheduleNotificationAsync({
+    identifier: id,
+    content: { ...content, data: { kind: id } },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
+  });
+}
 
 function toPermission(status: Notifications.PermissionStatus | string): NotificationPermission {
   if (status === 'granted') return 'granted';
@@ -33,19 +44,21 @@ export const expoReminderService: ReminderService = {
     return toPermission(result.status);
   },
   async schedule(at, content) {
-    await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
-    await Notifications.scheduleNotificationAsync({
-      identifier: REMINDER_ID,
-      content: { ...content, data: { kind: REMINDER_ID } },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.DATE, date: at },
-    });
+    await scheduleAt(REMINDER_ID, at, content);
   },
   async cancel() {
     await Notifications.cancelScheduledNotificationAsync(REMINDER_ID);
   },
+  async scheduleReport(at, content) {
+    await scheduleAt(REPORT_ID, at, content);
+  },
+  async cancelReport() {
+    await Notifications.cancelScheduledNotificationAsync(REPORT_ID);
+  },
   onTap(onTap) {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
-      if (response.notification.request.identifier === REMINDER_ID) onTap();
+      const id = response.notification.request.identifier;
+      if (id === REMINDER_ID || id === REPORT_ID) onTap();
     });
     return () => sub.remove();
   },

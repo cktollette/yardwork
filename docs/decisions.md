@@ -207,3 +207,13 @@ One line per decision: number, date, the call, reversibility. History before D-0
   compare short and long gaps over the 8 weeks to the month's end. The notification carries no
   numbers. Alternatives rejected: stored monthly snapshots (a restructure for an archive no one
   asked for), a height-growth model in inches (no data to fit it). Reversible: cheap.
+- **D-121** (2026-12-23): Where the Yard Report spec is silent: two mows on the same day read
+  `on the same day`; a mean gap under 1.5 days reads `daily` on the card; the Home card's line 3
+  drops only the weather-based 1/3 rule line while the weather loads, so a scalp line still
+  shows (and the card does not flicker from season to scalp); no lawn coordinate behaves as a
+  failed fetch with nothing cached; a failed dismiss write says so in an Alert and keeps the
+  card; a same-day pair has no growing days (it never counts as a 0 day gap in B, A, or C); on
+  the 1st before 9:00 a sync keeps that morning's notification for last month; a height drop
+  compares consecutive mows that set a height, skipping one that did not.
+  Alternative rejected: falling to `Season so far` whenever the weather is not loaded,
+  which hid the scalp line for every lawn with no grass type. Reversible: cheap.

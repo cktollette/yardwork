@@ -32,6 +32,18 @@ import {
   writeAskedYear,
   type NotificationPermission,
 } from '../reminder';
+import { readDismissedMonth, writeDismissedMonth } from '../report/dismissedStore';
+import { syncReport } from '../report/syncReport';
+import YardReportCard from '../report/YardReportCard';
+import {
+  cardLine,
+  deriveYardReport,
+  inHomeCardDays,
+  mowsInMonth,
+  reportHeadline,
+  reportMonthOf,
+  REPORT_MIN_MOWS,
+} from '../report/yardReport';
 import ShareCardModal from '../share/ShareCardModal';
 import { buildSeasonRecapModel } from '../share/seasonRecapModel';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
@@ -106,6 +118,7 @@ export default function HomeScreen({ navigation }: Props) {
       mowRepository.listMows(),
       propertyRepository.getOrCreateDefault(),
       readReminderState(),
+      readDismissedMonth(),
     ]),
   );
   // Keep the one scheduled reminder in line with the zone and the log on every
@@ -113,6 +126,8 @@ export default function HomeScreen({ navigation }: Props) {
   useEffect(() => {
     if (data === null) return;
     void syncReminder(reminderService, data[1].hardinessZone, data[0], Date.now());
+    // The Monthly Yard Report's one notification follows this month's log (D-120).
+    void syncReport(reminderService, data[0], Date.now());
   }, [data]);
   // The same shared store the in-progress banner reads.
   const timer = useInProgressTimer();
@@ -124,13 +139,23 @@ export default function HomeScreen({ navigation }: Props) {
   const growthShown =
     data !== null && data[0].some((m) => isMowJob(m)) && lawnGrassClass(data[1].zones) !== null;
   const growthActive = growthShown && !(timer.loaded && !isIdle(timer.state));
-  const growth = useGrassGrowth(growthActive, data?.[1].zones ?? [], data?.[0] ?? [], data);
+  // While last month has a Yard Report, the fetch asks for the full 92 days so
+  // the report month is covered (yard-report.md section 2).
+  const reportLive =
+    data !== null && mowsInMonth(data[0], reportMonthOf(Date.now())).length >= REPORT_MIN_MOWS;
+  const growth = useGrassGrowth(
+    growthActive,
+    data?.[1].zones ?? [],
+    data?.[0] ?? [],
+    data,
+    reportLive,
+  );
 
   // A rejected read surfaces the error state instead of hanging on blank.
   if (status === 'error') return <ErrorState onRetry={reload} />;
   // First read in flight: render nothing rather than a flash of the empty state.
   if (data === null) return <View style={styles.container} />;
-  const [mows, property, reminder] = data;
+  const [mows, property, reminder, dismissedMonth] = data;
 
   const mowInProgress = timer.loaded && !isIdle(timer.state);
   const contentStyle = [styles.content, { paddingBottom: tabBarClearance }];
@@ -267,6 +292,27 @@ export default function HomeScreen({ navigation }: Props) {
     else navigation.navigate('Profile', { openLocation: true });
   };
 
+  // The Monthly Yard Report card: the 1st to the 10th, until dismissed, never
+  // while a mow is running (D-120).
+  const reportMonth = reportMonthOf(now);
+  const report =
+    reportLive && !mowInProgress && inHomeCardDays(now) && dismissedMonth !== reportMonth.key
+      ? deriveYardReport({
+          sessions: mows,
+          zones: property.zones,
+          days: growth.weather.phase === 'ready' ? growth.weather.cache.days : [],
+          now,
+        })
+      : null;
+  const dismissReport = async () => {
+    try {
+      await writeDismissedMonth(reportMonth.key);
+    } catch {
+      Alert.alert('Could not dismiss the report', 'Try again in a moment.');
+    }
+    reload();
+  };
+
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const allTime: StatCell[] = [
     { value: stats.lifetimeMows, label: 'mows' },
@@ -322,6 +368,16 @@ export default function HomeScreen({ navigation }: Props) {
             )}
             {pastMowButton}
           </View>
+        )}
+
+        {report !== null && (
+          <YardReportCard
+            eyebrow={`${report.month.label.toUpperCase()} REPORT`}
+            headline={reportHeadline(report)}
+            line={cardLine(report, growth.weather.phase === 'ready')}
+            onOpen={() => navigation.navigate('YardReport')}
+            onDismiss={() => void dismissReport()}
+          />
         )}
 
         {homeStatus !== 'inProgress' && mows.some((m) => isMowJob(m)) && (

@@ -10,6 +10,8 @@ function service(permission: 'granted' | 'denied' | 'undetermined' = 'granted') 
     requestPermission: jest.fn(),
     schedule: jest.fn().mockResolvedValue(undefined),
     cancel: jest.fn().mockResolvedValue(undefined),
+    scheduleReport: jest.fn().mockResolvedValue(undefined),
+    cancelReport: jest.fn().mockResolvedValue(undefined),
     onTap: jest.fn(),
   } satisfies ReminderService;
 }

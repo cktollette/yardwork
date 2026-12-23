@@ -22,6 +22,7 @@ import RootTabs from './src/navigation/RootTabs';
 import { openHomeOnTap, reminderService } from './src/reminder';
 import { pushedScreenHeaderOptions } from './src/navigation/screenHeader';
 import StatsScreen from './src/stats/StatsScreen';
+import YardReportScreen, { yardReportTitle } from './src/report/YardReportScreen';
 import { colors } from './src/theme';
 
 // Set the Mapbox public access token once at app start, before any MapView
@@ -49,7 +50,7 @@ export default function App() {
   const timer = useInProgressTimer();
   // Development smoke runs only: write the demo data before any screen reads.
   const seeded = useSmokeSeed();
-  // Tapping the pre-emergent reminder opens Home from the tabs, never over a
+  // Tapping the pre-emergent reminder or the Yard Report opens Home from the tabs, never over a
   // pushed form (a cold start lands on Home anyway, unless a mow is running).
   useEffect(() => reminderService.onTap(() => openHomeOnTap(navigationRef)), []);
   // Late steps and distance from a watch: re-read recent mows that have none.
@@ -90,6 +91,11 @@ export default function App() {
             name="Statistics"
             component={StatsScreen}
             options={{ title: 'Statistics' }}
+          />
+          <Stack.Screen
+            name="YardReport"
+            component={YardReportScreen}
+            options={() => ({ title: yardReportTitle(Date.now()) })}
           />
           <Stack.Screen
             name="SaveMow"
