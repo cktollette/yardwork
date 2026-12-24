@@ -132,10 +132,8 @@ submission: Tuesday 2027-01-26 (proposed to Kent 2026-12-23, not yet confirmed; 
 his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 until submission,
 `main` takes only launch fixes; v1.5 work waits on branches. Work items 16 to 19 first, one per run.
 
-16. Launch blocker, map credit. `LawnDrawScreen.tsx` sets `logoEnabled={false}` and
-   `attributionEnabled={false}`. Mapbox requires its logo and attribution on the map (they may be
-   moved, not hidden: https://docs.mapbox.com/help/dive-deeper/attribution/). Turn both on and
-   place them clear of the bottom controls. RISKY UI CHANGE: Kent checks it on his phone.
+16. Launch blocker, map credit: SHIPPED 2026-12-23 (see Merged since build 23). RISKY UI CHANGE:
+   Kent checks it on his phone.
 17. Launch blocker, iPhone only. `app.json` has `ios.supportsTablet: true`, so review would test
    iPad and the listing would need iPad screenshots, and Apple does not reliably allow dropping
    iPad after the first release. Set it to false. Native change, batch it with item 18.
@@ -179,6 +177,14 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 23 (goes out with the next Saturday build):
+
+- Map credit on lawn drawing (launch blocker, Mapbox terms). RISKY UI CHANGE, look at it with
+  the Yard Report. The Mapbox logo now shows bottom left and the attribution `i` button bottom
+  right, both 8 pt above the floating bar (they were hidden). Verified by types, unit tests,
+  CI, and an independent review. Never run on a phone, so whether iOS adds the home indicator
+  inset on top of the 88 pt is unconfirmed. Check on device: Lawn > draw a zone, see both
+  sit just above the bar, clear of it and of every point you tap; tap the `i` and see
+  Mapbox's attribution sheet.
 
 - Monthly Yard Report (D-120, D-121). RISKY UI CHANGE, look at it first: the Home card's three
   lines at a small phone's width, and the 8 bar chart (it reuses the 12 bar layout). On the

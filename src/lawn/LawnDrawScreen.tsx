@@ -557,8 +557,13 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
         onLayout={measureMap}
         scrollEnabled={mapScrollEnabled}
         scaleBarEnabled={false}
-        logoEnabled={false}
-        attributionEnabled={false}
+        // Mapbox's terms require its logo and attribution on the map: they may
+        // move, never hide. Both sit just above the floating bar, logo left,
+        // the attribution button right, clear of every control.
+        logoEnabled
+        logoPosition={MAP_LOGO_POSITION}
+        attributionEnabled
+        attributionPosition={MAP_ATTRIBUTION_POSITION}
       >
         <Camera
           centerCoordinate={cameraCenter}
@@ -705,6 +710,11 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
 }
 
 const PILL_HEIGHT = 38;
+
+/** The map ornaments' bottom edge: 8 pt above the floating bar's top. */
+export const MAP_ORNAMENT_BOTTOM = TAB_BAR_BOTTOM_GAP + TAB_BAR_HEIGHT + spacing.sm;
+export const MAP_LOGO_POSITION = { bottom: MAP_ORNAMENT_BOTTOM, left: TAB_BAR_INSET };
+export const MAP_ATTRIBUTION_POSITION = { bottom: MAP_ORNAMENT_BOTTOM, right: TAB_BAR_INSET };
 
 /** The white Cancel pill, top left. */
 function CancelPill({ top, onPress }: { top: number; onPress: () => void }) {
