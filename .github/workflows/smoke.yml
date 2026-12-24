@@ -158,8 +158,14 @@ jobs:
         env:
           APP: ${{ steps.app.outputs.path }}
         run: |
+          # The 6.9-inch Pro Max first: App Store Connect wants 6.9-inch
+          # screenshots (1320 x 2868), and the listing's come from this run.
           udid=$(xcrun simctl list devices available -j \
-            | jq -r '[.devices[] | .[] | select(.name == "iPhone 16 Pro")][0].udid')
+            | jq -r '[.devices[] | .[] | select(.name == "iPhone 16 Pro Max")][0].udid')
+          if [ -z "$udid" ] || [ "$udid" = "null" ]; then
+            udid=$(xcrun simctl list devices available -j \
+              | jq -r '[.devices[] | .[] | select(.name == "iPhone 16 Pro")][0].udid')
+          fi
           if [ -z "$udid" ] || [ "$udid" = "null" ]; then
             udid=$(xcrun simctl list devices available -j \
               | jq -r '[.devices[] | .[] | select(.name | startswith("iPhone"))][0].udid')

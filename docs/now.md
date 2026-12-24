@@ -146,7 +146,11 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
    size App Store Connect accepts, from the smoke run. Check the privacy label against what
-   the app sends, including the rounded coordinate to the weather services.
+   the app sends, including the rounded coordinate to the weather services. SHIPPED 2026-12-24:
+   the text is in `docs/launch/app-store.md`, ready to paste. The smoke job now boots an iPhone
+   16 Pro Max first, so the next Saturday run (2026-12-26) gives 1320 x 2868 captures; today's
+   branch holds 1206 x 2622, which App Store Connect does not take. The label question is
+   under Needs your call.
 20. v1.5 "Show off your lawn", in this order: Share card 9:16 Stories layout (S), Camera overlay
    for consistent photos (M), Lawn Album (M), Pattern planner (L, prototype first). All on
    device, no backend. Each needs a short spec from the design track. Start after 16 to 19.
@@ -818,7 +822,13 @@ The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
 ## Needs your call
 
-Nothing open. Kent answered the 2026-12-20 digest on 2026-12-22 ("go with your
+- Privacy label: add Coarse Location (not linked, not used for tracking, App Functionality).
+  The phone sends the lawn coordinate, rounded to about half a mile, to OpenWeather and
+  Open-Meteo, and the map area to Mapbox; the label published 2026-12-07 does not list it.
+  Recommendation: add it before submission (App Store Connect > App Privacy > Edit > Location >
+  Coarse Location). Raised 2026-12-24 by the app track; see `docs/launch/app-store.md`.
+
+Earlier: Kent answered the 2026-12-20 digest on 2026-12-22 ("go with your
 recommendation on all of the above"): yes to the Monthly Yard Report, yes to cutting Tasks on
 Mow, yes to only a January to June pre-emergent opening the season (D-119, shipped).
 
