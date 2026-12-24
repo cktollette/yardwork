@@ -182,7 +182,8 @@ Merged since build 23 (goes out with the next Saturday build):
   `ios.supportsTablet` is now false, so the next build no longer runs on iPad as an iPad app
   (native setting; the Saturday build is a full native build). Profile shows `Privacy policy`
   beside `What we collect` and, under them, `Weather data by Open-Meteo.com (CC BY 4.0) and
-  OpenWeather.` with both names as links. Verified by types, unit tests, CI, and an
+  OpenWeather.` with both names as links. RISKY UI CHANGE: the credit row wraps at 13 pt on a
+  small phone. Verified by types, unit tests, CI, and an
   independent review. Never run on a phone. Check on device: open Profile, tap each of the
   four links.
 
@@ -790,6 +791,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
+From the app track (2026-12-24): Profile now shows `Privacy policy` beside `What we collect`
+(same style, 16 apart) and under them a credit row, `Weather data by` [Open-Meteo.com]
+`(CC BY 4.0) and` [OpenWeather], 13 `textSecondary` with the two names as `primary` links
+(separate buttons, so VoiceOver reaches each). Fold it into `redesign.md` (Profile) and delete
+this note.
 4. Launch (D-122): take the word "beta" out of `privacy.html` and `trust.html` (Apple 2.2), with
    the paid Open-Meteo change from App track item 18. The support page is live as
    `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),

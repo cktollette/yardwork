@@ -160,25 +160,26 @@ function SettingsCard() {
       </View>
       {/* Credit for the weather behind grass growth (Open-Meteo, CC BY 4.0)
           and each mow's temperature (OpenWeather). */}
-      <Text style={styles.credit} testID="weather-credit">
-        {'Weather data by '}
-        <Text
-          style={styles.creditLink}
-          accessibilityRole="link"
+      <View style={styles.creditRow} testID="weather-credit">
+        <Text style={styles.credit}>Weather data by</Text>
+        <Pressable
           onPress={() => void openPage(OPEN_METEO_URL, 'Visit open-meteo.com.')}
-        >
-          Open-Meteo.com
-        </Text>
-        {' (CC BY 4.0) and '}
-        <Text
-          style={styles.creditLink}
           accessibilityRole="link"
-          onPress={() => void openPage(OPENWEATHER_URL, 'Visit openweathermap.org.')}
+          hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
         >
-          OpenWeather
-        </Text>
-        .
-      </Text>
+          <Text style={[styles.credit, styles.creditLink]}>Open-Meteo.com</Text>
+        </Pressable>
+        <Text style={styles.credit}>(CC BY 4.0) and</Text>
+        <Pressable
+          onPress={() => void openPage(OPENWEATHER_URL, 'Visit openweathermap.org.')}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={[styles.credit, styles.creditLink]}>OpenWeather</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -395,6 +396,7 @@ const styles = StyleSheet.create({
   settingTitle: { fontSize: typography.settingTitle, color: colors.ink },
   settingSubtitle: { fontSize: typography.caption, color: colors.textSecondary },
   links: { flexDirection: 'row', gap: spacing.lg },
+  creditRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 },
   credit: { fontSize: typography.caption, lineHeight: 18, color: colors.textSecondary },
   creditLink: { color: colors.primary },
   collectLinkText: { fontSize: typography.caption, fontWeight: '600', color: colors.primary },
