@@ -411,6 +411,18 @@ describe('LawnDrawScreen — address search (create mode)', () => {
   });
 });
 
+describe('LawnDrawScreen - map credit (Mapbox terms)', () => {
+  it('shows the Mapbox logo and attribution, above the floating bar', async () => {
+    const tree = await renderDraw('create');
+    const map = tree.root.findByType('MapView' as never);
+    expect(map.props.logoEnabled).toBe(true);
+    expect(map.props.attributionEnabled).toBe(true);
+    // The bar is 64 tall, 16 off the bottom: the ornaments sit 8 above its top.
+    expect(map.props.logoPosition).toEqual({ bottom: 88, left: 12 });
+    expect(map.props.attributionPosition).toEqual({ bottom: 88, right: 12 });
+  });
+});
+
 describe('LawnDrawScreen - phase 5 chrome', () => {
   const json = (tree: ReactTestRenderer) => JSON.stringify(tree.toJSON());
   const tapMap = (tree: ReactTestRenderer, coordinates: Position) =>
