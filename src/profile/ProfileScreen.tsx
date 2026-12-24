@@ -68,13 +68,25 @@ async function sendFeedback(): Promise<void> {
 /** The public summary of what the app collects (site/trust.html). */
 export const TRUST_URL = 'https://getklippa.com/trust.html';
 
-async function openTrust(): Promise<void> {
+/** The privacy policy itself (Apple 5.1.1(i): easy to reach in the app). */
+export const PRIVACY_URL = 'https://getklippa.com/privacy.html';
+/** The weather sources' own sites, for their credit line (Open-Meteo is CC BY 4.0). */
+export const OPEN_METEO_URL = 'https://open-meteo.com/';
+export const OPENWEATHER_URL = 'https://openweathermap.org/';
+
+/** Opens a page in the browser; a failure says where to find it. */
+async function openPage(url: string, fallback: string): Promise<void> {
   try {
-    await Linking.openURL(TRUST_URL);
+    await Linking.openURL(url);
   } catch {
-    Alert.alert('Could not open the page', 'Visit getklippa.com/trust.html to see what we collect.');
+    Alert.alert('Could not open the page', fallback);
   }
 }
+
+const openTrust = () =>
+  openPage(TRUST_URL, 'Visit getklippa.com/trust.html to see what we collect.');
+const openPrivacy = () =>
+  openPage(PRIVACY_URL, 'Visit getklippa.com/privacy.html to read the privacy policy.');
 
 /**
  * Feedback and the usage data switch (D-107) in one card, so neither reads as
@@ -128,14 +140,46 @@ function SettingsCard() {
           />
         </View>
       </Card>
-      <Pressable
-        onPress={openTrust}
-        accessibilityRole="link"
-        hitSlop={8}
-        style={({ pressed }) => [styles.collectLink, pressed && styles.pressed]}
-      >
-        <Text style={styles.collectLinkText}>What we collect</Text>
-      </Pressable>
+      <View style={styles.links}>
+        <Pressable
+          onPress={openTrust}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={styles.collectLinkText}>What we collect</Text>
+        </Pressable>
+        <Pressable
+          onPress={openPrivacy}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={styles.collectLinkText}>Privacy policy</Text>
+        </Pressable>
+      </View>
+      {/* Credit for the weather behind grass growth (Open-Meteo, CC BY 4.0)
+          and each mow's temperature (OpenWeather). */}
+      <View style={styles.creditRow} testID="weather-credit">
+        <Text style={styles.credit}>Weather data by</Text>
+        <Pressable
+          onPress={() => void openPage(OPEN_METEO_URL, 'Visit open-meteo.com.')}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={[styles.credit, styles.creditLink]}>Open-Meteo.com</Text>
+        </Pressable>
+        <Text style={styles.credit}>(CC BY 4.0) and</Text>
+        <Pressable
+          onPress={() => void openPage(OPENWEATHER_URL, 'Visit openweathermap.org.')}
+          accessibilityRole="link"
+          hitSlop={8}
+          style={({ pressed }) => pressed && styles.pressed}
+        >
+          <Text style={[styles.credit, styles.creditLink]}>OpenWeather</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -351,6 +395,9 @@ const styles = StyleSheet.create({
   settingText: { flex: 1, gap: 2 },
   settingTitle: { fontSize: typography.settingTitle, color: colors.ink },
   settingSubtitle: { fontSize: typography.caption, color: colors.textSecondary },
-  collectLink: { alignSelf: 'flex-start' },
+  links: { flexDirection: 'row', gap: spacing.lg },
+  creditRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 4 },
+  credit: { fontSize: typography.caption, lineHeight: 18, color: colors.textSecondary },
+  creditLink: { color: colors.primary },
   collectLinkText: { fontSize: typography.caption, fontWeight: '600', color: colors.primary },
 });

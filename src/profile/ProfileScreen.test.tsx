@@ -1,4 +1,4 @@
-import { Alert, Linking, StyleSheet } from 'react-native';
+import { Alert, Linking, StyleSheet, Text } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import StatRow from '../components/StatRow';
 import type { Mow, Property } from '../mow/models';
@@ -418,6 +418,16 @@ describe('usage data switch (D-107)', () => {
     listEquipment.mockResolvedValue([]);
   });
 
+  /** The link (a pressable with role link) whose text is `label`; fails loudly if missing. */
+  const linkFor = (t: ReactTestRenderer, label: string) => {
+    const link = t.root
+      .findAllByProps({ accessibilityRole: 'link' })
+      .filter((n) => typeof n.props.onPress === 'function')
+      .find((n) => n.findAllByType(Text).some((x) => x.props.children === label));
+    if (!link) throw new Error(`no link labelled ${label}`);
+    return link;
+  };
+
   it('is on when never touched, with its copy and the trust link', async () => {
     const t = await render();
     expect(theSwitch(t).props.value).toBe(true);
@@ -430,6 +440,44 @@ describe('usage data switch (D-107)', () => {
         .props.onPress();
     });
     expect(openURL).toHaveBeenCalledWith('https://getklippa.com/trust.html');
+  });
+
+  it('links the privacy policy itself beside What we collect', async () => {
+    const t = await render();
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    await act(async () => {
+      await linkFor(t, 'Privacy policy').props.onPress();
+    });
+    expect(openURL).toHaveBeenCalledWith('https://getklippa.com/privacy.html');
+  });
+
+  it('credits the weather sources, each linking to its site', async () => {
+    const t = await render();
+    expect(json(t)).toContain('Weather data by');
+    expect(json(t)).toContain('(CC BY 4.0) and');
+    const openURL = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
+    for (const [label, url] of [
+      ['Open-Meteo.com', 'https://open-meteo.com/'],
+      ['OpenWeather', 'https://openweathermap.org/'],
+    ]) {
+      await act(async () => {
+        await linkFor(t, label).props.onPress();
+      });
+      expect(openURL).toHaveBeenCalledWith(url);
+    }
+  });
+
+  it('a link that cannot open says where to find the page', async () => {
+    const t = await render();
+    jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await act(async () => {
+      await linkFor(t, 'Privacy policy').props.onPress();
+    });
+    expect(alert).toHaveBeenCalledWith(
+      'Could not open the page',
+      'Visit getklippa.com/privacy.html to read the privacy policy.',
+    );
   });
 
   it('turning it off saves it, then stops analytics', async () => {

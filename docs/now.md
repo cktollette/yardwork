@@ -134,14 +134,14 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
 
 16. Launch blocker, map credit: SHIPPED 2026-12-23 (see Merged since build 23). RISKY UI CHANGE:
    Kent checks it on his phone.
-17. Launch blocker, iPhone only. `app.json` has `ios.supportsTablet: true`, so review would test
-   iPad and the listing would need iPad screenshots, and Apple does not reliably allow dropping
-   iPad after the first release. Set it to false. Native change, batch it with item 18.
+17. Launch blocker, iPhone only: SHIPPED 2026-12-24 (`ios.supportsTablet` is false; native, rides
+   the next Saturday build, which is a full native build anyway).
 18. Launch blocker, weather and privacy. (a) Move Open-Meteo to its commercial endpoint
    (`customer-api.open-meteo.com` with an `apikey`) once Kent has bought the plan (Blocked on
-   Kent); keep the free endpoint for development. (b) Credit Open-Meteo (CC BY 4.0) and OpenWeather
-   in the app; nothing credits them today. (c) Add a direct `Privacy policy` link on Profile next
-   to `What we collect` (Apple 5.1.1(i) wants the policy itself easy to reach in the app).
+   Kent); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
+   has `Privacy policy` beside `What we collect`, and a credit line under them, `Weather data
+   by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) is
+   still blocked on the plan.
 19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
@@ -177,6 +177,15 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 23 (goes out with the next Saturday build):
+
+- iPhone only, a privacy policy link, and weather credits (launch blockers 17, 18b, 18c).
+  `ios.supportsTablet` is now false, so the next build no longer runs on iPad as an iPad app
+  (native setting; the Saturday build is a full native build). Profile shows `Privacy policy`
+  beside `What we collect` and, under them, `Weather data by Open-Meteo.com (CC BY 4.0) and
+  OpenWeather.` with both names as links. RISKY UI CHANGE: the credit row wraps at 13 pt on a
+  small phone. Verified by types, unit tests, CI, and an
+  independent review. Never run on a phone. Check on device: open Profile, tap each of the
+  four links.
 
 - Map credit on lawn drawing (launch blocker, Mapbox terms). RISKY UI CHANGE, look at it with
   the Yard Report. The Mapbox logo now shows bottom left and the attribution `i` button bottom
@@ -782,6 +791,11 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
+From the app track (2026-12-24): Profile now shows `Privacy policy` beside `What we collect`
+(same style, 16 apart) and under them a credit row, `Weather data by` [Open-Meteo.com]
+`(CC BY 4.0) and` [OpenWeather], 13 `textSecondary` with the two names as `primary` links
+(separate buttons, so VoiceOver reaches each). Fold it into `redesign.md` (Profile) and delete
+this note.
 4. Launch (D-122): take the word "beta" out of `privacy.html` and `trust.html` (Apple 2.2), with
    the paid Open-Meteo change from App track item 18. The support page is live as
    `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),

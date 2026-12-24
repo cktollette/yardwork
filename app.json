@@ -35,7 +35,7 @@
       "./plugins/withoutPushEntitlement"
     ],
     "ios": {
-      "supportsTablet": true,
+      "supportsTablet": false,
       "bundleIdentifier": "com.ktollette.yardwork",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
