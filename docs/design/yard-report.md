@@ -1,6 +1,6 @@
 # Monthly Yard Report spec
 
-Status: ready to build (design track, 2026-12-22), for App track item 15, backlog row "Monthly
+Status: built (#167; spec 2026-12-22, as-built notes D-121 folded in 2026-12-23), for App track item 15, backlog row "Monthly
 Yard Report" (Guide, v1, M). Kent said yes 2026-12-22 to the shape in `docs/now.md` (in-app card
 on Home on the 1st, one local notification, no email, no backend, months with 2+ mows only,
 five sections from on-device data). Part of the redesign spec (`docs/design/redesign.md`): its
@@ -215,6 +215,22 @@ Button/Text `Get next month's report on the 1st` (section 6).
 | Weather failed, no cache | card | row | A count, B days, D, and E render. Section A's pace line is replaced by `Could not load the weather.` and a `Try again` text button; B has no 1/3 line; C shows only its eyebrow and `Needs the weather.` |
 | Log failed to load | ErrorState, no card | ErrorState, no row | ErrorState |
 | Mow in progress | no card | row | as above |
+
+As built (D-121), where the spec was silent:
+
+- Two mows on the same day: the interval reads `on the same day` and has no growing days, so it
+  never counts as a 0 day gap in A, B, or C.
+- A mean gap under 1.5 days reads `daily` on the Home card (`6 mows - daily`), matching A's
+  `Daily on average`.
+- While the weather loads, the Home card's line 3 drops only the 1/3 rule line (it needs the
+  weather); a scalp line still shows, so the card does not flip from season to scalp when the
+  weather lands.
+- No lawn coordinate behaves as `Weather failed, no cache`.
+- A failed dismiss write shows an Alert (`Could not dismiss the report` / `Try again in a moment.`) and keeps
+  the card.
+- On the 1st before 9:00, a sync keeps that morning's notification for last month instead of
+  cancelling it because this month has no mows yet.
+- Section D compares consecutive mows that set a height, skipping a mow that did not.
 
 ## 9. Privacy
 

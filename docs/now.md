@@ -761,8 +761,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    open with Kent).
    `docs/design/pre-emergent.md` has D-119 folded in (2026-12-22; the fall question is closed).
    `docs/design/yard-report.md` (D-120) is the Monthly Yard Report spec, ready 2026-12-22.
-   From the app track (2026-12-23): it shipped; fold D-121 (where the build filled gaps in the
-   spec) into `yard-report.md` and delete this note.
+   It shipped in #167; D-121 is folded in (2026-12-23).
    `docs/design/grass-growth.md` (D-115, D-116) and `docs/design/smart-checklists.md` (D-117,
    D-118) match what shipped in #154/#155 and #158/#159 as of 2026-12-17.
    The December Figma file (LGL88AtvXehzHeBCOJeGJd) is superseded. Figma notes: a paint bound to
@@ -778,8 +777,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    summary in the same PR, and the reverse.
 
 4. Launch (D-122): take the word "beta" out of `privacy.html` and `trust.html` (Apple 2.2), with
-   the paid Open-Meteo change from App track item 18, and have a support page or section ready for
-   the listing. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
+   the paid Open-Meteo change from App track item 18. The support page is live as
+   `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),
+   linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
 5. Specs for v1.5 (App track item 20), one at a time, Stories share card first. Then the Community
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
