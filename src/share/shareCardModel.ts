@@ -45,7 +45,12 @@ export interface ShareCardStat {
   label: string;
 }
 
+/** What a card is of, as a category (the `card_shared` event, D-123). */
+export type ShareCardKind = 'mow' | 'leaf_cleanup' | 'pre_emergent' | 'season_recap';
+
 export interface ShareCardModel {
+  /** What the card is of. Not drawn; the share sheet reports it with `card_shared`. */
+  kind: ShareCardKind;
   /** The share sheet's title: `Share mow`, `Share leaf cleanup`, or `Share pre-emergent`. */
   sheetTitle: string;
   dateLabel: string;
@@ -228,6 +233,7 @@ export function buildShareCardModel(
   }
 
   return {
+    kind: sessionJob(mow),
     sheetTitle,
     dateLabel: formatMowDate(mow.startedAt),
     eyebrow,

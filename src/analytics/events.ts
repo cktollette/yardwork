@@ -1,4 +1,8 @@
-import type { AnalyticsEvent, MowSavedProperties } from './AnalyticsService';
+import type {
+  AnalyticsEvent,
+  CardSharedProperties,
+  MowSavedProperties,
+} from './AnalyticsService';
 import { sessionJob } from '../mow/job';
 
 /**
@@ -54,6 +58,26 @@ export function mowSavedEvent(mow: MowSavedSource): AnalyticsEvent {
   return { name: 'mow_saved', properties: mowSavedProperties(mow) };
 }
 
+/** The minimal shape `cardSharedEvent` reads from a share card model. */
+export interface CardSharedSource {
+  kind: CardSharedProperties['kind'];
+  backgroundPhotoUri: string | null;
+}
+
+/**
+ * `card_shared` for a shown share sheet (D-123): the size, what the card is
+ * of, and whether it used a photo. Nothing from the card's text or the photo.
+ */
+export function cardSharedEvent(
+  format: CardSharedProperties['format'],
+  card: CardSharedSource,
+): AnalyticsEvent {
+  return {
+    name: 'card_shared',
+    properties: { format, kind: card.kind, photo: card.backgroundPhotoUri !== null },
+  };
+}
+
 /**
  * A string value must look like an identifier: a category or a route name.
  * No spaces, dots, slashes, or commas, so it cannot hold a sentence, a
@@ -89,6 +113,11 @@ const SPEC: Record<AnalyticsEvent['name'], Record<string, Check>> = {
       typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= MAX_TOOL_COUNT,
     has_hoc: isBoolean,
     has_notes: isBoolean,
+  },
+  card_shared: {
+    format: oneOf('square', 'story'),
+    kind: oneOf('mow', 'leaf_cleanup', 'pre_emergent', 'season_recap'),
+    photo: isBoolean,
   },
   $screen: { $screen_name: (v) => typeof v === 'string' && CATEGORY.test(v) },
 };

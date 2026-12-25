@@ -1,6 +1,6 @@
 import { Image, StyleSheet, Text, View } from 'react-native';
 import LawnArt from '../lawn/LawnArt';
-import Wordmark from './Wordmark';
+import Wordmark, { wordmarkHeight } from './Wordmark';
 import { colors } from '../theme';
 import type { ShareCardModel, ShareCardStat } from './shareCardModel';
 
@@ -22,11 +22,27 @@ import type { ShareCardModel, ShareCardStat } from './shareCardModel';
  *   drawn over them (the overlap Kent saw on device, 2026-12-06). No LawnArt
  *   and no tools line on this variant.
  *
+ * Both variants also come as a 1080 x 1920 Story (`format="story"`, D-123,
+ * docs/design/share-stories.md): the same fields restacked on the taller
+ * canvas. Every text node and the wordmark sit inside y 250 to 1580, clear of
+ * the profile bar and reply field Instagram and Facebook draw over a Story.
+ * The Story is laid out from `storyLayout`, with an explicit line height on
+ * each text, so its geometry is known without measuring.
+ *
  * Copy is ASCII-only.
  */
 
-/** The card's fixed edge in pixels (square, social-ready). */
+/** The card's fixed edge in pixels (square, social-ready); also the Story's width. */
 export const SHARE_CARD_SIZE = 1080;
+
+/** The Story canvas height (1080 x 1920, 9:16). */
+export const STORY_HEIGHT = 1920;
+
+/** Text and the wordmark stay inside this band on a Story (Instagram's bars). */
+export const STORY_SAFE_TOP = 250;
+export const STORY_SAFE_BOTTOM = 1580;
+
+export type ShareCardFormat = 'square' | 'story';
 
 const SIDE_PADDING = 80;
 const CONTENT_WIDTH = SHARE_CARD_SIZE - SIDE_PADDING * 2; // 920
@@ -54,11 +70,76 @@ const GAP = 30;
 const PHOTO_GAP = 28;
 const STAT_ROW_HEIGHT = 109;
 const STAT_RULE_HEIGHT = 90;
+const RULE_HEIGHT = 2;
+const PHOTO_FOOTER_HEIGHT = 60;
 
-function Hero({ model, onPhoto }: { model: ShareCardModel; onPhoto: boolean }) {
+// Story geometry (canvas px). Line heights are explicit on the Story so its
+// column height is known: the column is pinned by its bottom edge, and the art
+// fills what is left above it.
+const STORY_TOP_ROW_TOP = 260;
+const STORY_ART_GAP = 60;
+const STORY_ART_MAX_HEIGHT = 760;
+const STORY_EYEBROW_LINE = 36;
+const STORY_DATE_LINE = 40;
+const STORY_FOOTER_HEIGHT = 40;
+const STORY_PHOTO_STAT_VALUE_LINE = 72;
+const STORY_PHOTO_STAT_LABEL_LINE = 36;
+
+/** Where everything sits on a Story. Pure: depends only on what the model shows. */
+export interface StoryLayout {
+  /** The top row (plain: wordmark and date; photo: the date alone). */
+  topRowTop: number;
+  topRowHeight: number;
+  /** The bottom-pinned column (hero, rule, stats, footer). */
+  columnTop: number;
+  columnHeight: number;
+  /** The LawnArt box, or null when there is no art or no room for it. */
+  art: { top: number; height: number } | null;
+}
+
+export function storyLayout(model: ShareCardModel): StoryLayout {
+  const photo = model.backgroundPhotoUri !== null;
+  const hasStats = model.stats.length > 0;
+  const hero = STORY_EYEBROW_LINE + SHARE_HERO_LINE;
+  const columnHeight = photo
+    ? hero +
+      (hasStats
+        ? PHOTO_GAP * 2 + RULE_HEIGHT + STORY_PHOTO_STAT_VALUE_LINE + STORY_PHOTO_STAT_LABEL_LINE
+        : 0) +
+      PHOTO_GAP +
+      PHOTO_FOOTER_HEIGHT
+    : hero + (hasStats ? GAP * 2 + RULE_HEIGHT + STAT_ROW_HEIGHT : 0) + GAP + STORY_FOOTER_HEIGHT;
+  const columnTop = STORY_SAFE_BOTTOM - columnHeight;
+  const topRowHeight = photo
+    ? STORY_DATE_LINE
+    : Math.max(wordmarkHeight(WORDMARK_WIDTH, false), STORY_DATE_LINE);
+
+  let art: StoryLayout['art'] = null;
+  if (!photo && model.artZones.length > 0) {
+    const top = STORY_TOP_ROW_TOP + topRowHeight + STORY_ART_GAP;
+    const room = columnTop - STORY_ART_GAP - top;
+    const height = Math.min(STORY_ART_MAX_HEIGHT, room);
+    if (height > 0) art = { top: top + (room - height) / 2, height };
+  }
+  return { topRowTop: STORY_TOP_ROW_TOP, topRowHeight, columnTop, columnHeight, art };
+}
+
+function Hero({
+  model,
+  onPhoto,
+  story = false,
+}: {
+  model: ShareCardModel;
+  onPhoto: boolean;
+  story?: boolean;
+}) {
   return (
     <View testID="share-card-hero">
-      <Text style={[styles.eyebrow, onPhoto && styles.onPhotoSecondary]}>{model.eyebrow}</Text>
+      <Text
+        style={[styles.eyebrow, story && styles.storyEyebrow, onPhoto && styles.onPhotoSecondary]}
+      >
+        {model.eyebrow}
+      </Text>
       <Text style={[styles.hero, onPhoto && styles.onPhoto]} numberOfLines={1}>
         {model.heroValue}
         {model.heroUnit !== null && (
@@ -69,17 +150,40 @@ function Hero({ model, onPhoto }: { model: ShareCardModel; onPhoto: boolean }) {
   );
 }
 
-function Stats({ stats, onPhoto }: { stats: ShareCardStat[]; onPhoto: boolean }) {
+function Stats({
+  stats,
+  onPhoto,
+  story = false,
+}: {
+  stats: ShareCardStat[];
+  onPhoto: boolean;
+  story?: boolean;
+}) {
+  const photoStory = onPhoto && story;
   return (
     <View style={onPhoto ? styles.photoStats : styles.stats} testID="share-card-stats">
       {stats.map((stat, i) => (
         <View key={stat.label} style={styles.statSlot}>
           {!onPhoto && i > 0 && <View style={styles.statRule} testID="share-card-stat-rule" />}
           <View style={[styles.statCell, onPhoto && styles.photoStatCell]} testID="share-card-stat">
-            <Text style={[styles.statValue, onPhoto && styles.onPhoto]} numberOfLines={1}>
+            <Text
+              style={[
+                styles.statValue,
+                photoStory && styles.storyPhotoStatValue,
+                onPhoto && styles.onPhoto,
+              ]}
+              numberOfLines={1}
+            >
               {stat.value}
             </Text>
-            <Text style={[styles.statLabel, onPhoto && styles.onPhotoSecondary]} numberOfLines={1}>
+            <Text
+              style={[
+                styles.statLabel,
+                photoStory && styles.storyPhotoStatLabel,
+                onPhoto && styles.onPhotoSecondary,
+              ]}
+              numberOfLines={1}
+            >
               {stat.label}
             </Text>
           </View>
@@ -172,12 +276,119 @@ function PhotoCard({ model, uri }: { model: ShareCardModel; uri: string }) {
   );
 }
 
-export default function MowShareCard({ model }: { model: ShareCardModel }) {
-  return model.backgroundPhotoUri !== null ? (
-    <PhotoCard model={model} uri={model.backgroundPhotoUri} />
-  ) : (
-    <PlainCard model={model} />
+/** The Story with no photo: top row at 260, art in the middle, column pinned at 1580. */
+function StoryPlainCard({ model }: { model: ShareCardModel }) {
+  const layout = storyLayout(model);
+  const hasStats = model.stats.length > 0;
+  return (
+    <View style={[styles.card, styles.storyCard, styles.storyPlainCard]} testID="share-card">
+      <View
+        style={[
+          styles.topRow,
+          styles.storyTopRow,
+          { top: layout.topRowTop, height: layout.topRowHeight },
+        ]}
+        testID="share-card-top-row"
+      >
+        <Wordmark
+          variant="gradient"
+          tagline={false}
+          width={WORDMARK_WIDTH}
+          testID="share-card-wordmark"
+        />
+        <Text style={[styles.date, styles.storyDate]} testID="share-card-date">
+          {model.dateLabel}
+        </Text>
+      </View>
+
+      {layout.art !== null && (
+        <View
+          style={[styles.storyArtSlot, { top: layout.art.top, height: layout.art.height }]}
+          testID="share-card-art"
+        >
+          <View style={[styles.artBox, { height: layout.art.height / ART_SCALE }]}>
+            <LawnArt zones={model.artZones} height={layout.art.height / ART_SCALE} />
+          </View>
+        </View>
+      )}
+
+      <View style={styles.storyColumn} testID="share-card-column">
+        <Hero model={model} onPhoto={false} story />
+        {hasStats && (
+          <>
+            <View style={styles.rule} testID="share-card-rule" />
+            <Stats stats={model.stats} onPhoto={false} story />
+          </>
+        )}
+        <View style={[styles.footer, styles.storyFooter]}>
+          <Text style={styles.footerLabel} numberOfLines={1} testID="share-card-footer-label">
+            {model.footerLabel ?? ''}
+          </Text>
+          <Text style={styles.url}>getklippa.com</Text>
+        </View>
+      </View>
+    </View>
   );
+}
+
+/** The Story with an After photo: the photo fills 1080 x 1920, column pinned at 1580. */
+function StoryPhotoCard({ model, uri }: { model: ShareCardModel; uri: string }) {
+  return (
+    <View style={[styles.card, styles.storyCard, styles.photoCard]} testID="share-card">
+      {/* Cover center-crops the source onto the 9:16 canvas. */}
+      <Image
+        source={{ uri }}
+        resizeMode="cover"
+        style={StyleSheet.absoluteFill}
+        testID="share-card-photo"
+      />
+      <View style={[StyleSheet.absoluteFill, styles.scrim]} testID="share-card-scrim" />
+
+      <Text
+        style={[styles.date, styles.storyDate, styles.storyPhotoDate, styles.onPhoto]}
+        testID="share-card-date"
+      >
+        {model.dateLabel}
+      </Text>
+
+      <View style={styles.storyColumn} testID="share-card-column">
+        <Hero model={model} onPhoto story />
+        {model.stats.length > 0 && (
+          <>
+            <View style={styles.photoRule} testID="share-card-rule" />
+            <Stats stats={model.stats} onPhoto story />
+          </>
+        )}
+        <View style={styles.photoFooter}>
+          <Wordmark
+            variant="white"
+            tagline={false}
+            width={PHOTO_WORDMARK_WIDTH}
+            testID="share-card-wordmark"
+          />
+          <Text style={[styles.url, styles.onPhoto]}>getklippa.com</Text>
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export default function MowShareCard({
+  model,
+  format = 'square',
+}: {
+  model: ShareCardModel;
+  format?: ShareCardFormat;
+}) {
+  const photo = model.backgroundPhotoUri;
+  if (format === 'story') {
+    return photo !== null ? (
+      <StoryPhotoCard model={model} uri={photo} />
+    ) : (
+      <StoryPlainCard model={model} />
+    );
+  }
+  return photo !== null ? <PhotoCard model={model} uri={photo} /> : <PlainCard model={model} />;
 }
 
 const styles = StyleSheet.create({
@@ -231,7 +442,7 @@ const styles = StyleSheet.create({
   },
   heroUnit: { fontSize: SHARE_HERO_UNIT, fontWeight: '600' },
 
-  rule: { marginTop: GAP, height: 2, backgroundColor: colors.hairlineOnSurface },
+  rule: { marginTop: GAP, height: RULE_HEIGHT, backgroundColor: colors.hairlineOnSurface },
   stats: {
     marginTop: GAP,
     height: STAT_ROW_HEIGHT,
@@ -260,12 +471,17 @@ const styles = StyleSheet.create({
   url: { fontSize: SHARE_META, fontWeight: '600', color: colors.primary },
 
   photoColumn: { width: CONTENT_WIDTH },
-  photoRule: { marginTop: PHOTO_GAP, height: 2, backgroundColor: colors.onPhoto, opacity: 0.35 },
+  photoRule: {
+    marginTop: PHOTO_GAP,
+    height: RULE_HEIGHT,
+    backgroundColor: colors.onPhoto,
+    opacity: 0.35,
+  },
   photoStats: { marginTop: PHOTO_GAP, flexDirection: 'row' },
   photoStatCell: { alignItems: 'flex-start' },
   photoFooter: {
     marginTop: PHOTO_GAP,
-    height: 60,
+    height: PHOTO_FOOTER_HEIGHT,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
@@ -273,4 +489,28 @@ const styles = StyleSheet.create({
 
   onPhoto: { color: colors.onPhoto },
   onPhotoSecondary: { color: colors.onPhotoSecondary },
+
+  // Story (D-123): absolute positions from storyLayout, explicit line heights.
+  storyCard: { height: STORY_HEIGHT },
+  storyPlainCard: { backgroundColor: colors.surface },
+  storyTopRow: { position: 'absolute', left: SIDE_PADDING, right: SIDE_PADDING },
+  storyDate: { lineHeight: STORY_DATE_LINE },
+  storyPhotoDate: { position: 'absolute', top: STORY_TOP_ROW_TOP, right: SIDE_PADDING },
+  storyArtSlot: {
+    position: 'absolute',
+    left: SIDE_PADDING,
+    width: CONTENT_WIDTH,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  storyColumn: {
+    position: 'absolute',
+    left: SIDE_PADDING,
+    width: CONTENT_WIDTH,
+    bottom: STORY_HEIGHT - STORY_SAFE_BOTTOM,
+  },
+  storyEyebrow: { lineHeight: STORY_EYEBROW_LINE },
+  storyFooter: { height: STORY_FOOTER_HEIGHT },
+  storyPhotoStatValue: { lineHeight: STORY_PHOTO_STAT_VALUE_LINE },
+  storyPhotoStatLabel: { lineHeight: STORY_PHOTO_STAT_LABEL_LINE },
 });

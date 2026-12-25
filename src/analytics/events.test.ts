@@ -1,4 +1,4 @@
-import { mowSavedEvent, mowSavedProperties, sanitize } from './events';
+import { cardSharedEvent, mowSavedEvent, mowSavedProperties, sanitize } from './events';
 
 describe('mowSavedProperties', () => {
   it('reduces a full mow to counts and categories', () => {
@@ -149,5 +149,30 @@ describe('sanitize', () => {
 
   it('tolerates a missing properties object', () => {
     expect(sanitize({ name: 'Application Opened' })).toEqual({});
+  });
+});
+
+describe('cardSharedEvent (D-123)', () => {
+  it('sends the size, the kind, and whether a photo was used, nothing else', () => {
+    const photo = { kind: 'mow' as const, backgroundPhotoUri: 'file:///after.jpg' };
+    expect(cardSharedEvent('story', photo)).toEqual({
+      name: 'card_shared',
+      properties: { format: 'story', kind: 'mow', photo: true },
+    });
+    expect(
+      cardSharedEvent('square', { kind: 'season_recap', backgroundPhotoUri: null }).properties,
+    ).toEqual({ format: 'square', kind: 'season_recap', photo: false });
+  });
+
+  it('sanitize keeps the three categories and drops anything else', () => {
+    expect(
+      sanitize({
+        name: 'card_shared',
+        properties: { format: 'story', kind: 'leaf_cleanup', photo: false, heroValue: '42:18' },
+      }),
+    ).toEqual({ format: 'story', kind: 'leaf_cleanup', photo: false });
+    expect(
+      sanitize({ name: 'card_shared', properties: { format: 'wide', kind: 'tasks', photo: 'yes' } }),
+    ).toEqual({});
   });
 });

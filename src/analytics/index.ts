@@ -10,9 +10,14 @@ import { activeScreenName } from './screenName';
  * Analytics module barrel. Consumers import the interface, the event builders,
  * and the wired singleton from here, never the PostHog implementation.
  */
-export type { AnalyticsEvent, AnalyticsService, MowSavedProperties } from './AnalyticsService';
+export type {
+  AnalyticsEvent,
+  AnalyticsService,
+  CardSharedProperties,
+  MowSavedProperties,
+} from './AnalyticsService';
 export { readConsent, writeConsent } from './consent';
-export { mowSavedEvent } from './events';
+export { cardSharedEvent, mowSavedEvent } from './events';
 export { activeScreenName } from './screenName';
 
 /** Wired singleton: the app's AnalyticsService binding. A no-op outside a release build. */
