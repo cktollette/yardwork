@@ -462,7 +462,12 @@ sold.` (13 `textSecondary`), and a native `Switch` on the right where the chevro
 (`trackColor` on: `primary`; off: the iOS default). The row itself is not a button; only the
 switch toggles. `accessibilityLabel` is the title. Under the card, 8 below, on the ground: the
 link `What we collect` (13 semibold `primary`), which opens `https://getklippa.com/trust.html`
-in the browser. Rename the card component from `FeedbackCard` to `SettingsCard`; no eyebrow, no
+in the browser, and 16 to its right in the same style `Privacy policy`, which opens
+`https://getklippa.com/privacy.html` (Apple 5.1.1(i): the policy itself one tap away; built
+#171). Under the links, 8 below, the weather credit in 13 `textSecondary`: `Weather data by`
+[`Open-Meteo.com`] `(CC BY 4.0) and` [`OpenWeather`], the two names in `primary`, each its own
+link (separate buttons, so VoiceOver reaches each), opening `https://open-meteo.com/` and
+`https://openweathermap.org/`. The row wraps on a small phone; it never truncates. Rename the card component from `FeedbackCard` to `SettingsCard`; no eyebrow, no
 new card.
 
 | State | Switch | What the app does |
@@ -535,6 +540,10 @@ satellite tile):
   tab bar sat on the Lawn tab the user came from. Padding 8, three slots spread edge to edge
   (`space-between`). Each slot is a capsule that hugs its label: 44 tall, 18 padding, label 15
   semibold. The primary capsule is 46 tall with 24 padding.
+- **Map credit** (built #170): the Mapbox logo and the attribution button stay on, as Mapbox's
+  terms require (they may move, never hide). Both sit 8 above the bottom bar's top edge, the
+  logo at the bar's left inset (12) and the attribution button at its right inset, clear of
+  every control. Nothing else covers them in any state.
 
 Slot styles. One filled capsule at most, per the one-filled-button rule:
 
