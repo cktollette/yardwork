@@ -222,3 +222,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   ships when it is ready or when there is momentum to use. This lifts "Sequencing: users before
   backend" (D-017 in `decisionlog.md`). Alternative rejected: holding community until 50 people
   log mows three weeks running. Reversible: easy.
+- **D-123** (2026-12-24): The Stories share card is a second canvas (1080 x 1920) for every
+  existing share card, chosen with `Square` / `Story` pills on the share sheet and remembered on
+  the device; all text sits inside y 250 to 1580 (Instagram's profile bar and reply field), the
+  data column is pinned to the bottom of that band and the lawn art fills the space above it.
+  One `card_shared` event (format, kind, photo) measures use. Alternatives rejected: a direct
+  Instagram Stories button (needs a Meta app ID and gives nothing the share sheet does not), a
+  separate Story-only design (two cards to keep in step). Reversible: cheap.

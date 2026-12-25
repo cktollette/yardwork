@@ -154,6 +154,7 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
 20. v1.5 "Show off your lawn", in this order: Share card 9:16 Stories layout (S), Camera overlay
    for consistent photos (M), Lawn Album (M), Pattern planner (L, prototype first). All on
    device, no backend. Each needs a short spec from the design track. Start after 16 to 19.
+   Spec ready 2026-12-24 for the first one: `docs/design/share-stories.md` (D-123), one PR (S).
 21. iOS 27 SDK. From April 2027 Apple refuses uploads not built with it
    (https://developer.apple.com/ios/submit/), so no update could ship. Plan the Expo upgrade or
    the scene support setting plus an Xcode 27 image for February, after v1 is submitted.
@@ -795,16 +796,12 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
-From the app track (2026-12-24): Profile now shows `Privacy policy` beside `What we collect`
-(same style, 16 apart) and under them a credit row, `Weather data by` [Open-Meteo.com]
-`(CC BY 4.0) and` [OpenWeather], 13 `textSecondary` with the two names as `primary` links
-(separate buttons, so VoiceOver reaches each). Fold it into `redesign.md` (Profile) and delete
-this note.
 4. Launch (D-122): take the word "beta" out of `privacy.html` and `trust.html` (Apple 2.2), with
    the paid Open-Meteo change from App track item 18. The support page is live as
    `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),
    linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
-5. Specs for v1.5 (App track item 20), one at a time, Stories share card first. Then the Community
+5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
+   (`docs/design/share-stories.md`, D-123); next the Camera overlay. Then the Community
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
 
