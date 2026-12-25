@@ -230,6 +230,16 @@ describe('MowShareCard, Story (D-123)', () => {
     const photo = render(PHOTO, 'story');
     const value = photo.root.findAll((n) => (n.type as unknown) === 'Text' && n.props.children === '6,200')[0];
     expect(flat(value.props.style).lineHeight).toBe(72);
+    const label = photo.root.findAll(
+      (n) => (n.type as unknown) === 'Text' && n.props.children === 'sq ft/min',
+    )[0];
+    expect(flat(label.props.style).lineHeight).toBe(36);
+    // The plain card's stat row and footer row have fixed heights (109, 40).
+    const plainFooter = tree.root.findByProps({ testID: 'share-card-footer-label' }).parent!;
+    expect(flat(plainFooter.props.style).height).toBe(40);
+    expect(flat(tree.root.findByProps({ testID: 'share-card-stats' }).props.style).height).toBe(
+      109,
+    );
   });
 
   it('the art fills the space between the top row and the column, 60 clear of each', () => {

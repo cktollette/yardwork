@@ -96,6 +96,9 @@ export default function ShareCardModal({
 
   const onShare = async () => {
     if (sharing) return;
+    // The size on screen is the size shared: a stored read landing now must
+    // not resize the capture target under captureRef.
+    picked.current = true;
     setSharing(true);
     const shownFormat = format;
     try {

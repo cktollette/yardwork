@@ -1,4 +1,5 @@
-import { Alert } from 'react-native';
+import { Alert, StyleSheet, Text } from 'react-native';
+import { colors } from '../theme';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import Button from '../components/Button';
 import MowShareCard from './MowShareCard';
@@ -178,6 +179,37 @@ describe('ShareCardModal', () => {
       resolve('square');
     });
     expect(pill(tree, 'story').props.accessibilityState.selected).toBe(true);
+  });
+
+  it('a stored read landing after Share does not resize the capture target', async () => {
+    let resolve!: (f: string) => void;
+    readShareFormat.mockReturnValue(new Promise((r) => (resolve = r)));
+    let finish!: (v: boolean) => void;
+    captureAndShare.mockReturnValue(new Promise((r) => (finish = r)));
+    const tree = render(MODEL);
+    act(() => {
+      button(tree, 'Share').props.onPress();
+    });
+    await act(async () => {
+      resolve('story');
+    });
+    for (const c of cards(tree)) expect(c.props.format).toBe('square');
+    await act(async () => {
+      finish(true);
+    });
+    expect(captureAndShare).toHaveBeenCalledWith(expect.anything(), 1080);
+  });
+
+  it('the chosen pill is filled primary with white text; the other is an outline pill', async () => {
+    const tree = await renderSettled(MODEL);
+    const style = (f: 'square' | 'story') => StyleSheet.flatten(pill(tree, f).props.style);
+    const text = (f: 'square' | 'story') =>
+      StyleSheet.flatten(pill(tree, f).findByType(Text).props.style);
+    expect(style('square').backgroundColor).toBe(colors.primary);
+    expect(text('square').color).toBe(colors.textOnColor);
+    expect(style('story').borderColor).toBe(colors.outline);
+    expect(style('story').backgroundColor).toBe('transparent');
+    expect(text('story').color).toBe(colors.ink);
   });
 
   it('the pills are disabled while sharing', async () => {
