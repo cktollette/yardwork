@@ -124,6 +124,11 @@ type Props = {
   testID?: string;
 };
 
+/** The rendered height of a mark drawn `width` wide, so a layout can place what sits beside it. */
+export function wordmarkHeight(width: number, tagline: boolean): number {
+  return (width * (tagline ? VIEWBOX_HEIGHT : MARK_VIEWBOX_HEIGHT)) / VIEWBOX_WIDTH;
+}
+
 export default function Wordmark({
   variant = 'gradient',
   width = 520,

@@ -29,6 +29,7 @@ describe('buildSeasonRecapModel', () => {
   it('fills the no-photo card with the season', () => {
     const model = buildSeasonRecapModel(RECAP, ZONES);
     expect(model).toEqual({
+      kind: 'season_recap',
       sheetTitle: 'Share your season',
       dateLabel: '2026 SEASON',
       eyebrow: 'MOWS IN 2026',

@@ -18,14 +18,18 @@ import { SHARE_CARD_SIZE } from './MowShareCard';
  * Uses the modern expo-file-system File API (not /legacy) for the delete, in
  * line with the direction of chore #43.
  */
-export async function captureAndShare(cardRef: RefObject<View | null>): Promise<boolean> {
+export async function captureAndShare(
+  cardRef: RefObject<View | null>,
+  height: number = SHARE_CARD_SIZE,
+): Promise<boolean> {
   let uri: string | null = null;
   try {
-    // Force an exact 1080x1080 PNG regardless of the on-screen preview scale.
+    // Force an exact 1080 wide PNG (1080 square, or 1920 tall for a Story,
+    // D-123) regardless of the on-screen preview scale.
     uri = await captureRef(cardRef, {
       format: 'png',
       width: SHARE_CARD_SIZE,
-      height: SHARE_CARD_SIZE,
+      height,
     });
     if (!(await Sharing.isAvailableAsync())) {
       if (__DEV__) console.warn('[share] sharing is not available on this device');

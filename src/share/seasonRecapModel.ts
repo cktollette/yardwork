@@ -31,6 +31,7 @@ export function buildSeasonRecapModel(
     .filter((z) => hasDrawableZone([z]));
 
   return {
+    kind: 'season_recap',
     sheetTitle: 'Share your season',
     dateLabel: `${recap.year} SEASON`,
     eyebrow: `MOWS IN ${recap.year}`,

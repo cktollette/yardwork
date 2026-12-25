@@ -44,6 +44,15 @@ describe('captureAndShare', () => {
     expect(mockDelete).toHaveBeenCalledTimes(1);
   });
 
+  it('captures a Story at 1080 x 1920 when asked (D-123)', async () => {
+    captureRef.mockResolvedValue(URI);
+    await expect(captureAndShare(ref, 1920)).resolves.toBe(true);
+    expect(captureRef).toHaveBeenCalledWith(
+      ref,
+      expect.objectContaining({ format: 'png', width: 1080, height: 1920 }),
+    );
+  });
+
   it('still deletes the temp file when sharing rejects, reports false, never throws', async () => {
     captureRef.mockResolvedValue(URI);
     Sharing.shareAsync.mockRejectedValue(new Error('share failed'));

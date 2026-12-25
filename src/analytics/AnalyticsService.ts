@@ -29,10 +29,24 @@ export interface MowSavedProperties {
   has_notes: boolean;
 }
 
+/**
+ * Properties of `card_shared` (D-123): sent when the iOS share sheet was shown
+ * for a share card. Categories only.
+ */
+export interface CardSharedProperties {
+  /** The card size picked on the share sheet. */
+  format: 'square' | 'story';
+  /** What the card is of. Never its numbers, tools, or date. */
+  kind: 'mow' | 'leaf_cleanup' | 'pre_emergent' | 'season_recap';
+  /** Whether the card used the session's After photo. Never the photo or its name. */
+  photo: boolean;
+}
+
 /** Every event the app can send. One entry per event; add here or not at all. */
 export type AnalyticsEvent =
   | { name: 'Application Opened'; properties: { from_background: boolean } }
   | { name: 'mow_saved'; properties: MowSavedProperties }
+  | { name: 'card_shared'; properties: CardSharedProperties }
   | { name: '$screen'; properties: { $screen_name: string } };
 
 /** How an error reached the reporter. */

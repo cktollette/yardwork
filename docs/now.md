@@ -155,6 +155,8 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    for consistent photos (M), Lawn Album (M), Pattern planner (L, prototype first). All on
    device, no backend. Each needs a short spec from the design track. Start after 16 to 19.
    Spec ready 2026-12-24 for the first one: `docs/design/share-stories.md` (D-123), one PR (S).
+   Share card Stories layout SHIPPED 2026-12-25 (see Merged since build 23). Next: Camera
+   overlay, which waits on its spec from the design track.
 21. iOS 27 SDK. From April 2027 Apple refuses uploads not built with it
    (https://developer.apple.com/ios/submit/), so no update could ship. Plan the Expo upgrade or
    the scene support setting plus an Xcode 27 image for February, after v1 is submitted.
@@ -182,6 +184,17 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 23 (goes out with the next Saturday build):
+
+- Stories share card (D-123). RISKY UI CHANGE, look at it first. The share sheet has `Square`
+  and `Story` pills under its title. Story makes a 1080 x 1920 card for an Instagram or
+  Facebook Story, with the same fields as the square card; all text sits inside y 250 to 1580,
+  clear of Instagram's bars. The sheet remembers the last size picked (one additive key,
+  `@yardwork/share-format`). New event `card_shared` (format, kind, photo; categories only).
+  The model gained a `kind` field for that event; nothing new is drawn. No native change.
+  Verified by types, unit tests, CI, and an independent review. Never run on a phone. Check on
+  device: open a share sheet on a small phone, tap Story, and see that `Close` stays on
+  screen; then post one Story to Instagram and see that the profile bar and reply field clear
+  the wordmark and the footer.
 
 - iPhone only, a privacy policy link, and weather credits (launch blockers 17, 18b, 18c).
   `ios.supportsTablet` is now false, so the next build no longer runs on iPad as an iPad app
