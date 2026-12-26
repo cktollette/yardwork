@@ -34,10 +34,10 @@ jest.mock('./asyncStorageRepositories', () => ({
 jest.mock('../checklist/loadChecklist', () => ({ loadChecklist: jest.fn(async () => []) }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { loadChecklist: mockLoadChecklist } = require('../checklist/loadChecklist');
-// The Before you mow card opens the camera through PhotoSlots' picker.
-jest.mock('./PhotoSlots', () => ({ pickImage: jest.fn() }));
+// The Before you mow card opens Klippa's camera (D-124).
+jest.mock('../camera/lawnCamera', () => ({ takeLawnPhoto: jest.fn() }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { pickImage: mockPickImage } = require('./PhotoSlots');
+const { takeLawnPhoto: mockPickImage } = require('../camera/lawnCamera');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { mowRepository } = require('./asyncStorageRepositories');
 // The screen is a tab; it only ticks while focused. No navigator here, so the
@@ -601,7 +601,7 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
     const tree = await renderTimer();
     press(tree, 'Start');
     await takePhoto(tree, 'file:///tmp/cam.jpg');
-    expect(mockPickImage).toHaveBeenCalledWith('camera');
+    expect(mockPickImage).toHaveBeenCalledWith('before');
     expect(mowRepository.stageBeforePhoto).toHaveBeenCalledWith('file:///tmp/cam.jpg');
     expect(has(tree, 'Before photo')).toBe(true);
     act(() => tree.root.findByType(HocField).props.onChange(3));

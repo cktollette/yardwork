@@ -12,7 +12,7 @@ import BeforeYouMowCard, { SMALL_PHONE_HEIGHT } from './BeforeYouMowCard';
 import { CHECKLIST_MAX, CHECKLIST_MAX_SMALL, HEAT_HOC_IN } from '../checklist/checklist';
 import { loadChecklist } from '../checklist/loadChecklist';
 import { mostRecentHoc } from './hoc';
-import { pickImage } from './PhotoSlots';
+import { takeLawnPhoto } from '../camera/lawnCamera';
 import {
   activeDurationSeconds,
   finalize,
@@ -178,7 +178,8 @@ export default function MowTimerScreen({ navigation }: Props) {
     if (staging) return;
     setStaging(true);
     try {
-      const picked = await pickImage('camera');
+      // A new mow: every stored session is earlier, so no context is needed.
+      const picked = await takeLawnPhoto('before');
       if (!picked) return;
       let staged: string;
       try {

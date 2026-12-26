@@ -12,6 +12,10 @@ jest.mock('expo-image-picker', () => ({
 }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const ImagePicker = require('expo-image-picker');
+// Take photo opens Klippa's camera (D-124); its own tests cover the screen.
+jest.mock('../camera/lawnCamera', () => ({ takeLawnPhoto: jest.fn() }));
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { takeLawnPhoto } = require('../camera/lawnCamera');
 
 function render(node: React.ReactElement): ReactTestRenderer {
   let tree!: ReactTestRenderer;
@@ -103,18 +107,36 @@ describe('PhotoSlots', () => {
     expect(onChange).toHaveBeenCalledWith('before', 'file:///tmp/lib.jpg');
   });
 
-  it('captures from the camera and reports the temp URI', async () => {
-    ImagePicker.launchCameraAsync.mockResolvedValue({
-      canceled: false,
-      assets: [{ uri: 'file:///tmp/cam.jpg' }],
-    });
+  it('Take photo opens Klippa\'s camera with the reference context, reports the URI', async () => {
+    takeLawnPhoto.mockResolvedValue('file:///tmp/cam.jpg');
     const onChange = jest.fn();
-    const tree = render(<PhotoSlots before={undefined} after={undefined} onChange={onChange} />);
+    const tree = render(
+      <PhotoSlots
+        before={'file:///app/mow-photos/b.jpg'}
+        after={undefined}
+        onChange={onChange}
+        referenceContext={{ sessionId: 'm1', startedAt: 1000 }}
+      />,
+    );
 
     await pressAddThenChoose(tree, 'Add after photo', 'Take photo');
 
-    expect(ImagePicker.launchCameraAsync).toHaveBeenCalled();
+    expect(takeLawnPhoto).toHaveBeenCalledWith('after', {
+      sessionId: 'm1',
+      startedAt: 1000,
+      before: 'file:///app/mow-photos/b.jpg',
+    });
+    expect(ImagePicker.launchCameraAsync).not.toHaveBeenCalled();
     expect(onChange).toHaveBeenCalledWith('after', 'file:///tmp/cam.jpg');
+  });
+
+  it('a closed camera reports nothing', async () => {
+    takeLawnPhoto.mockResolvedValue(undefined);
+    const onChange = jest.fn();
+    const tree = render(<PhotoSlots before={undefined} after={undefined} onChange={onChange} />);
+    await pressAddThenChoose(tree, 'Add before photo', 'Take photo');
+    expect(takeLawnPhoto).toHaveBeenCalledWith('before', { before: undefined });
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('reports nothing when the picker is canceled', async () => {

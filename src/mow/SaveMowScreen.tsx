@@ -411,6 +411,7 @@ export default function SaveMowScreen({ navigation, route }: Props) {
           after={afterPhotoUri}
           onChange={setPhoto}
           disabled={saving}
+          referenceContext={{ startedAt: draft.startedAt }}
         />
       </Card>
 
