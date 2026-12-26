@@ -32,6 +32,15 @@
           "cameraPermission": "Klippa lets you photograph your lawn before and after a mow."
         }
       ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Klippa lets you photograph your lawn before and after a mow.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "barcodeScannerEnabled": false
+        }
+      ],
       "./plugins/withoutPushEntitlement"
     ],
     "ios": {

@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
+import { takeLawnPhoto } from '../camera/lawnCamera';
 import Eyebrow from '../components/Eyebrow';
 import { colors, radii, spacing, typography } from '../theme';
 
@@ -13,32 +14,33 @@ type Props = {
   /** Set a slot to a freshly-picked source URI, or clear it with `undefined`. */
   onChange: (slot: PhotoSlot, uri: string | undefined) => void;
   disabled?: boolean;
+  /**
+   * The session the photos are for, so Klippa's camera can pick its reference
+   * photo (D-124): the mow being edited (never its own reference) and when it
+   * started. Absent for a new timed mow.
+   */
+  referenceContext?: { sessionId?: string; startedAt?: number };
 };
 
 const LABELS: Record<PhotoSlot, string> = { before: 'Before', after: 'After' };
 
 /**
- * Launch the camera or library for one slot. Returns the picked SOURCE (temp)
+ * Launch the library for one slot (`Take photo` opens Klippa's own camera,
+ * `takeLawnPhoto`, D-124). Returns the picked SOURCE (temp)
  * URI, or undefined when the user cancels or denies permission. The temp URI is
  * copied into app-owned storage by the repository at save time: this component
  * never touches the file store.
  */
-export async function pickImage(source: 'camera' | 'library'): Promise<string | undefined> {
-  const permission =
-    source === 'camera'
-      ? await ImagePicker.requestCameraPermissionsAsync()
-      : await ImagePicker.requestMediaLibraryPermissionsAsync();
+export async function pickImage(source: 'library'): Promise<string | undefined> {
+  const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!permission.granted) {
-    Alert.alert(
-      source === 'camera' ? 'Camera access needed' : 'Photo access needed',
-      'Enable access in Settings to add a photo.',
-    );
+    Alert.alert('Photo access needed', 'Enable access in Settings to add a photo.');
     return undefined;
   }
-  const result =
-    source === 'camera'
-      ? await ImagePicker.launchCameraAsync({ mediaTypes: ['images'], quality: 1 })
-      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 1 });
+  const result = await ImagePicker.launchImageLibraryAsync({
+    mediaTypes: ['images'],
+    quality: 1,
+  });
   if (result.canceled || !result.assets?.[0]) return undefined;
   return result.assets[0].uri;
 }
@@ -55,14 +57,20 @@ export const PHOTO_CAPTION = 'Your After photo becomes the background of your sh
  * `Remove` action beneath it. Value/persistence live in the repository + the
  * PhotoStore; this is presentation + picker orchestration only.
  */
-export default function PhotoSlots({ before, after, onChange, disabled = false }: Props) {
+export default function PhotoSlots({
+  before,
+  after,
+  onChange,
+  disabled = false,
+  referenceContext,
+}: Props) {
   const pickInto = useCallback(
     (slot: PhotoSlot) => {
       Alert.alert(`${LABELS[slot]} photo`, undefined, [
         {
           text: 'Take photo',
           onPress: async () => {
-            const uri = await pickImage('camera');
+            const uri = await takeLawnPhoto(slot, { ...referenceContext, before });
             if (uri) onChange(slot, uri);
           },
         },
@@ -76,7 +84,7 @@ export default function PhotoSlots({ before, after, onChange, disabled = false }
         { text: 'Cancel', style: 'cancel' },
       ]);
     },
-    [onChange],
+    [onChange, before, referenceContext],
   );
 
   return (

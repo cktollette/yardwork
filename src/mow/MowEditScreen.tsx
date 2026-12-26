@@ -467,6 +467,7 @@ export default function MowEditScreen({ navigation, route }: Props) {
           after={afterPhotoUri}
           onChange={setPhoto}
           disabled={busy}
+          referenceContext={{ sessionId: mowId, startedAt: mow?.startedAt }}
         />
       </Card>
 

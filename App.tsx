@@ -24,6 +24,7 @@ import { pushedScreenHeaderOptions } from './src/navigation/screenHeader';
 import StatsScreen from './src/stats/StatsScreen';
 import YardReportScreen, { yardReportTitle } from './src/report/YardReportScreen';
 import { colors } from './src/theme';
+import LawnCameraHost from './src/camera/LawnCameraHost';
 
 // Set the Mapbox public access token once at app start, before any MapView
 // renders. Loaded from the env; null when unset so no token is baked in.
@@ -139,6 +140,8 @@ export default function App() {
           />
         </Stack.Navigator>
       </NavigationContainer>
+      {/* Klippa's camera (D-124): opened by takeLawnPhoto from any screen. */}
+      <LawnCameraHost />
       <StatusBar style="auto" />
     </SafeAreaProvider>
   );

@@ -28,6 +28,7 @@ export const colors = {
   onPhoto: '#FFFFFF',        // text and the wordmark on the photo share card
   onPhotoSecondary: 'rgba(255, 255, 255, 0.85)', // labels on the photo share card
   photoScrim: 'rgba(0, 0, 0, 0.35)', // the dim over the After photo on the share card
+  cameraControlEdge: 'rgba(255, 255, 255, 0.6)', // edge of an unchosen pill on the camera (D-124)
   textSecondary: '#57545C',  // ink-derived ~70%, replaces #6b7280 #4b5563 #374151
   textMuted: '#8B888F',      // ink-derived ~45%, replaces #9ca3af
   destructive: '#B4534B',    // warmed red, replaces #dc2626 and #fca5a5
