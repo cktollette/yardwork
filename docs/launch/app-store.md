@@ -113,10 +113,8 @@ and on the map.
 
 - **Size**: 6.9-inch, 1320 x 2868 portrait (iPhone 16 Pro Max). App Store Connect scales these
   down for smaller iPhones. No iPad screenshots: the app is iPhone only (item 17).
-- **Source**: the smoke run's captures (`git fetch origin smoke-screenshots`). From 2026-12-24
-  the smoke job boots an iPhone 16 Pro Max first, so the next Saturday run gives 1320 x 2868.
-  Until then the branch holds 1206 x 2622 (iPhone 16 Pro), which is not a size App Store
-  Connect takes on its own.
+- **Source**: the smoke run's captures (`git fetch origin smoke-screenshots`). Since the run
+  of 2026-12-26 they are 1320 x 2868 (iPhone 16 Pro Max), ready to upload as they are.
 - **Order and caption idea** (3 to 6; captions optional, Strava register, short):
   1. `01-home.png` - "Every mow, one tap"
   2. `06b-statistics-chart.png` - "Watch the streak grow"

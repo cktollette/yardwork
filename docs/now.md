@@ -117,10 +117,10 @@ screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checki
    proposed as a cut below. The Monthly Yard Report is the next build on Kent's yes.
 
 14. Season opener only January to June: SHIPPED 2026-12-22 (D-119; Kent's yes to the
-   2026-12-20 digest, follow-up to the season opener, no backlog row). See Merged since build 23.
+   2026-12-20 digest, follow-up to the season opener, no backlog row). See In build 24.
 
 15. Monthly Yard Report: SHIPPED 2026-12-23 (D-120, D-121; backlog row "Monthly Yard Report",
-   Guide, v1, M; see Merged since build 23). The first real report lands Jan 1 only for someone
+   Guide, v1, M; see In build 24). The first real report lands Jan 1 only for someone
    with 2+ mows in December; for most users the first one is early April.
    Refill check 2026-12-23: the rest of the v1 backlog still needs a backend, a stored-photo
    restructure, Spotify credentials, or fertilizer logging (see item 13). Nothing buildable
@@ -132,7 +132,7 @@ submission: Tuesday 2027-01-26 (proposed to Kent 2026-12-23, not yet confirmed; 
 his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 until submission,
 `main` takes only launch fixes; v1.5 work waits on branches. Work items 16 to 19 first, one per run.
 
-16. Launch blocker, map credit: SHIPPED 2026-12-23 (see Merged since build 23). RISKY UI CHANGE:
+16. Launch blocker, map credit: SHIPPED 2026-12-23 (see In build 24). RISKY UI CHANGE:
    Kent checks it on his phone.
 17. Launch blocker, iPhone only: SHIPPED 2026-12-24 (`ios.supportsTablet` is false; native, rides
    the next Saturday build, which is a full native build anyway).
@@ -147,9 +147,9 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
    size App Store Connect accepts, from the smoke run. Check the privacy label against what
    the app sends, including the rounded coordinate to the weather services. SHIPPED 2026-12-24:
-   the text is in `docs/launch/app-store.md`, ready to paste. The smoke job now boots an iPhone
-   16 Pro Max first, so the next Saturday run (2026-12-26) gives 1320 x 2868 captures; today's
-   branch holds 1206 x 2622, which App Store Connect does not take. The label question is
+   the text is in `docs/launch/app-store.md`, ready to paste. The smoke run of 2026-12-26
+   (at `7fe1c85`) captured at 1320 x 2868 on an iPhone 16 Pro Max, the 6.9-inch size App Store
+   Connect requires; take them from the `smoke-screenshots` branch. The label question is
    under Needs your call.
 20. v1.5 "Show off your lawn", in this order: Share card 9:16 Stories layout (S), Camera overlay
    for consistent photos (M), Lawn Album (M), Pattern planner (L, prototype first). All on
@@ -157,8 +157,8 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    Spec ready 2026-12-24 for the first one: `docs/design/share-stories.md` (D-123), one PR (S).
    Spec ready 2026-12-25 for the second: `docs/design/camera-overlay.md` (D-124), one PR (M).
    NATIVE CHANGE (`expo-camera` plugin): batch with the next native build.
-   Share card Stories layout SHIPPED 2026-12-25 (see Merged since build 23). Camera overlay
-   SHIPPED 2026-12-26 (`docs/design/camera-overlay.md`, D-124; see Merged since build 23).
+   Share card Stories layout SHIPPED 2026-12-25 (see In build 24). Camera overlay
+   SHIPPED 2026-12-26 (`docs/design/camera-overlay.md`, D-124; see In build 24).
    Next: Lawn Album, which waits on its spec from the design track. Design track note: the
    camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
    pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
@@ -189,7 +189,11 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
 
-Merged since build 23 (goes out with the next Saturday build):
+Merged since build 24: nothing yet.
+
+In build 24 (queued by the Saturday cron 2026-12-26 at `7fe1c85`, about 5 hours late; the
+TestFlight job reported build number 24, and the smoke run at the same commit passed). Not yet
+confirmed on Kent's phone. Everything below down to build 23:
 
 - Camera overlay (D-124). NATIVE CHANGE (new `expo-camera` dependency and plugin; the Saturday
   build is a full native build) and RISKY UI CHANGE, look at it first. Every `Take photo` (the
