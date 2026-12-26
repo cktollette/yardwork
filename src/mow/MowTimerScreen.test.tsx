@@ -37,7 +37,7 @@ const { loadChecklist: mockLoadChecklist } = require('../checklist/loadChecklist
 // The Before you mow card opens Klippa's camera (D-124).
 jest.mock('../camera/lawnCamera', () => ({ takeLawnPhoto: jest.fn() }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { takeLawnPhoto: mockPickImage } = require('../camera/lawnCamera');
+const { takeLawnPhoto: mockTakeLawnPhoto } = require('../camera/lawnCamera');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { mowRepository } = require('./asyncStorageRepositories');
 // The screen is a tab; it only ticks while focused. No navigator here, so the
@@ -540,7 +540,7 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
       onPress?: () => void;
     }[];
   async function takePhoto(tree: ReactTestRenderer, picked: string) {
-    mockPickImage.mockResolvedValueOnce(picked);
+    mockTakeLawnPhoto.mockResolvedValueOnce(picked);
     await act(async () => {
       tree.root.findByProps({ accessibilityLabel: 'Take a before photo' }).props.onPress();
     });
@@ -601,7 +601,7 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
     const tree = await renderTimer();
     press(tree, 'Start');
     await takePhoto(tree, 'file:///tmp/cam.jpg');
-    expect(mockPickImage).toHaveBeenCalledWith('before');
+    expect(mockTakeLawnPhoto).toHaveBeenCalledWith('before');
     expect(mowRepository.stageBeforePhoto).toHaveBeenCalledWith('file:///tmp/cam.jpg');
     expect(has(tree, 'Before photo')).toBe(true);
     act(() => tree.root.findByType(HocField).props.onChange(3));
@@ -641,7 +641,7 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
     press(tree, 'Before photo');
     expect((Alert.alert as jest.Mock).mock.calls.at(-1)?.[0]).toBe('Before photo');
     expect(alertButtons().map((b) => b.text)).toEqual(['Retake', 'Remove', 'Cancel']);
-    mockPickImage.mockResolvedValueOnce('file:///tmp/two.jpg');
+    mockTakeLawnPhoto.mockResolvedValueOnce('file:///tmp/two.jpg');
     await act(async () => {
       alertButtons().find((b) => b.text === 'Retake')!.onPress!();
     });
@@ -672,7 +672,7 @@ describe('MowTimerScreen - Before you mow card (D-113)', () => {
     const tree = await renderTimer();
     press(tree, 'Start');
     let resolvePick!: (uri: string) => void;
-    mockPickImage.mockReturnValueOnce(new Promise((r) => (resolvePick = r)));
+    mockTakeLawnPhoto.mockReturnValueOnce(new Promise((r) => (resolvePick = r)));
     act(() => {
       tree.root.findByProps({ accessibilityLabel: 'Take a before photo' }).props.onPress();
     });

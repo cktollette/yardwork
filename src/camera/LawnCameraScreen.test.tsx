@@ -33,12 +33,14 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 
 const LAST: ReferencePhoto = { uri: 'file:///app/mow-photos/last.jpg', source: 'last' };
 
-function render(reference: ReferencePhoto | null, onDone = jest.fn()) {
+function render(reference: ReferencePhoto | null, onDone = jest.fn(), onFailed = jest.fn()) {
   let tree!: ReactTestRenderer;
   act(() => {
-    tree = create(<LawnCameraScreen slot="after" reference={reference} onDone={onDone} />);
+    tree = create(
+      <LawnCameraScreen slot="after" reference={reference} onDone={onDone} onFailed={onFailed} />,
+    );
   });
-  return { tree, onDone };
+  return { tree, onDone, onFailed };
 }
 
 const byId = (tree: ReactTestRenderer, id: string) =>
@@ -163,20 +165,49 @@ describe('LawnCameraScreen (D-124)', () => {
     expect(onDone).not.toHaveBeenCalled();
   });
 
-  it('a camera that fails to start says Camera unavailable and closes once', () => {
-    const { tree, onDone } = render(LAST);
+  it('a camera that fails to start reports it once (the host closes and says so)', () => {
+    const { tree, onDone, onFailed } = render(LAST);
     const preview = tree.root.findAll((n) => n.props.testID === 'camera-preview')[0];
     act(() => {
       preview.props.onMountError({ message: 'no camera' });
       preview.props.onMountError({ message: 'no camera' });
     });
-    expect(Alert.alert).toHaveBeenCalledTimes(1);
-    expect(Alert.alert).toHaveBeenCalledWith(
-      'Camera unavailable',
-      'Choose a photo from your library instead.',
-    );
+    expect(onFailed).toHaveBeenCalledTimes(1);
+    expect(onDone).not.toHaveBeenCalled();
+  });
+
+  it('two shutter taps in one frame capture once', async () => {
+    let finish!: (v: { uri: string }) => void;
+    mockTakePicture.mockReturnValue(new Promise((r) => (finish = r)));
+    const { tree } = render(LAST);
+    act(() => {
+      press(tree, 'camera-shutter');
+      press(tree, 'camera-shutter');
+    });
+    expect(mockTakePicture).toHaveBeenCalledTimes(1);
+    await act(async () => finish({ uri: 'file:///tmp/shot.jpg' }));
+  });
+
+  it('a capture that lands after Close is deleted, not shown', async () => {
+    let finish!: (v: { uri: string }) => void;
+    mockTakePicture.mockReturnValue(new Promise((r) => (finish = r)));
+    const { tree, onDone } = render(LAST);
+    act(() => press(tree, 'camera-shutter'));
+    act(() => press(tree, 'camera-close'));
+    await act(async () => finish({ uri: 'file:///tmp/late.jpg' }));
     expect(onDone).toHaveBeenCalledTimes(1);
     expect(onDone).toHaveBeenCalledWith(undefined);
+    expect(mockDelete).toHaveBeenCalledTimes(1);
+    expect(byId(tree, 'camera-frozen')).toHaveLength(0);
+  });
+
+  it('the viewfinder alone is centered; the caption sits 12 under it', () => {
+    const { tree } = render(LAST);
+    const caption = tree.root
+      .findAll((n) => (n.type as unknown) === 'Text')
+      .find((n) => n.props.children === 'Line up with your last photo.')!;
+    // (844 + 520) / 2 + 12
+    expect(StyleSheet.flatten(caption.props.style).top).toBe(694);
   });
 
   it('the back camera at 1x with the flash off', () => {

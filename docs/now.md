@@ -157,8 +157,12 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    Spec ready 2026-12-24 for the first one: `docs/design/share-stories.md` (D-123), one PR (S).
    Spec ready 2026-12-25 for the second: `docs/design/camera-overlay.md` (D-124), one PR (M).
    NATIVE CHANGE (`expo-camera` plugin): batch with the next native build.
-   Share card Stories layout SHIPPED 2026-12-25 (see Merged since build 23). Next: Camera
-   overlay, which waits on its spec from the design track.
+   Share card Stories layout SHIPPED 2026-12-25 (see Merged since build 23). Camera overlay
+   SHIPPED 2026-12-26 (`docs/design/camera-overlay.md`, D-124; see Merged since build 23).
+   Next: Lawn Album, which waits on its spec from the design track. Design track note: the
+   camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
+   pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
+   the white controls `textOnColor`. Fold that into the spec, or split them if you prefer.
 21. iOS 27 SDK. From April 2027 Apple refuses uploads not built with it
    (https://developer.apple.com/ios/submit/), so no update could ship. Plan the Expo upgrade or
    the scene support setting plus an Xcode 27 image for February, after v1 is submitted.
@@ -186,6 +190,23 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 23 (goes out with the next Saturday build):
+
+- Camera overlay (D-124). NATIVE CHANGE (new `expo-camera` dependency and plugin; the Saturday
+  build is a full native build) and RISKY UI CHANGE, look at it first. Every `Take photo` (the
+  Photos card on Save mow and Mow edit, and the Before tile on the Before you mow card) now
+  opens Klippa's own camera: back camera at 1x in a 3:4 box, the last lawn photo over it at 35
+  percent (an After shot uses this mow's Before), a `Ghost` toggle, then `Retake` / `Use
+  photo`. With no earlier photo it shows a first-run caption instead. Choosing from the
+  library is unchanged. Nothing new leaves the phone; the photo still goes through the
+  PhotoStore re-encode (EXIF stripped). The camera permission string is unchanged; the
+  plugin sets no microphone string of its own (another plugin still adds one, as before).
+  Verified by types, unit tests, CI, and an independent review (its should-fixes done: a lost
+  request if the camera closed early, double shutter taps, a late capture after Close, the
+  failure Alert during the modal's dismissal, the viewfinder centering). Never run on a phone,
+  and no simulator has a camera. Check on device: take a Before photo, then an After, and see
+  the Before ghosted over the viewfinder; check 35 percent reads in bright sun; check the
+  saved photo matches the frozen frame; on the smallest phone, check whether the shutter
+  covers the caption under the viewfinder.
 
 - Stories share card (D-123). RISKY UI CHANGE, look at it first. The share sheet has `Square`
   and `Story` pills under its title. Story makes a 1080 x 1920 card for an Instagram or

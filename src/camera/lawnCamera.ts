@@ -20,6 +20,8 @@ import {
  */
 
 export interface CameraRequest {
+  /** Distinct per request, so each one opens a fresh camera. */
+  id: number;
   slot: CameraSlot;
   reference: ReferencePhoto | null;
   resolve: (uri: string | undefined) => void;
@@ -31,6 +33,7 @@ let listener: Listener | null = null;
 let pending: CameraRequest | null = null;
 // True while a request checks permission and finds its reference, before it opens.
 let opening = false;
+let nextId = 1;
 
 function devWarn(message: string): void {
   if (__DEV__) console.warn(`[camera] ${message}`);
@@ -41,7 +44,11 @@ export function subscribeCameraRequests(next: Listener): () => void {
   listener = next;
   next(pending);
   return () => {
-    if (listener === next) listener = null;
+    if (listener !== next) return;
+    listener = null;
+    // The host is gone: answer an open request so the caller is not left waiting
+    // and the next Take photo is not refused.
+    if (pending) finishCameraRequest(undefined);
   };
 }
 
@@ -101,8 +108,15 @@ export async function takeLawnPhoto(
   } finally {
     opening = false;
   }
+  if (!listener) {
+    // The host went away while the reference was being found.
+    devWarn('the camera host unmounted before the camera opened');
+    Alert.alert('Camera unavailable', 'Choose a photo from your library instead.');
+    return undefined;
+  }
+  const open = listener;
   return new Promise<string | undefined>((resolve) => {
-    pending = { slot, reference, resolve };
-    listener?.(pending);
+    pending = { id: nextId++, slot, reference, resolve };
+    open(pending);
   });
 }

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Image, Pressable, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { CameraView } from 'expo-camera';
 import { File } from 'expo-file-system';
@@ -70,22 +70,35 @@ function discard(uri: string | null): void {
 type Props = {
   slot: CameraSlot;
   reference: ReferencePhoto | null;
-  /** The captured temp URI, or undefined when closed or the camera failed. */
+  /** The captured temp URI, or undefined when closed. */
   onDone: (uri: string | undefined) => void;
+  /** The camera could not start: the host closes and says so once it is gone. */
+  onFailed: () => void;
 };
 
-export default function LawnCameraScreen({ slot, reference, onDone }: Props) {
+export default function LawnCameraScreen({ slot, reference, onDone, onFailed }: Props) {
   const camera = useRef<CameraView>(null);
   const [captured, setCaptured] = useState<string | null>(null);
   const [ghostOn, setGhostOn] = useState(reference !== null);
   const [capturing, setCapturing] = useState(false);
   // A failed start answers once, even if the camera reports it twice.
   const failed = useRef(false);
-  const { width } = useWindowDimensions();
+  // A ref, not state: two taps in one frame must not both capture.
+  const shooting = useRef(false);
+  // Set once the screen has answered or gone, so a late capture is discarded.
+  const closed = useRef(false);
+  useEffect(
+    () => () => {
+      closed.current = true;
+    },
+    [],
+  );
+  const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const viewfinderHeight = (width * 4) / 3;
 
   const close = () => {
+    closed.current = true;
     discard(captured);
     onDone(undefined);
   };
@@ -93,13 +106,14 @@ export default function LawnCameraScreen({ slot, reference, onDone }: Props) {
   const onMountError = () => {
     if (failed.current) return;
     failed.current = true;
+    closed.current = true;
     if (__DEV__) console.warn('[camera] the camera failed to start');
-    Alert.alert('Camera unavailable', 'Choose a photo from your library instead.');
-    onDone(undefined);
+    onFailed();
   };
 
   const shoot = async () => {
-    if (capturing || captured || !camera.current) return;
+    if (shooting.current || captured || !camera.current) return;
+    shooting.current = true;
     setCapturing(true);
     try {
       // Full quality: the PhotoStore downscales and re-encodes after (D-057).
@@ -109,12 +123,19 @@ export default function LawnCameraScreen({ slot, reference, onDone }: Props) {
         skipProcessing: false,
       });
       if (!picture?.uri) throw new Error('no picture');
+      if (closed.current) {
+        // Closed while the capture ran: keep nothing.
+        discard(picture.uri);
+        return;
+      }
       setCaptured(picture.uri);
     } catch (e) {
+      if (closed.current) return;
       if (__DEV__) console.warn(`[camera] capture failed: ${String(e)}`);
       Alert.alert('Could not take the photo', 'Please try again.');
     } finally {
-      setCapturing(false);
+      shooting.current = false;
+      if (!closed.current) setCapturing(false);
     }
   };
 
@@ -165,7 +186,9 @@ export default function LawnCameraScreen({ slot, reference, onDone }: Props) {
             </View>
           )}
         </View>
-        <Text style={styles.caption}>{cameraCaption(reference)}</Text>
+        <Text style={[styles.caption, { top: (height + viewfinderHeight) / 2 + spacing.md }]}>
+          {cameraCaption(reference)}
+        </Text>
       </View>
 
       <View style={[styles.topBar, { top: insets.top + spacing.sm }]}>
@@ -220,7 +243,10 @@ export default function LawnCameraScreen({ slot, reference, onDone }: Props) {
               <Text style={styles.controlText}>Retake</Text>
             </Pressable>
             <Pressable
-              onPress={() => onDone(captured)}
+              onPress={() => {
+              closed.current = true;
+              onDone(captured);
+            }}
               accessibilityRole="button"
               style={({ pressed }) => [styles.use, pressed && styles.pressed]}
               testID="camera-use"
@@ -237,8 +263,9 @@ export default function LawnCameraScreen({ slot, reference, onDone }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
   middle: { flex: 1, justifyContent: 'center', alignItems: 'center' },
+  // Under the viewfinder, which alone is centered on the screen.
   caption: {
-    marginTop: spacing.md,
+    position: 'absolute',
     width: CAPTION_WIDTH,
     textAlign: 'center',
     fontSize: typography.bodySmall,

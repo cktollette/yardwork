@@ -1,5 +1,5 @@
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
-import { Modal } from 'react-native';
+import { Alert, Modal } from 'react-native';
 import LawnCameraHost from './LawnCameraHost';
 import { takeLawnPhoto } from './lawnCamera';
 
@@ -41,6 +41,57 @@ describe('LawnCameraHost (D-124)', () => {
     });
     await expect(result).resolves.toBe('file:///tmp/shot.jpg');
     expect(tree.root.findByType(Modal).props.visible).toBe(false);
+  });
+
+  it('a camera that fails to start closes, then says so once dismissed', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<LawnCameraHost />);
+    });
+    let result!: Promise<string | undefined>;
+    await act(async () => {
+      result = takeLawnPhoto('before');
+    });
+    await act(async () => {
+      tree.root.findByProps({ testID: 'screen' }).props.onFailed();
+    });
+    await expect(result).resolves.toBeUndefined();
+    const modal = tree.root.findByType(Modal);
+    expect(modal.props.visible).toBe(false);
+    // The Alert waits for the dismissal (the jest Modal draws nothing while hidden).
+    expect(Alert.alert).not.toHaveBeenCalled();
+    act(() => modal.props.onDismiss());
+    expect(Alert.alert).toHaveBeenCalledWith(
+      'Camera unavailable',
+      'Choose a photo from your library instead.',
+    );
+    expect(tree.root.findAll((n) => n.props.testID === 'screen')).toHaveLength(0);
+  });
+
+  it('unmounting the host answers an open request, so the next one is not refused', async () => {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(<LawnCameraHost />);
+    });
+    let result!: Promise<string | undefined>;
+    await act(async () => {
+      result = takeLawnPhoto('before');
+    });
+    act(() => tree.unmount());
+    await expect(result).resolves.toBeUndefined();
+    act(() => {
+      tree = create(<LawnCameraHost />);
+    });
+    let next!: Promise<string | undefined>;
+    await act(async () => {
+      next = takeLawnPhoto('after');
+    });
+    expect(tree.root.findByType(Modal).props.visible).toBe(true);
+    await act(async () => {
+      tree.root.findByType(Modal).props.onRequestClose();
+    });
+    await expect(next).resolves.toBeUndefined();
   });
 
   it('the system back gesture closes it with no photo', async () => {
