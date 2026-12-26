@@ -229,3 +229,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   One `card_shared` event (format, kind, photo) measures use. Alternatives rejected: a direct
   Instagram Stories button (needs a Meta app ID and gives nothing the share sheet does not), a
   separate Story-only design (two cards to keep in step). Reversible: cheap.
+- **D-124** (2026-12-25): The camera overlay is Klippa's own camera for every `Take photo`,
+  showing the last lawn photo at 35 percent over a fixed 1x 4:3 viewfinder (After takes this
+  mow's Before when there is one), with a Ghost toggle and a review step. Alternatives rejected:
+  a grid or horizon guide (does not bring you back to the same spot), keeping the system camera
+  (it cannot draw an overlay). Needs `expo-camera`, a native build, batched. Reversible: cheap.

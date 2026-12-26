@@ -155,6 +155,8 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    for consistent photos (M), Lawn Album (M), Pattern planner (L, prototype first). All on
    device, no backend. Each needs a short spec from the design track. Start after 16 to 19.
    Spec ready 2026-12-24 for the first one: `docs/design/share-stories.md` (D-123), one PR (S).
+   Spec ready 2026-12-25 for the second: `docs/design/camera-overlay.md` (D-124), one PR (M).
+   NATIVE CHANGE (`expo-camera` plugin): batch with the next native build.
    Share card Stories layout SHIPPED 2026-12-25 (see Merged since build 23). Next: Camera
    overlay, which waits on its spec from the design track.
 21. iOS 27 SDK. From April 2027 Apple refuses uploads not built with it
@@ -814,7 +816,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),
    linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
 5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
-   (`docs/design/share-stories.md`, D-123); next the Camera overlay. Then the Community
+   (`docs/design/share-stories.md`, D-123, built #174); Camera overlay done 2026-12-25
+   (`docs/design/camera-overlay.md`, D-124); next the Lawn Album. Then the Community
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
 

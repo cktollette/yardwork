@@ -1,6 +1,6 @@
 # Share card Stories layout spec
 
-Status: ready to build (design track, 2026-12-24), for App track item 20, first of v1.5 "Show
+Status: built (#174, 2026-12-25; spec 2026-12-24), for App track item 20, first of v1.5 "Show
 off your lawn" (D-122). Backlog row "Share card 9:16 Stories layout" (Prove, v1.5, S). Part of
 the redesign spec (`docs/design/redesign.md`, Share card): every token, type size, and rule
 there applies unchanged, and this file only adds a second canvas. No new tokens. No Figma frame:
@@ -18,7 +18,9 @@ new data on the card, no template picker beyond the two sizes.
 ## 1. Which cards
 
 Every card the share sheet shows gets both sizes, with the same `ShareCardModel`: mow, leaf
-cleanup, pre-emergent (and its SEASON OPEN variant), and the Season Recap. No model change. The
+cleanup, pre-emergent (and its SEASON OPEN variant), and the Season Recap. No drawn field changes. As built, `ShareCardModel` carries a
+`kind` (mow, leaf_cleanup, pre_emergent, season_recap) used only by the `card_shared` event
+(section 5); it is never drawn. The
 card component takes a `format: 'square' | 'story'` and lays the same fields out on the chosen
 canvas. The base card stays free in both sizes; the Season Recap stays listed as Pro (D-103),
 ungated until Pro exists.
