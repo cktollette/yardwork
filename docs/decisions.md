@@ -247,3 +247,11 @@ One line per decision: number, date, the call, reversibility. History before D-0
   Lawn Album stay as reasons to pay. Alternative rejected: keeping reminders in Pro, which hides
   the links from most users. A plan change only; nothing is built yet. Reversible: cheap until Pro
   ships. The free/Pro line lives in Notion "Monetization".
+- **D-127** (2026-12-26, Kent): Anonymized data is published, never sold: a yearly Klippa Lawn Report
+  (top mower brands, average height of cut by grass type, how often people mow) that earns from a
+  sponsor and affiliate links. About 1,000 people with gear logged first, so December 2027 at the
+  earliest. Its own opt-in, apart from the usage data switch; never lawn outlines, Apple Health
+  data, or a location finer than state; the privacy policy and Apple label change before anything
+  is collected. Nothing changes for launch, since gear stays on the phone. Alternative rejected:
+  selling grouped data or reports to brands, which would read as breaking "never sold".
+  Reversible: easy until collection starts.
