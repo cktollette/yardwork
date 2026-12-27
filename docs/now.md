@@ -865,6 +865,27 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
 
+6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
+   comes first:
+   a. Make the site findable: add `robots.txt` and `sitemap.xml`, a canonical link on each page
+      (only `trust.html` has one), and a home title that says what Klippa is (today it is
+      "Every mow counts"). Match the listing's words: lawn mowing log, height of cut.
+      Add Kent's Search Console tag when he sends it, and never remove it.
+   b. First use-case page, live by 2027-01-15 so Google has time to index it before the app's
+      North Texas window opens (Feb 22 in zone 8b, Mar 1 in 8a): when to put down pre-emergent in North Texas, with the window for
+      every hardiness zone below it. Use the dates in `src/reminder/window.ts` so the page and
+      the app agree, cite extension sources, and say it is a calendar estimate, not a soil reading.
+      One page, one promise: Klippa reminds you when your window opens.
+   c. Later pages, one at a time, only where the app does the job: how big is my lawn, how often to
+      mow Bermuda, a mowing log. Write the next one once Search Console shows what people search.
+   d. Each page's top image is the first screenshot of the App Store page it leads to.
+   e. Once Klippa is live: a Custom Product Page per use case, linked from its web page, with its own
+      keywords (https://developer.apple.com/app-store/custom-product-pages/). Compare installs per
+      page in App Store Connect. A winning phrase goes into the subtitle or keywords with the next
+      app version.
+   f. Apple Ads on the same phrases: not before installs are turning into logged mows, and only
+      with Kent's yes to the spend.
+
 ## Recommended adds (for the digest)
 
 The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
@@ -911,6 +932,11 @@ events from build 23 yet.
 
 - Watch five people who have never used Klippa open it for the first time, before 2027-01-23. Say
   nothing, note the first place each one stops, and send the notes. Shown 2026-12-26.
+
+- Google Search Console, about 5 minutes, any time (sooner collects more data). At
+  https://search.google.com/search-console choose Add property, then URL prefix,
+  `https://getklippa.com`, then HTML tag. Send the tag in chat (it is not a secret). The site track adds
+  it; then Kent presses Verify. Shown 2026-12-26.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
