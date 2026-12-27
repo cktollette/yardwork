@@ -480,6 +480,21 @@ describe('PropertyRepository zones', () => {
     expect(reloaded?.zones).toEqual(updated.zones);
   });
 
+  it('hasStoredSessionsStrict: absent is none; unreadable counts as sessions; errors throw', async () => {
+    const { hasStoredSessionsStrict, MOWS_KEY } = require('./asyncStorageRepositories');
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    expect(await hasStoredSessionsStrict()).toBe(false);
+    await AsyncStorage.setItem(MOWS_KEY, '[]');
+    expect(await hasStoredSessionsStrict()).toBe(false);
+    await AsyncStorage.setItem(MOWS_KEY, '[{"id":"m1"}]');
+    expect(await hasStoredSessionsStrict()).toBe(true);
+    await AsyncStorage.setItem(MOWS_KEY, '{broken');
+    expect(await hasStoredSessionsStrict()).toBe(true);
+    jest.spyOn(AsyncStorage, 'getItem').mockRejectedValueOnce(new Error('io'));
+    await expect(hasStoredSessionsStrict()).rejects.toThrow('io');
+    warn.mockRestore();
+  });
+
   it('a grass type waiting from the first-run flow lands on the next zone, then clears (D-129)', async () => {
     const { writeFirstRunRecord, readFirstRunRecord } = require('../firstRun/firstRunStore');
     await writeFirstRunRecord({

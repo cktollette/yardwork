@@ -218,6 +218,8 @@ Merged since build 24:
   only). Verified by types and unit tests only, not on a phone. Look at: the zone grid at a small
   width, the 200 ms step 1 advance, lawn drawing and Log a past mow opening ABOVE the full-screen
   flow and coming back to it (a native-stack modal hand-off no test can show), and no swipe down.
+  One difference from the spec: after `Log your last mow` is saved, Mow saved's Done lands on the
+  Log tab (where that mow is listed), not Home, because Done always returns to Log.
 
 In build 24 (queued by the Saturday cron 2026-12-26 at `7fe1c85`, about 5 hours late; the
 TestFlight job reported build number 24, and the smoke run at the same commit passed). Not yet

@@ -10,7 +10,7 @@ import Chip from '../components/Chip';
 import Eyebrow from '../components/Eyebrow';
 import { GRASS_TYPES } from '../lawn/grassTypes';
 import { dismissOnboarding } from '../lawn/prompts';
-import { propertyRepository } from '../mow/asyncStorageRepositories';
+import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
 import type { Property } from '../mow/models';
 import type { RootStackParamList } from '../mow/navigation';
 import { newPastMowDraft } from '../mow/pastMow';
@@ -87,6 +87,8 @@ export default function FirstRunScreen({ navigation }: Props) {
     grass: null as string | null,
     zoneSet: false,
     traced: false,
+    // The grass went onto zones that already existed (no trace step shown).
+    grassPlaced: false,
     skipped: new Set<FirstRunStep>(),
   });
   const zoneIdsBeforeTrace = useRef<Set<string> | null>(null);
@@ -134,7 +136,7 @@ export default function FirstRunScreen({ navigation }: Props) {
     const a = answers.current;
     const shown = stepsRef.current ?? [];
     const outcome = shown.length > 0 && shown.every((s) => a.skipped.has(s)) ? 'skipped' : 'done';
-    const pendingGrassType = a.grass !== null && !a.traced ? a.grass : undefined;
+    const pendingGrassType = a.grass !== null && !a.traced && !a.grassPlaced ? a.grass : undefined;
     void writeFirstRunRecord({
       finishedAt: Date.now(),
       outcome,
@@ -167,7 +169,19 @@ export default function FirstRunScreen({ navigation }: Props) {
   // Back from lawn drawing (or a cancelled Save mow): re-read the lawn.
   useEffect(() => {
     return navigation.addListener('focus', () => {
-      logging.current = false;
+      // Back here after Log your last mow: Mow saved can hand off to lawn
+      // drawing, which returns here. A stored mow means it was saved.
+      if (logging.current) {
+        logging.current = false;
+        void mowRepository
+          .listMows()
+          .then((mows) => {
+            if (mows.length === 0) return;
+            finish(true);
+            navigation.goBack();
+          })
+          .catch((e: unknown) => devWarn(`could not read the log: ${String(e)}`));
+      }
       const before = zoneIdsBeforeTrace.current;
       if (before === null) return;
       zoneIdsBeforeTrace.current = null;
@@ -196,7 +210,7 @@ export default function FirstRunScreen({ navigation }: Props) {
         });
       })();
     });
-  }, [navigation, loadProperty]);
+  }, [navigation, loadProperty, finish]);
 
   if (steps === null) return <View style={styles.screen} />;
 
@@ -214,6 +228,14 @@ export default function FirstRunScreen({ navigation }: Props) {
   const skip = () => {
     if (step === null) return;
     if (!zoneFromResult) answers.current.skipped.add(step);
+    // Skip means no answer for this step, even one tapped earlier.
+    if (step === 'goal') {
+      answers.current.goal = null;
+      setGoal(null);
+    } else if (step === 'grass') {
+      answers.current.grass = null;
+      setGrass(null);
+    }
     if (step === 'goal' && advanceTimer.current) {
       clearTimeout(advanceTimer.current);
       advanceTimer.current = null;
@@ -250,10 +272,27 @@ export default function FirstRunScreen({ navigation }: Props) {
     }
   };
 
-  const continueGrass = () => {
+  const continueGrass = async () => {
     if (grass === null) return;
     answers.current.grass = grass;
     answers.current.skipped.delete('grass');
+    // Already traced (no trace step): the grass goes on the zones that exist.
+    if (!steps.includes('trace') && property !== null) {
+      let latest = property;
+      let placed = true;
+      for (const z of property.zones) {
+        if (z.grassType) continue;
+        try {
+          latest = await propertyRepository.updateZone(property.id, z.id, { grassType: grass });
+        } catch (e) {
+          placed = false;
+          devWarn(`could not set the grass type on a zone: ${String(e)}`);
+        }
+      }
+      setProperty(latest);
+      // On a failure the type stays pending for the next zone instead of being lost.
+      answers.current.grassPlaced = placed;
+    }
     next();
   };
 
@@ -495,7 +534,7 @@ export default function FirstRunScreen({ navigation }: Props) {
               variant="primary"
               fullWidth
               disabled={grass === null}
-              onPress={continueGrass}
+              onPress={() => void continueGrass()}
             />
           ) : (
             <Button

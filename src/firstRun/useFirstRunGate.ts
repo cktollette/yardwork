@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { mowRepository } from '../mow/asyncStorageRepositories';
+import { hasStoredSessionsStrict } from '../mow/asyncStorageRepositories';
 import { loadFirstRunGate } from './gate';
 
 /**
@@ -12,7 +12,7 @@ export function useFirstRunGate(ready: boolean): { loaded: boolean; show: boolea
   useEffect(() => {
     if (!ready) return;
     let active = true;
-    void loadFirstRunGate(async () => (await mowRepository.listMows()).length).then((show) => {
+    void loadFirstRunGate(async () => ((await hasStoredSessionsStrict()) ? 1 : 0)).then((show) => {
       if (active) setState({ loaded: true, show });
     });
     return () => {

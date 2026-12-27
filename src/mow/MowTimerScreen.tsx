@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { formatRelativeDate } from '../profile/sections';
 import { isMowJob } from './job';
-import { mowRepository, propertyRepository } from './asyncStorageRepositories';
+import { mowRepository } from './asyncStorageRepositories';
 import { formatClockTime, formatDuration } from './format';
 import type { RootTabScreenProps } from './navigation';
 import BeforeYouMowCard, { SMALL_PHONE_HEIGHT } from './BeforeYouMowCard';
@@ -33,11 +33,8 @@ import {
 } from './useInProgressTimer';
 import {
   dismissFirstMowSheet,
-  hasLawn,
   isFirstMowSheetDismissed,
-  isOnboardingDismissed,
   shouldShowFirstMowSheet,
-  shouldShowOnboarding,
 } from '../lawn/prompts';
 import FirstMowSheet from './FirstMowSheet';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
@@ -79,26 +76,14 @@ export default function MowTimerScreen({ navigation }: Props) {
   const paused = isPaused(timer);
   const idle = !running && !paused;
 
-  // The first-mow sheet's gate. The old `Welcome to Klippa` lawn Alert is gone:
-  // the first-run flow (D-129) offers the trace now, and sets the same
-  // onboarding flag when it closes, so this gate reads the same answer.
+  // The first-mow sheet's gate. The old `Welcome to Klippa` lawn Alert is gone
+  // (the first-run flow, D-129, offers the trace now), so nothing can stack
+  // with the sheet any more: only its own dismissal gates it.
   useEffect(() => {
     let active = true;
-    (async () => {
-      const [property, dismissed, firstMowSheetDismissed] = await Promise.all([
-        propertyRepository.getOrCreateDefault(),
-        isOnboardingDismissed(),
-        isFirstMowSheetDismissed(),
-      ]);
-      if (!active) return;
-      const onboardingActive = shouldShowOnboarding({
-        hasBoundary: hasLawn(property.zones),
-        dismissed,
-      });
-      // Record the gate for the first-mow sheet so a first Start can decide
-      // synchronously without re-hitting storage.
-      firstMowGateRef.current = { onboardingActive, firstMowSheetDismissed };
-    })();
+    void isFirstMowSheetDismissed().then((firstMowSheetDismissed) => {
+      if (active) firstMowGateRef.current = { onboardingActive: false, firstMowSheetDismissed };
+    });
     return () => {
       active = false;
     };

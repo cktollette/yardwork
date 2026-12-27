@@ -12,6 +12,7 @@ jest.mock('react-native-safe-area-context', () => ({
 }));
 jest.mock('../analytics', () => ({ analytics: { track: jest.fn() } }));
 jest.mock('../mow/asyncStorageRepositories', () => ({
+  mowRepository: { listMows: jest.fn() },
   propertyRepository: {
     getOrCreateDefault: jest.fn(),
     updateLocation: jest.fn(),
@@ -29,7 +30,7 @@ jest.mock('../reminder', () => ({
 jest.mock('../lawn/prompts', () => ({ dismissOnboarding: jest.fn(() => Promise.resolve()) }));
 
 const { analytics } = require('../analytics');
-const { propertyRepository } = require('../mow/asyncStorageRepositories');
+const { mowRepository, propertyRepository } = require('../mow/asyncStorageRepositories');
 const reminder = require('../reminder');
 const prompts = require('../lawn/prompts');
 
@@ -97,6 +98,7 @@ beforeEach(async () => {
   await require('@react-native-async-storage/async-storage').clear();
   focusListener = null;
   propertyRepository.getOrCreateDefault.mockResolvedValue(prop());
+  mowRepository.listMows.mockResolvedValue([]);
   propertyRepository.updateLocation.mockImplementation(
     async (_id: string, patch: Partial<Property>) => prop(patch),
   );
@@ -218,6 +220,60 @@ describe('FirstRunScreen - steps (D-129)', () => {
     expect(button(tree, 'Continue').props.disabled).toBe(true);
     await press(tree, 'Bermuda');
     expect(button(tree, 'Continue').props.disabled).toBe(false);
+  });
+});
+
+describe('FirstRunScreen - review fixes', () => {
+  it('Skip after a goal tap drops the goal', async () => {
+    const tree = await render();
+    await press(tree, 'See my numbers');
+    await press(tree, 'Skip');
+    expect(stepId(tree)).toBe('first-run-zone');
+    await act(async () => {
+      jest.advanceTimersByTime(GOAL_ADVANCE_MS);
+    });
+    expect(stepId(tree)).toBe('first-run-zone'); // the pending advance was cancelled
+    while (stepId(tree) !== 'first-run-result') await press(tree, 'Skip');
+    await act(async () => button(tree, 'Go to Klippa').props.onPress());
+    expect(analytics.track).toHaveBeenCalledWith({
+      name: 'first_run_finished',
+      properties: expect.objectContaining({ goal: 'none' }),
+    });
+  });
+
+  it('with a lawn already traced, the grass goes on its zones that have none, not pending', async () => {
+    const traced = prop({ zones: [zone('a', 3000), zone('b', 1000)] });
+    propertyRepository.getOrCreateDefault.mockResolvedValue(traced);
+    propertyRepository.updateZone.mockResolvedValue(
+      prop({ zones: [zone('a', 3000, 'Bermuda'), zone('b', 1000, 'Bermuda')] }),
+    );
+    const tree = await render();
+    await press(tree, 'Skip'); // goal
+    await press(tree, 'Skip'); // zone
+    await press(tree, 'Bermuda');
+    await act(async () => button(tree, 'Continue').props.onPress());
+    expect(propertyRepository.updateZone).toHaveBeenCalledTimes(2);
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'a', { grassType: 'Bermuda' });
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'b', { grassType: 'Bermuda' });
+    expect(stepId(tree)).toBe('first-run-result');
+    expect(texts(tree)).toContain('2 zones - Bermuda');
+    await act(async () => button(tree, 'Go to Klippa').props.onPress());
+    expect((await readFirstRunRecord())?.pendingGrassType).toBeUndefined();
+  });
+
+  it('a past mow saved, then lawn drawing from Mow saved, finishes as logged on return', async () => {
+    const tree = await render();
+    while (stepId(tree) !== 'first-run-result') await press(tree, 'Skip');
+    await act(async () => button(tree, 'Log your last mow').props.onPress());
+    mowRepository.listMows.mockResolvedValue([{ id: 'm1' }]);
+    await act(async () => focusListener?.());
+    await act(async () => {});
+    expect(navigation.goBack).toHaveBeenCalled();
+    expect(analytics.track).toHaveBeenCalledTimes(1);
+    expect(analytics.track).toHaveBeenCalledWith({
+      name: 'first_run_finished',
+      properties: expect.objectContaining({ logged_past_mow: true }),
+    });
   });
 });
 
@@ -361,7 +417,7 @@ describe('FirstRunScreen - the result', () => {
     });
     expect(prompts.dismissOnboarding).toHaveBeenCalled();
     expect(navigation.goBack).toHaveBeenCalled();
-    tree.unmount();
+    await act(async () => tree.unmount());
     expect(analytics.track).toHaveBeenCalledTimes(1);
     expect(analytics.track).toHaveBeenCalledWith({
       name: 'first_run_finished',
