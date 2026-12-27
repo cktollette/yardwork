@@ -948,11 +948,8 @@ The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
 ## Needs your call
 
-- Privacy label: add Coarse Location (not linked, not used for tracking, App Functionality).
-  The phone sends the lawn coordinate, rounded to about half a mile, to OpenWeather and
-  Open-Meteo, and the map area to Mapbox; the label published 2026-12-07 does not list it.
-  Recommendation: add it before submission (App Store Connect > App Privacy > Edit > Location >
-  Coarse Location). Raised 2026-12-24 by the app track; see `docs/launch/app-store.md`.
+Nothing open. Answered 2026-12-27: Kent said yes to adding Coarse Location to the privacy label
+(the step is under Blocked on Kent).
 
 Earlier: Kent answered the 2026-12-20 digest on 2026-12-22 ("go with your
 recommendation on all of the above"): yes to the Monthly Yard Report, yes to cutting Tasks on
@@ -974,6 +971,12 @@ events from build 23 yet.
   (inside the $50 limit; confirm at https://open-meteo.com/en/pricing). Kent buys it and adds the
   key in expo.dev > yardwork > Environment variables as `EXPO_PUBLIC_OPEN_METEO_API_KEY`,
   production. Shown 2026-12-23.
+  2026-12-27: Kent said he will buy it shortly; not bought yet and no key in Expo. Leave this open
+  until the variable exists, then unblock item 18a.
+- Privacy label: add Coarse Location. Kent said yes 2026-12-27. In App Store Connect > Klippa >
+  App Privacy > Edit: under Location choose Coarse Location, then Not linked to the user, Not used
+  for tracking, purpose App Functionality, and Publish. Before the 2027-01-26 submission. Move to
+  Done by Kent once published.
 - Seller name: App Store Connect > Business shows the legal name on the developer account, which
   is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23.
 - App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit.
