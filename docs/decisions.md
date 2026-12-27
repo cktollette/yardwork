@@ -278,3 +278,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   needs Kent's yes. Alternatives rejected: a hard paywall at launch (Pro is not built, and the
   community needs people), freemium with no test (the 10.7% against 2.1% gap is too big to
   ignore). Reversible: easy, new installs only. Detail: Notion "Monetization".
+- **D-131** (2026-12-27, Kent): Home gets a bolder look before launch: the user's own lawn photo, or the
+  satellite map with the traced lawn, fills the top of Home, with large slanted numbers (Archivo
+  Italic, bundled) that match the wordmark. Replaces the all-white-card Home of D-094 and D-095;
+  other screens and the gradient rule stand. iPhone Home Screen and Lock Screen widgets in the same
+  look are approved for right after the 2027-01-26 submission. Alternatives rejected: an illustrated
+  lawn with stickers and lime (Kent: too "cartoony"), waiting until after launch. Spec:
+  `docs/design/bold-home.md`. Reversible: cheap.

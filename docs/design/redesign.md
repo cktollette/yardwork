@@ -4,6 +4,8 @@ Status: ready to build in phases (design track, 2026-12-02). Approved by Kent in
 the same day (D-094, D-095). This file is the source of truth for the app redesign. It replaces
 `docs/design/home.md`, which is kept only as history.
 
+Amended 2026-12-27: the Home section below is replaced by `docs/design/bold-home.md` (D-131).
+
 Amended 2026-12-14 (design track): the Before you mow card on the Mow tab (D-113).
 
 Amended 2026-12-12 (design track): local-time weeks (D-109) and the dormant-season streak rule
