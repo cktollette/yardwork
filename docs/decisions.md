@@ -234,3 +234,11 @@ One line per decision: number, date, the call, reversibility. History before D-0
   mow's Before when there is one), with a Ghost toggle and a review step. Alternatives rejected:
   a grid or horizon guide (does not bring you back to the same spot), keeping the system camera
   (it cannot draw an overlay). Needs `expo-camera`, a native build, batched. Reversible: cheap.
+- **D-125** (2026-12-26, from slides Kent sent; figures checked against RevenueCat's State of
+  Subscription Apps 2026): How Pro is offered when it is built. Freemium stays (launch free, Pro
+  after community, two tiers); Pro is offered once in the first session, right after the first
+  result, and can be dismissed; the annual trial is 30 days, about four weekly mows. Alternatives
+  rejected: a hard paywall (medians 10.7% against 2.1% paying by day 35, but it ends the free users
+  whose share cards bring people in, and there are no installs to test it on yet); a 3 or 7 day
+  trial (too short for a weekly habit). Reversible: cheap until Pro ships. Detail: Notion
+  "Monetization".
