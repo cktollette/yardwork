@@ -115,12 +115,15 @@ and on the map.
   down for smaller iPhones. No iPad screenshots: the app is iPhone only (item 17).
 - **Source**: the smoke run's captures (`git fetch origin smoke-screenshots`). Since the run
   of 2026-12-26 they are 1320 x 2868 (iPhone 16 Pro Max), ready to upload as they are.
-- **Order and caption idea** (3 to 6; captions optional, Strava register, short):
-  1. `01-home.png` - "Every mow, one tap"
-  2. `06b-statistics-chart.png` - "Watch the streak grow"
-  3. `03-mow-detail.png` - "Height, time, weather, photos"
-  4. `04-lawn.png` - "Trace your lawn"
-  5. `05-profile.png` or a Yard Report capture once the smoke flow reaches it
+- **Order and captions** (2026-12-26, from Kent's list of 19 rules: the first screenshot shows the
+  result, and captions sell the result, not the feature):
+  1. A share card over a striped lawn photo - "A lawn worth showing off" (the smoke flow has to
+     capture the share sheet first)
+  2. `01-home.png` with the grass growth card in view - "Know when to mow"
+  3. `06b-statistics-chart.png` - "Watch the streak grow"
+  4. `04-lawn.png` - "Know your lawn to the square foot"
+  5. `03-mow-detail.png` - "Every cut, remembered"
+- Capture these from the release candidate, after the last look and feel change has merged.
 - Captions need the design track if they go on the images; plain captures are acceptable.
 
 ## Privacy label check (2026-12-24)
