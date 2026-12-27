@@ -16,6 +16,14 @@ import {
   shouldPromptAfterMow,
 } from '../lawn/prompts';
 import ShareCardModal from '../share/ShareCardModal';
+import {
+  askForRating,
+  RATING_ASK_DELAY_MS,
+  ratingService,
+  readRatingAsked,
+  savedMowCount,
+  shouldAskForRating,
+} from '../rating';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
 import { colors, spacing, typography } from '../theme';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
@@ -48,17 +56,23 @@ export default function MowSavedScreen({ navigation, route }: Props) {
   // Done awaits a flag write when the nudge is due; a second tap must not
   // stack a second alert or a second pop.
   const leavingRef = useRef(false);
+  // The rating ask is decided once per visit, on the first good read.
+  const ratingDecided = useRef(false);
+  const ratingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Set on the Share tap, before the re-read that opens the sheet.
+  const sharing = useRef(false);
 
   const { status, data, reload } = useAsyncResource(async () => {
-    const [mows, property, nudgeDismissed] = await Promise.all([
+    const [mows, property, nudgeDismissed, ratingAsked] = await Promise.all([
       mowRepository.listMows(),
       propertyRepository.getOrCreateDefault(),
       isThirdMowPromptDismissed(),
+      readRatingAsked(),
     ]);
     const mow = mows.find((m) => m.id === mowId);
     // The mow was just written, so a miss is a failed read, not an empty state.
     if (!mow) throw new Error(`saved mow ${mowId} not found`);
-    return { mow, mows, property, nudgeDismissed };
+    return { mow, mows, property, nudgeDismissed, ratingAsked };
   });
 
   useEffect(() => {
@@ -66,11 +80,41 @@ export default function MowSavedScreen({ navigation, route }: Props) {
     return () => clearTimeout(id);
   }, [reload]);
 
+  // Apple's rating prompt (item 24): once, after the third saved mow, a beat
+  // after the celebration shows. Never after a failed read, never over the
+  // share sheet, never on the way out; skipped then, it stays due.
+  useEffect(() => {
+    if (ratingDecided.current) return;
+    // A failed read on this visit rules the ask out, even after a good Retry.
+    if (status === 'error') {
+      ratingDecided.current = true;
+      return;
+    }
+    if (status !== 'success' || data === null) return;
+    ratingDecided.current = true;
+    if (!shouldAskForRating({ mowCount: savedMowCount(data.mows), asked: data.ratingAsked })) {
+      return;
+    }
+    // Held in a ref: the late-attach reload changes `data`, and must not cancel it.
+    const free = () => !sharing.current && !leavingRef.current;
+    ratingTimer.current = setTimeout(() => {
+      ratingTimer.current = null;
+      if (free()) void askForRating(ratingService, Date.now(), free);
+    }, RATING_ASK_DELAY_MS);
+  }, [status, data]);
+  useEffect(
+    () => () => {
+      if (ratingTimer.current) clearTimeout(ratingTimer.current);
+    },
+    [],
+  );
+
   // The share card shows the temp, which attaches after the save: re-read at
   // the moment of sharing instead of trusting the on-mount read. A failed
   // re-read falls back to what is on screen (logged, never thrown).
   const handleShare = useCallback(async () => {
     if (data === null) return;
+    sharing.current = true;
     let { mow, mows } = data;
     try {
       const fresh = await mowRepository.listMows();
@@ -187,7 +231,13 @@ export default function MowSavedScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
       {shareModel && (
-        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
+        <ShareCardModal
+          model={shareModel}
+          onClose={() => {
+            sharing.current = false;
+            setShareModel(null);
+          }}
+        />
       )}
     </>
   );

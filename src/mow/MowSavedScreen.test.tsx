@@ -33,6 +33,11 @@ jest.mock('@react-navigation/native', () => {
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 47, bottom: 34, left: 0, right: 0 }),
 }));
+// Apple's prompt is a native module: the real rule runs, the service is a stub.
+jest.mock('../rating', () => ({
+  ...jest.requireActual('../rating/ratingAsk'),
+  ratingService: { isAvailable: jest.fn(), request: jest.fn() },
+}));
 // The share preview is covered by its own tests; a marker keeps this one free
 // of view-shot and the native share sheet.
 jest.mock('../share/ShareCardModal', () => {
@@ -49,6 +54,10 @@ jest.mock('../share/ShareCardModal', () => {
 const { mowRepository, propertyRepository } = require('./asyncStorageRepositories');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const prompts = require('../lawn/prompts');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { ratingService } = require('../rating');
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const AsyncStorage = require('@react-native-async-storage/async-storage');
 
 const navigation = { navigate: jest.fn(), popTo: jest.fn(), replace: jest.fn(), goBack: jest.fn() };
 
@@ -85,6 +94,7 @@ async function renderSaved(mowId = 'mow-1'): Promise<ReactTestRenderer> {
   await act(async () => {});
   return tree;
 }
+const renderSavedScreen = () => renderSaved();
 const texts = (tree: ReactTestRenderer): string[] =>
   tree.root
     .findAll((n) => (n.type as unknown) === 'Text')
@@ -107,6 +117,8 @@ beforeEach(() => {
   propertyRepository.getOrCreateDefault.mockResolvedValue(LAWN);
   prompts.isThirdMowPromptDismissed.mockResolvedValue(true);
   prompts.dismissThirdMowPrompt.mockResolvedValue(undefined);
+  ratingService.isAvailable.mockResolvedValue(true);
+  ratingService.request.mockResolvedValue(undefined);
 });
 afterEach(() => jest.restoreAllMocks());
 
@@ -475,5 +487,128 @@ describe('MowSavedScreen - season opener', () => {
     const tree = await renderSaved();
     expect(texts(tree)).toContain('WEEK STREAK');
     expect(texts(tree)).toContain('Mow saved');
+  });
+});
+
+describe('MowSavedScreen - rating ask (item 24)', () => {
+  const three = [mow(), mow({ id: 'b' }), mow({ id: 'c' })];
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    jest.useFakeTimers({ doNotFake: ['Date'] });
+  });
+  const mounted: ReactTestRenderer[] = [];
+  const renderSaved = async () => {
+    const tree = await renderSavedScreen();
+    mounted.push(tree);
+    return tree;
+  };
+  afterEach(() => {
+    act(() => mounted.splice(0).forEach((t) => t.unmount()));
+    jest.useRealTimers();
+  });
+  const wait = async (ms: number) =>
+    act(async () => {
+      jest.advanceTimersByTime(ms);
+    });
+
+  it('asks once, a beat after the third saved mow, and records it first', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    const tree = await renderSaved();
+    expect(ratingService.request).not.toHaveBeenCalled();
+    await wait(1500);
+    await act(async () => {});
+    expect(ratingService.request).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(await AsyncStorage.getItem('@yardwork/rating-asked'))).toEqual({
+      v: 1,
+      askedAt: NOW,
+    });
+    // The next save does not ask again.
+    await renderSaved();
+    await wait(1500);
+    await act(async () => {});
+    expect(ratingService.request).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaving before the beat cancels the ask; it stays due', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    const tree = await renderSaved();
+    await wait(500);
+    act(() => tree.unmount());
+    mounted.splice(mounted.indexOf(tree), 1);
+    await wait(2000);
+    expect(ratingService.isAvailable).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@yardwork/rating-asked')).toBeNull();
+  });
+
+  it('a Share tap during the re-read still blocks the ask', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    const tree = await renderSaved();
+    // The share re-read hangs past the beat.
+    let release!: (v: Mow[]) => void;
+    mowRepository.listMows.mockReturnValueOnce(new Promise<Mow[]>((r) => (release = r)));
+    await wait(1300);
+    act(() => {
+      void tree.root.findByProps({ label: 'Share mow' }).props.onPress();
+    });
+    await wait(500);
+    await act(async () => release(three));
+    expect(ratingService.request).not.toHaveBeenCalled();
+  });
+
+  it('a tap between the availability check and the record wins', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    let available!: (v: boolean) => void;
+    ratingService.isAvailable.mockReturnValue(new Promise<boolean>((r) => (available = r)));
+    const tree = await renderSaved();
+    await wait(1500);
+    await pressButton(tree, 'Done');
+    await act(async () => available(true));
+    expect(ratingService.request).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@yardwork/rating-asked')).toBeNull();
+  });
+
+  it('does not ask before the third mow; leaf cleanups and pre-emergents do not count', async () => {
+    mowRepository.listMows.mockResolvedValue([
+      mow(),
+      mow({ id: 'b' }),
+      mow({ id: 'l', job: 'leaf_cleanup' }),
+      mow({ id: 'p', job: 'pre_emergent' }),
+    ]);
+    await renderSaved();
+    await wait(2000);
+    expect(ratingService.request).not.toHaveBeenCalled();
+  });
+
+  it('never over the share sheet or on the way out; it stays due', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    let tree = await renderSaved();
+    await pressButton(tree, 'Share mow');
+    await wait(1500);
+    expect(ratingService.request).not.toHaveBeenCalled();
+    tree = await renderSaved();
+    await pressButton(tree, 'Done');
+    await wait(1500);
+    expect(ratingService.request).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@yardwork/rating-asked')).toBeNull();
+  });
+
+  it('never after a failed read, even once Retry succeeds', async () => {
+    mowRepository.listMows.mockRejectedValueOnce(new Error('disk'));
+    mowRepository.listMows.mockResolvedValue(three);
+    const tree = await renderSaved();
+    await pressButton(tree, 'Retry');
+    await act(async () => {});
+    await wait(2000);
+    expect(ratingService.request).not.toHaveBeenCalled();
+  });
+
+  it('an unavailable prompt is not recorded, so it stays due', async () => {
+    ratingService.isAvailable.mockResolvedValue(false);
+    mowRepository.listMows.mockResolvedValue(three);
+    await renderSaved();
+    await wait(1500);
+    await act(async () => {});
+    expect(ratingService.request).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@yardwork/rating-asked')).toBeNull();
   });
 });
