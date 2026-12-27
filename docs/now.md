@@ -200,6 +200,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    All three merged by Friday 2027-01-08, so Kent can check the 2027-01-09 build on a phone and there
    is one more weekly build before the freeze. The map PR is the one to drop if it stutters.
    RISKY UI CHANGE. Listing screenshots and `site/shot-*.png` need a refresh after it.
+   Progress: PR 1 split in two to fit a run. 1a SHIPPED 2026-12-27 (font, `DisplayText`, tokens,
+   Home card style, Season card, Yard Report card restyle, `ALL TIME` off Home). Next: 1b, the
+   Pre-emergent card (replaces the season row's set/ask/open states) and the grass growth card's
+   new layout with the curve. Then PR 2 (heroes), then PR 3 (map).
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
@@ -222,6 +226,14 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Bold Home, part 1a (D-131, item 26). RISKY UI CHANGE, look at it first: the slanted display
+  face (`KlippaDisplay`) now loads at launch; if it failed you would see a heavy system italic
+  instead. On Home: `ALL TIME` is gone (Statistics has it under `LIFETIME`; with no lawn the
+  `Draw your lawn to unlock sq ft` link stays), the Yard Report card loses its uppercase eyebrow
+  (`December report`), cards sit 12 apart. The new Season card (dark green, slanted bars, one per
+  mow) shows only Mar 1 to Nov 30, so it is not visible until March. `expo-font` became a direct
+  dependency at the version `expo` already ships (57.0.1, deduped), so no native change from it;
+  the Saturday build is a full native build anyway (the rating ask). Types and unit tests only.
 - Rating ask (item 24). NATIVE CHANGE: new `expo-store-review` dependency (no plugin, autolinked),
   so the next build must be a full native build (the Saturday build is). Apple's own prompt, once,
   1.5 seconds into Mow saved after the third saved mow (leaf cleanups and pre-emergents do not

@@ -6,7 +6,6 @@ import ErrorState from '../components/ErrorState';
 import Eyebrow from '../components/Eyebrow';
 import ListRow from '../components/ListRow';
 import Pill, { type PillTone } from '../components/Pill';
-import StatRow, { type StatCell } from '../components/StatRow';
 import StreakRing from '../components/StreakRing';
 import { useAsyncResource } from '../components/useAsyncResource';
 import GrassGrowthCard from '../growth/GrassGrowthCard';
@@ -15,7 +14,7 @@ import { growthCardModel } from '../growth/growthCardModel';
 import { useGrassGrowth } from '../growth/useGrassGrowth';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
-import { formatCompact, formatDuration, formatMowDay } from '../mow/format';
+import { formatDuration, formatMowDay } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
 import { isLeafCleanup, isMowJob, jobNoun, sessionJob } from '../mow/job';
 import { newPastMowDraft } from '../mow/pastMow';
@@ -35,6 +34,8 @@ import {
 import { readDismissedMonth, writeDismissedMonth } from '../report/dismissedStore';
 import { syncReport } from '../report/syncReport';
 import YardReportCard from '../report/YardReportCard';
+import SeasonCard from './SeasonCard';
+import { seasonCardModel } from './seasonCard';
 import {
   cardLine,
   deriveYardReport,
@@ -314,13 +315,7 @@ export default function HomeScreen({ navigation }: Props) {
   };
 
   const areaLocked = stats.lifetimeAreaSqFt === null;
-  const allTime: StatCell[] = [
-    { value: stats.lifetimeMows, label: 'mows' },
-    { value: stats.lifetimeHours.toFixed(1), label: 'hours' },
-    areaLocked
-      ? { value: '--', label: 'sq ft', muted: true }
-      : { value: formatCompact(stats.lifetimeAreaSqFt ?? 0), label: 'sq ft' },
-  ];
+  const season = seasonCardModel(mows, now);
 
   return (
     <>
@@ -372,7 +367,7 @@ export default function HomeScreen({ navigation }: Props) {
 
         {report !== null && (
           <YardReportCard
-            eyebrow={`${report.month.label.toUpperCase()} REPORT`}
+            label={`${report.month.label} report`}
             headline={reportHeadline(report)}
             line={cardLine(report, growth.weather.phase === 'ready')}
             onOpen={() => navigation.navigate('YardReport')}
@@ -396,23 +391,24 @@ export default function HomeScreen({ navigation }: Props) {
           />
         )}
 
-        <View style={styles.allTime}>
-          <Eyebrow>ALL TIME</Eyebrow>
-          <View style={styles.rule} />
-          <StatRow cells={allTime} on="ground" />
-          {areaLocked && (
-            <Pressable
-              onPress={() =>
-                navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
-              }
-              accessibilityRole="link"
-              hitSlop={8}
-              style={({ pressed }) => [styles.unlock, pressed && styles.pressed]}
-            >
-              <Text style={styles.unlockText}>Draw your lawn to unlock sq ft</Text>
-            </Pressable>
-          )}
-        </View>
+        {season !== null && (
+          <SeasonCard model={season} onOpen={() => navigation.navigate('Statistics')} />
+        )}
+
+        {/* ALL TIME left Home (D-131): Statistics shows the same under LIFETIME.
+            With no lawn drawn, the slot keeps the way to unlock sq ft. */}
+        {areaLocked && (
+          <Pressable
+            onPress={() =>
+              navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
+            }
+            accessibilityRole="link"
+            hitSlop={8}
+            style={({ pressed }) => [styles.unlock, pressed && styles.pressed]}
+          >
+            <Text style={styles.unlockText}>Draw your lawn to unlock sq ft</Text>
+          </Pressable>
+        )}
 
         {seasonRow?.kind === 'recap' && recap !== null && (
           <Card style={styles.seasonCard}>
@@ -441,7 +437,7 @@ const styles = StyleSheet.create({
   },
   content: {
     padding: spacing.lg,
-    gap: spacing.lg,
+    gap: spacing.md, // 12 between cards (bold-home.md)
   },
   // The text button's own padding is the gap to the filled one above it.
   actions: { gap: spacing.xs },
@@ -488,15 +484,6 @@ const styles = StyleSheet.create({
     lineHeight: 21,
     color: colors.textSecondary,
     marginTop: spacing.xs,
-  },
-  allTime: {
-    marginTop: spacing.sm,
-  },
-  rule: {
-    height: 1,
-    backgroundColor: colors.hairlineOnGround,
-    marginTop: spacing.sm,
-    marginBottom: spacing.lg,
   },
   unlock: {
     alignSelf: 'center',

@@ -35,4 +35,11 @@ export const colors = {
   warning: '#C08A3E',        // caution amber, replaces #f59e0b
   textOnColor: '#FFFFFF',    // text on primary/destructive fills
   scrim: 'rgba(45, 42, 50, 0.5)', // canonical sheet/modal backdrop (ink-tinted)
+  // Bold Home (docs/design/bold-home.md, D-131).
+  deepGreen: '#173F2B',      // ground of the season card and of a Home hero with no picture
+  seasonBar: '#66B287',      // odd bars on the season card
+  seasonBarAlt: '#4F9270',   // even bars on the season card
+  seasonBarLatest: '#BFE36A', // the latest mow's bar on the season card, and nothing else
+  growthArea: '#DCE9E1',     // the area under the grass growth curve
+  heroScrim: 'rgb(12, 28, 18)', // the scrim over a Home hero picture (opacity per stop)
 } as const;
