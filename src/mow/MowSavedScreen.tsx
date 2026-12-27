@@ -16,6 +16,14 @@ import {
   shouldPromptAfterMow,
 } from '../lawn/prompts';
 import ShareCardModal from '../share/ShareCardModal';
+import {
+  askForRating,
+  RATING_ASK_DELAY_MS,
+  ratingService,
+  readRatingAsked,
+  savedMowCount,
+  shouldAskForRating,
+} from '../rating';
 import { buildShareCardModel, type ShareCardModel } from '../share/shareCardModel';
 import { colors, spacing, typography } from '../theme';
 import { mowRepository, propertyRepository } from './asyncStorageRepositories';
@@ -48,23 +56,58 @@ export default function MowSavedScreen({ navigation, route }: Props) {
   // Done awaits a flag write when the nudge is due; a second tap must not
   // stack a second alert or a second pop.
   const leavingRef = useRef(false);
+  // The rating ask is decided once per visit, on the first good read.
+  const ratingDecided = useRef(false);
+  const ratingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shareOpen = useRef(false);
+  shareOpen.current = shareModel !== null;
 
   const { status, data, reload } = useAsyncResource(async () => {
-    const [mows, property, nudgeDismissed] = await Promise.all([
+    const [mows, property, nudgeDismissed, ratingAsked] = await Promise.all([
       mowRepository.listMows(),
       propertyRepository.getOrCreateDefault(),
       isThirdMowPromptDismissed(),
+      readRatingAsked(),
     ]);
     const mow = mows.find((m) => m.id === mowId);
     // The mow was just written, so a miss is a failed read, not an empty state.
     if (!mow) throw new Error(`saved mow ${mowId} not found`);
-    return { mow, mows, property, nudgeDismissed };
+    return { mow, mows, property, nudgeDismissed, ratingAsked };
   });
 
   useEffect(() => {
     const id = setTimeout(reload, LATE_ATTACH_RELOAD_MS);
     return () => clearTimeout(id);
   }, [reload]);
+
+  // Apple's rating prompt (item 24): once, after the third saved mow, a beat
+  // after the celebration shows. Never after a failed read, never over the
+  // share sheet, never on the way out; skipped then, it stays due.
+  useEffect(() => {
+    if (ratingDecided.current) return;
+    // A failed read on this visit rules the ask out, even after a good Retry.
+    if (status === 'error') {
+      ratingDecided.current = true;
+      return;
+    }
+    if (status !== 'success' || data === null) return;
+    ratingDecided.current = true;
+    if (!shouldAskForRating({ mowCount: savedMowCount(data.mows), asked: data.ratingAsked })) {
+      return;
+    }
+    // Held in a ref: the late-attach reload changes `data`, and must not cancel it.
+    ratingTimer.current = setTimeout(() => {
+      ratingTimer.current = null;
+      if (shareOpen.current || leavingRef.current) return;
+      void askForRating(ratingService, Date.now());
+    }, RATING_ASK_DELAY_MS);
+  }, [status, data]);
+  useEffect(
+    () => () => {
+      if (ratingTimer.current) clearTimeout(ratingTimer.current);
+    },
+    [],
+  );
 
   // The share card shows the temp, which attaches after the save: re-read at
   // the moment of sharing instead of trusting the on-mount read. A failed
