@@ -191,6 +191,8 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    sheet. NATIVE CHANGE: batch it, and merge before the 2027-01-16 freeze or leave it for the
    first update; item 23 comes first. The prompt does not show in TestFlight, so say that
    it was not seen on a phone.
+25. Paywall test (Kent, 2026-12-26, D-130). Part of the Pro build, not before launch: half of new
+    installs get a hard paywall with the trial, half the free app with the Pro offer.
 
 26. Bold Home (Prove, v1, L). Approved by Kent 2026-12-27 (D-131), before the 2027-01-16 freeze.
    Goes right after item 24 and ahead of the Lawn Album. Spec ready: `docs/design/bold-home.md`,
