@@ -480,6 +480,23 @@ describe('PropertyRepository zones', () => {
     expect(reloaded?.zones).toEqual(updated.zones);
   });
 
+  it('a grass type waiting from the first-run flow lands on the next zone, then clears (D-129)', async () => {
+    const { writeFirstRunRecord, readFirstRunRecord } = require('../firstRun/firstRunStore');
+    await writeFirstRunRecord({
+      finishedAt: 1,
+      outcome: 'done',
+      goal: 'weeds',
+      pendingGrassType: 'Bermuda',
+    });
+    const { id } = await propertyRepository.getOrCreateDefault();
+    const first = await propertyRepository.addZone(id, { vertices: TRIANGLE });
+    expect(first.zones[0].grassType).toBe('Bermuda');
+    // Cleared, the rest of the record kept: the second zone gets none.
+    expect(await readFirstRunRecord()).toEqual({ finishedAt: 1, outcome: 'done', goal: 'weeds' });
+    const second = await propertyRepository.addZone(id, { vertices: SQUARE });
+    expect(second.zones[1].grassType).toBeUndefined();
+  });
+
   it('names subsequent zones "Zone 2", "Zone 3", … and keeps prior zones', async () => {
     const { id } = await propertyRepository.getOrCreateDefault();
     await propertyRepository.addZone(id, { vertices: TRIANGLE });

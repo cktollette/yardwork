@@ -45,6 +45,7 @@ jest.mock('../mow/asyncStorageRepositories', () => ({
     deleteZone: jest.fn(),
   },
 }));
+jest.mock('../analytics', () => ({ analytics: { track: jest.fn() } }));
 jest.mock('../geocoding', () => ({
   geocodingService: { forwardGeocode: jest.fn() },
 }));
@@ -67,13 +68,17 @@ function property(zones: Zone[]): Property {
 
 const navigation = { goBack: jest.fn(), setOptions: jest.fn() };
 
-async function renderDraw(mode: 'create' | 'edit', zoneId?: string): Promise<ReactTestRenderer> {
+async function renderDraw(
+  mode: 'create' | 'edit',
+  zoneId?: string,
+  from?: 'first_run' | 'lawn_tab',
+): Promise<ReactTestRenderer> {
   let tree!: ReactTestRenderer;
   await act(async () => {
     tree = create(
       <LawnDrawScreen
         navigation={navigation as never}
-        route={{ params: { propertyId: 'p1', mode, zoneId } } as never}
+        route={{ params: { propertyId: 'p1', mode, zoneId, from } } as never}
       />,
     );
   });
@@ -555,6 +560,49 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
     expect(json(tree)).toContain('"Save lawn"');
     alert.mockRestore();
     warn.mockRestore();
+  });
+
+  it('a saved create sends lawn_traced with only where it started (D-129)', async () => {
+    const { analytics } = require('../analytics');
+    for (const from of [undefined, 'first_run'] as const) {
+      analytics.track.mockClear();
+      const tree = await renderDraw('create', undefined, from);
+      await tapMap(tree, [0, 0]);
+      await tapMap(tree, [0.001, 0]);
+      await tapMap(tree, [0.001, 0.001]);
+      await act(async () => byTestId(tree, 'done-lawn').props.onPress());
+      await act(async () => byTestId(tree, 'save-lawn').props.onPress());
+      expect(propertyRepository.addZone).toHaveBeenCalled();
+      expect(analytics.track).toHaveBeenCalledTimes(1);
+      expect(analytics.track).toHaveBeenCalledWith({
+        name: 'lawn_traced',
+        properties: { from: from ?? 'lawn_tab' },
+      });
+      tree.unmount();
+    }
+  });
+
+  it('an edit save and a failed create send no lawn_traced', async () => {
+    const { analytics } = require('../analytics');
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
+    const alert = jest.spyOn(require('react-native').Alert, 'alert').mockImplementation(() => {});
+    propertyRepository.getById.mockResolvedValue(
+      property([{ id: 'z1', name: 'Front', vertices: SQUARE, areaSqFt: 100 }]),
+    );
+    const edit = await renderDraw('edit', 'z1');
+    await act(async () => byTestId(edit, 'save-lawn').props.onPress());
+    edit.unmount();
+    propertyRepository.getById.mockResolvedValue(null);
+    propertyRepository.addZone.mockRejectedValue(new Error('disk full'));
+    const tree = await renderDraw('create');
+    await tapMap(tree, [0, 0]);
+    await tapMap(tree, [0.001, 0]);
+    await tapMap(tree, [0.001, 0.001]);
+    await act(async () => byTestId(tree, 'done-lawn').props.onPress());
+    await act(async () => byTestId(tree, 'save-lawn').props.onPress());
+    expect(analytics.track).not.toHaveBeenCalled();
+    warn.mockRestore();
+    alert.mockRestore();
   });
 
   it('more than 40 points shows the ASCII warning; the bar uses the tab bar box', async () => {

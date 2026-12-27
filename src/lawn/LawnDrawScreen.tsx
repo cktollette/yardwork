@@ -41,6 +41,7 @@ import {
 } from './location';
 import { isUserCameraGesture, shouldApplyResolvedFix } from './cameraGuard';
 import { geocodingService, type GeocodeResult } from '../geocoding';
+import { analytics } from '../analytics';
 
 /**
  * Draw / edit the lawn polygon on a Mapbox satellite layer.
@@ -72,7 +73,7 @@ const CLOSED_FILL_OPACITY = 0.45;
 const SOFT_VERTEX_WARN = 40;
 
 export default function LawnDrawScreen({ route, navigation }: Props) {
-  const { propertyId, mode, zoneId } = route.params;
+  const { propertyId, mode, zoneId, from = 'lawn_tab' } = route.params;
   const insets = useSafeAreaInsets();
 
   const [vertices, setVertices] = useState<Position[]>([]);
@@ -453,6 +454,8 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
         await propertyRepository.updateZone(propertyId, zoneId, { vertices });
       } else {
         await propertyRepository.addZone(propertyId, { vertices });
+        // Categories only: where the trace started. No size, count, or place.
+        analytics.track({ name: 'lawn_traced', properties: { from } });
       }
       navigation.goBack();
     } catch (err) {
@@ -460,7 +463,7 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
       if (__DEV__) console.warn(`[lawn-draw] save failed: ${String(err)}`);
       Alert.alert('Could not save your lawn', 'Please try again.');
     }
-  }, [vertices, propertyId, mode, zoneId, navigation]);
+  }, [vertices, propertyId, mode, zoneId, from, navigation]);
 
   const cancel = useCallback(() => {
     if (vertices.length === 0 || saving) {

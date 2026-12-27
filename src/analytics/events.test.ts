@@ -176,3 +176,41 @@ describe('cardSharedEvent (D-123)', () => {
     ).toEqual({});
   });
 });
+
+describe('first-run events (D-129)', () => {
+  it('first_run_finished keeps the goal category and four flags, nothing else', () => {
+    expect(
+      sanitize({
+        name: 'first_run_finished',
+        properties: {
+          goal: 'weeds',
+          zone_set: true,
+          grass_set: true,
+          traced: false,
+          logged_past_mow: true,
+          zone: '8a',
+          grassType: 'Bermuda',
+        },
+      }),
+    ).toEqual({
+      goal: 'weeds',
+      zone_set: true,
+      grass_set: true,
+      traced: false,
+      logged_past_mow: true,
+    });
+    expect(
+      sanitize({ name: 'first_run_finished', properties: { goal: 'mulch', zone_set: 'yes' } }),
+    ).toEqual({});
+  });
+
+  it('lawn_traced keeps only where it started: no size, count, or place', () => {
+    expect(
+      sanitize({
+        name: 'lawn_traced',
+        properties: { from: 'lawn_tab', areaSqFt: 6200, zones: 2, lat: 32.9 },
+      }),
+    ).toEqual({ from: 'lawn_tab' });
+    expect(sanitize({ name: 'lawn_traced', properties: { from: 'home' } })).toEqual({});
+  });
+});

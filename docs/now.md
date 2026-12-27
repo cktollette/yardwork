@@ -173,7 +173,7 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    Supabase is free to build on; its free tier pauses after a week idle, and Pro ($25 a month)
    plus the weather plan ($29) is over the $50 limit, so Pro needs Kent's yes.
 
-23. First-run flow (Track, v1, M). Approved by Kent 2026-12-26 for v1: must merge before the
+23. First-run flow: SHIPPED 2026-12-27 (see Merged since build 24). Was: (Track, v1, M). Approved by Kent 2026-12-26 for v1: must merge before the
    2027-01-16 freeze, so it goes ahead of the Lawn Album as soon as its spec is ready. Today a
    new user gets a system alert (`Welcome to Klippa`, on the Mow tab only) and then empty
    screens, and in late January the grass is dormant, so there is no mow to log. Flow: one
@@ -208,7 +208,16 @@ profiles were not checked by the digest session; the app track run of 2026-12-07
 narrow search, not proof). The project also receives another product's web events, so always
 filter on `$lib` = `klippa-app`.
 
-Merged since build 24: nothing yet.
+Merged since build 24:
+
+- First-run flow (D-129, item 23). RISKY UI CHANGE, look at it first: delete Klippa and reinstall
+  the TestFlight build to see it (it shows once, only with no logged mow). Up to four skippable
+  steps (goal, hardiness zone, grass type, trace the lawn), then a result with the square footage
+  and the pre-emergent window, `Log your last mow` and `Go to Klippa`. The `Welcome to Klippa`
+  alert on the Mow tab is gone. New events `first_run_finished` and `lawn_traced` (categories
+  only). Verified by types and unit tests only, not on a phone. Look at: the zone grid at a small
+  width, the 200 ms step 1 advance, lawn drawing and Log a past mow opening ABOVE the full-screen
+  flow and coming back to it (a native-stack modal hand-off no test can show), and no swipe down.
 
 In build 24 (queued by the Saturday cron 2026-12-26 at `7fe1c85`, about 5 hours late; the
 TestFlight job reported build number 24, and the smoke run at the same commit passed). Not yet

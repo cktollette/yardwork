@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { computeAreaSqFt } from '../lawn/area';
 import { migrateProperty } from '../lawn/migrateProperty';
 import { defaultZoneName } from '../lawn/zones';
+import { clearPendingGrassType, readPendingGrassType } from '../firstRun/firstRunStore';
 import { applyMowEdit } from './editMow';
 import type { MowEdit } from './editMow';
 import { generateId } from './id';
@@ -342,16 +343,22 @@ class AsyncStoragePropertyRepository implements PropertyRepository {
     if (input.vertices.length < MIN_BOUNDARY_VERTICES) {
       throw new Error(`A lawn zone needs at least ${MIN_BOUNDARY_VERTICES} vertices`);
     }
-    return this.updateProperty(propertyId, (p) => {
+    // A grass type chosen in the first-run flow before any lawn was traced
+    // waits for this zone (D-129). The read is tolerant: no pending type on error.
+    const pendingGrassType = await readPendingGrassType();
+    const saved = await this.updateProperty(propertyId, (p) => {
       const zone: Zone = {
         id: generateId(),
         name: input.name ?? defaultZoneName(p.zones.length),
         vertices: input.vertices,
         // Recompute area on write and store it; readers never recompute.
         areaSqFt: computeAreaSqFt(input.vertices),
+        ...(pendingGrassType ? { grassType: pendingGrassType } : {}),
       };
       return { ...p, zones: [...p.zones, zone] };
     });
+    if (pendingGrassType) await clearPendingGrassType();
+    return saved;
   }
 
   async updateZone(

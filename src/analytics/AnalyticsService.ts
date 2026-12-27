@@ -42,11 +42,26 @@ export interface CardSharedProperties {
   photo: boolean;
 }
 
+/**
+ * Properties of `first_run_finished` (D-129): sent once when the first-run
+ * flow closes, finished or skipped. Which answers exist, never the answers'
+ * places (no zone, no grass type, no area).
+ */
+export interface FirstRunFinishedProperties {
+  goal: 'schedule' | 'weeds' | 'numbers' | 'healthy' | 'none';
+  zone_set: boolean;
+  grass_set: boolean;
+  traced: boolean;
+  logged_past_mow: boolean;
+}
+
 /** Every event the app can send. One entry per event; add here or not at all. */
 export type AnalyticsEvent =
   | { name: 'Application Opened'; properties: { from_background: boolean } }
   | { name: 'mow_saved'; properties: MowSavedProperties }
   | { name: 'card_shared'; properties: CardSharedProperties }
+  | { name: 'first_run_finished'; properties: FirstRunFinishedProperties }
+  | { name: 'lawn_traced'; properties: { from: 'first_run' | 'lawn_tab' } }
   | { name: '$screen'; properties: { $screen_name: string } };
 
 /** How an error reached the reporter. */

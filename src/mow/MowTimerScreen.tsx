@@ -33,7 +33,6 @@ import {
 } from './useInProgressTimer';
 import {
   dismissFirstMowSheet,
-  dismissOnboarding,
   hasLawn,
   isFirstMowSheetDismissed,
   isOnboardingDismissed,
@@ -80,8 +79,9 @@ export default function MowTimerScreen({ navigation }: Props) {
   const paused = isPaused(timer);
   const idle = !running && !paused;
 
-  // First-launch onboarding: offer to trace the lawn. Skippable, and once the
-  // user draws one or taps Skip it never shows again (D-002: optional polygon).
+  // The first-mow sheet's gate. The old `Welcome to Klippa` lawn Alert is gone:
+  // the first-run flow (D-129) offers the trace now, and sets the same
+  // onboarding flag when it closes, so this gate reads the same answer.
   useEffect(() => {
     let active = true;
     (async () => {
@@ -96,37 +96,13 @@ export default function MowTimerScreen({ navigation }: Props) {
         dismissed,
       });
       // Record the gate for the first-mow sheet so a first Start can decide
-      // synchronously without re-hitting storage (and never stack on onboarding).
+      // synchronously without re-hitting storage.
       firstMowGateRef.current = { onboardingActive, firstMowSheetDismissed };
-      if (!onboardingActive) return;
-      Alert.alert(
-        'Welcome to Klippa',
-        'Trace your lawn to unlock area and efficiency stats. You can always do this later from the Lawn tab.',
-        [
-          {
-            text: 'Skip',
-            style: 'cancel',
-            onPress: () => {
-              void dismissOnboarding();
-            },
-          },
-          {
-            text: 'Draw my lawn',
-            onPress: () => {
-              void dismissOnboarding();
-              navigation.navigate('LawnDraw', {
-                propertyId: property.id,
-                mode: 'create',
-              });
-            },
-          },
-        ],
-      );
     })();
     return () => {
       active = false;
     };
-  }, [navigation]);
+  }, []);
 
   // Cosmetic 1s interval ONLY while running AND this tab is focused: a paused
   // timer's display is frozen, and the hidden (still mounted) Mow tab does not
