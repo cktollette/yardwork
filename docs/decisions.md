@@ -255,3 +255,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   is collected. Nothing changes for launch, since gear stays on the phone. Alternative rejected:
   selling grouped data or reports to brands, which would read as breaking "never sold".
   Reversible: easy until collection starts.
+- **D-128** (2026-12-26, from a list of 19 rules Kent sent): Pro is sold monthly and yearly, with no
+  weekly plan and no second offer when the paywall is closed. The yearly price may show its weekly
+  equivalent ($0.77) only smaller than the $39.99 billed (Apple's rule), and a trial reminder goes
+  out three days before the trial ends, because Apple needs a cancel at least a day ahead. Weekly
+  rejected: people mow about once a week, so it is a charge per mow. Second offer
+  rejected: it teaches people to wait for a discount and breaks "offered once" (D-125).
+  Reversible: cheap until Pro ships.

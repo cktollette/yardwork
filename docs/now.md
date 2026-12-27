@@ -182,6 +182,14 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    step can be skipped; an existing user never sees it. Replaces the alert. Count `lawn_traced`
    (no size, no location) so the drop-off is visible. No Pro offer in it (D-125 is for later).
    RISKY UI CHANGE: Kent checks it on his phone.
+   Day 2 (Kent's list of 19 rules, 2026-12-26): the last screen offers two things that already
+   exist, both optional: `Log your last mow` (the Log a past mow form), so the grass growth card has
+   something to count from, and the pre-emergent reminder. No new notification for day 2.
+24. Rating ask (Prove, v1, S; same list). Apple's own prompt through `expo-store-review`, once, on
+   Mow saved after the third saved mow, never on first launch, after an error, or over the share
+   sheet. NATIVE CHANGE: batch it, and merge before the 2027-01-16 freeze or leave it for the
+   first update; item 23 comes first. The prompt does not show in TestFlight, so say that
+   it was not seen on a phone.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
