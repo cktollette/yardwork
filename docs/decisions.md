@@ -269,3 +269,12 @@ One line per decision: number, date, the call, reversibility. History before D-0
   written to the first zone saved. The goal only orders the result. Alternatives rejected:
   inferring the zone from location (D-069), a swipe carousel (explains, sets nothing up),
   dropping the grass answer when the trace is skipped. Reversible: cheap.
+- **D-130** (2026-12-26, Kent): When Pro ships, test a hard paywall. Half of new installs get a hard
+  paywall with the 30-day trial, half get the free app with the one Pro offer (D-125). Compare
+  revenue per download, and how many people are still mowing and sharing six weeks later. Anyone
+  who installed before the test keeps free access either way. The launch stays free and nothing is
+  built for this before it. The paywalled half is an exception to "Community is never paywalled"
+  and "generation is free" for the length of the test only; keeping the hard paywall afterward
+  needs Kent's yes. Alternatives rejected: a hard paywall at launch (Pro is not built, and the
+  community needs people), freemium with no test (the 10.7% against 2.1% gap is too big to
+  ignore). Reversible: easy, new installs only. Detail: Notion "Monetization".

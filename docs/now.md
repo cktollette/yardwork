@@ -191,6 +191,8 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    sheet. NATIVE CHANGE: batch it, and merge before the 2027-01-16 freeze or leave it for the
    first update; item 23 comes first. The prompt does not show in TestFlight, so say that
    it was not seen on a phone.
+25. Paywall test (Kent, 2026-12-26, D-130). Part of the Pro build, not before launch: half of new
+    installs get a hard paywall with the trial, half the free app with the Pro offer.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
