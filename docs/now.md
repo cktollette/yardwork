@@ -128,8 +128,8 @@ screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checki
 
 LAUNCH AND AFTER (Kent, 2026-12-23, D-122). v1 is done without community and launches free on the
 App Store. Then v1.5 (sharing), then v2 (community, no user-count gate), then Pro. Target
-submission: Tuesday 2027-01-26 (proposed to Kent 2026-12-23, not yet confirmed; submitting needs
-his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 until submission,
+submission: Tuesday 2027-01-26 (date confirmed by Kent 2026-12-26; he
+presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 until submission,
 `main` takes only launch fixes; v1.5 work waits on branches. Work items 16 to 19 first, one per run.
 
 16. Launch blocker, map credit: SHIPPED 2026-12-23 (see In build 24). RISKY UI CHANGE:
