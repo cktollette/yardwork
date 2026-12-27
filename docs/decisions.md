@@ -262,3 +262,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   rejected: people mow about once a week, so it is a charge per mow. Second offer
   rejected: it teaches people to wait for a discount and breaks "offered once" (D-125).
   Reversible: cheap until Pro ships.
+- **D-129** (2026-12-26): The first-run flow is a full-screen modal on launch for an install with
+  no sessions and no answer to the old lawn alert: goal, zone, grass type, trace, each skippable and
+  left out when already answered, ending on square footage and the pre-emergent window with
+  `Log your last mow` and a reminder ask. A grass type chosen before any zone exists is held and
+  written to the first zone saved. The goal only orders the result. Alternatives rejected:
+  inferring the zone from location (D-069), a swipe carousel (explains, sets nothing up),
+  dropping the grass answer when the trace is skipped. Reversible: cheap.

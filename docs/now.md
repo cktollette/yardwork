@@ -182,6 +182,7 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    step can be skipped; an existing user never sees it. Replaces the alert. Count `lawn_traced`
    (no size, no location) so the drop-off is visible. No Pro offer in it (D-125 is for later).
    RISKY UI CHANGE: Kent checks it on his phone.
+   Spec ready 2026-12-26: `docs/design/first-run.md` (D-129), one PR (M), no native change.
    Day 2 (Kent's list of 19 rules, 2026-12-26): the last screen offers two things that already
    exist, both optional: `Log your last mow` (the Log a past mow form), so the grass growth card has
    something to count from, and the pre-emergent reminder. No new notification for day 2.
@@ -860,8 +861,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
 5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
    (`docs/design/share-stories.md`, D-123, built #174); Camera overlay done 2026-12-25
-   (`docs/design/camera-overlay.md`, D-124); next the First-run flow
-   (App track item 23, first because of the 2027-01-16 freeze), then the Lawn Album. Then the Community
+   (`docs/design/camera-overlay.md`, D-124); First-run flow done 2026-12-26
+   (`docs/design/first-run.md`, D-129, App track item 23); next the site search work (item 6),
+   then the Lawn Album. Then the Community
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
 
