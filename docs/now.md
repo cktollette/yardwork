@@ -939,7 +939,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
 - Re-version three v1 rows now that v1 is closed (not a cut): Multiple before/after photos to
-  v1.5 with the Lawn Album; Treatment calendar and Spotify listening stats to v2.
+  v1.5 with the Lawn Album; Treatment calendar and Spotify listening stats to v2. Shown 2026-12-27.
 
 ## Proposed cuts (for the digest)
 
@@ -955,9 +955,9 @@ Earlier: Kent answered the 2026-12-20 digest on 2026-12-22 ("go with your
 recommendation on all of the above"): yes to the Monthly Yard Report, yes to cutting Tasks on
 Mow, yes to only a January to June pre-emergent opening the season (D-119, shipped).
 
-Last digest sent: 2026-12-20 (before that, 2026-12-13 and 2026-12-07). PostHog on 2026-12-20:
-build 22 is confirmed on Kent's phone (14 events, last 2026-12-16), no `$exception` yet; no
-events from build 23 yet.
+Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07). PostHog on
+2026-12-27: build 24 is confirmed on Kent's phone (6 events, last 2026-12-27 02:02 UTC); no
+`$exception` from any build yet.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
@@ -966,28 +966,29 @@ events from build 23 yet.
   take a few days to process it. Shown 2026-12-07, shown 2026-12-13, shown 2026-12-20.
   2026-12-22: Kent submitted the bank account and W-9; both are processing at Apple. Leave this
   open until App Store Connect > Business shows the agreement Active, then move it to Done by Kent.
+  Shown 2026-12-27.
 
 - Open-Meteo commercial plan, needed by 2027-01-09 for item 18. Standard was listed at $29 a month
   (inside the $50 limit; confirm at https://open-meteo.com/en/pricing). Kent buys it and adds the
   key in expo.dev > yardwork > Environment variables as `EXPO_PUBLIC_OPEN_METEO_API_KEY`,
   production. Shown 2026-12-23.
   2026-12-27: Kent said he will buy it shortly; not bought yet and no key in Expo. Leave this open
-  until the variable exists, then unblock item 18a.
+  until the variable exists, then unblock item 18a. Shown 2026-12-27.
 - Privacy label: add Coarse Location. Kent said yes 2026-12-27. In App Store Connect > Klippa >
   App Privacy > Edit: under Location choose Coarse Location, then Not linked to the user, Not used
   for tracking, purpose App Functionality, and Publish. Before the 2027-01-26 submission. Move to
-  Done by Kent once published.
+  Done by Kent once published. Shown 2026-12-27.
 - Seller name: App Store Connect > Business shows the legal name on the developer account, which
-  is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23.
-- App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit.
+  is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23, shown 2026-12-27.
+- App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit. Shown 2026-12-27.
 
 - Watch five people who have never used Klippa open it for the first time, before 2027-01-23. Say
-  nothing, note the first place each one stops, and send the notes. Shown 2026-12-26.
+  nothing, note the first place each one stops, and send the notes. Shown 2026-12-26, shown 2026-12-27.
 
 - Google Search Console, about 5 minutes, any time (sooner collects more data). At
   https://search.google.com/search-console choose Add property, then URL prefix,
   `https://getklippa.com`, then HTML tag. Send the tag in chat (it is not a secret). The site track adds
-  it; then Kent presses Verify. Shown 2026-12-26.
+  it; then Kent presses Verify. Shown 2026-12-26, shown 2026-12-27.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
@@ -1003,7 +1004,7 @@ updated to match before App Store submission.
 - December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.
   2026-12-12: build 20, the smoke rebuild (run dispatched by hand), and build 21 (the source map
-  check) make 10 of 15. 2026-12-13: build 22 (the late Saturday cron) makes 11 of 15. 2026-12-19: build 23 (Saturday cron) makes 12 of 15. Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
+  check) make 10 of 15. 2026-12-13: build 22 (the late Saturday cron) makes 11 of 15. 2026-12-19: build 23 (Saturday cron) makes 12 of 15. 2026-12-26: build 24 (Saturday cron) makes 13 of 15; the smoke run that day ran about 14 minutes after a native change (expo-camera), so it likely rebuilt the smoke app too (14 of 15, unconfirmed). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
   and 15 Android builds a month, low-priority build queue. Weekly builds use about 5 a month, so
   on-demand builds are free as long as the month stays under 15. Agent sessions cannot see the
   billing page; count builds here. The UI smoke workflow adds one simulator build after each
