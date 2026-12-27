@@ -251,6 +251,9 @@ describe('FirstRunScreen - review fixes', () => {
     await press(tree, 'Skip'); // goal
     await press(tree, 'Skip'); // zone
     await press(tree, 'Bermuda');
+    propertyRepository.getOrCreateDefault.mockResolvedValue(
+      prop({ zones: [zone('a', 3000, 'Bermuda'), zone('b', 1000, 'Bermuda')] }),
+    );
     await act(async () => button(tree, 'Continue').props.onPress());
     expect(propertyRepository.updateZone).toHaveBeenCalledTimes(2);
     expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'a', { grassType: 'Bermuda' });
@@ -274,6 +277,26 @@ describe('FirstRunScreen - review fixes', () => {
       name: 'first_run_finished',
       properties: expect.objectContaining({ logged_past_mow: true }),
     });
+  });
+});
+
+describe('FirstRunScreen - review fixes, round 2', () => {
+  it('a lawn traced from Mow saved after a past mow gets the chosen grass, not pending', async () => {
+    const tree = await render();
+    await press(tree, 'Skip'); // goal
+    await press(tree, 'Skip'); // zone
+    await press(tree, 'Zoysia');
+    await act(async () => button(tree, 'Continue').props.onPress());
+    await press(tree, 'Skip'); // trace
+    await act(async () => button(tree, 'Log your last mow').props.onPress());
+    mowRepository.listMows.mockResolvedValue([{ id: 'm1' }]);
+    propertyRepository.getOrCreateDefault.mockResolvedValue(prop({ zones: [zone('a', 2000)] }));
+    propertyRepository.updateZone.mockResolvedValue(prop());
+    await act(async () => focusListener?.());
+    await act(async () => {});
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'a', { grassType: 'Zoysia' });
+    expect((await readFirstRunRecord())?.pendingGrassType).toBeUndefined();
+    expect(navigation.goBack).toHaveBeenCalled();
   });
 });
 

@@ -60,6 +60,24 @@ function devWarn(message: string): void {
 }
 
 /**
+ * Put `grass` on every zone of `property` that has none. True when every
+ * write landed; on a failure the type stays pending for the next zone.
+ */
+async function placeGrass(property: Property, grass: string): Promise<boolean> {
+  let placed = true;
+  for (const z of property.zones) {
+    if (z.grassType) continue;
+    try {
+      await propertyRepository.updateZone(property.id, z.id, { grassType: grass });
+    } catch (e) {
+      placed = false;
+      devWarn(`could not set the grass type on a zone: ${String(e)}`);
+    }
+  }
+  return placed;
+}
+
+/**
  * The first-run flow (D-129, docs/design/first-run.md): up to four skippable
  * steps (goal, hardiness zone, grass type, lawn trace) and a result that needs
  * no mow. Shown once, full screen, over the tabs. The steps are fixed when the
@@ -77,6 +95,7 @@ export default function FirstRunScreen({ navigation }: Props) {
   const [zone, setZone] = useState<string | null>(null);
   const [grass, setGrass] = useState<string | null>(null);
   const [savingZone, setSavingZone] = useState(false);
+  const [savingGrass, setSavingGrass] = useState(false);
   const [permission, setPermission] = useState<NotificationPermission | null>(null);
   const [askedYear, setAskedYear] = useState<number | null>(null);
   const [asking, setAsking] = useState(false);
@@ -173,14 +192,24 @@ export default function FirstRunScreen({ navigation }: Props) {
       // drawing, which returns here. A stored mow means it was saved.
       if (logging.current) {
         logging.current = false;
-        void mowRepository
-          .listMows()
-          .then((mows) => {
-            if (mows.length === 0) return;
-            finish(true);
-            navigation.goBack();
-          })
-          .catch((e: unknown) => devWarn(`could not read the log: ${String(e)}`));
+        void (async () => {
+          try {
+            if ((await mowRepository.listMows()).length === 0) return;
+          } catch (e) {
+            devWarn(`could not read the log: ${String(e)}`);
+            return;
+          }
+          // Mow saved may have traced a lawn: the chosen grass goes on it now.
+          const a = answers.current;
+          if (a.grass !== null && !a.traced && !a.grassPlaced) {
+            const p = await loadProperty();
+            if (p !== null && p.zones.length > 0) {
+              a.grassPlaced = await placeGrass(p, a.grass);
+            }
+          }
+          finish(true);
+          navigation.goBack();
+        })();
       }
       const before = zoneIdsBeforeTrace.current;
       if (before === null) return;
@@ -232,7 +261,8 @@ export default function FirstRunScreen({ navigation }: Props) {
     if (step === 'goal') {
       answers.current.goal = null;
       setGoal(null);
-    } else if (step === 'grass') {
+    } else if (step === 'grass' && !answers.current.grassPlaced) {
+      // Grass already written to the zones stays the answer.
       answers.current.grass = null;
       setGrass(null);
     }
@@ -273,26 +303,16 @@ export default function FirstRunScreen({ navigation }: Props) {
   };
 
   const continueGrass = async () => {
-    if (grass === null) return;
+    if (grass === null || savingGrass) return;
+    setSavingGrass(true);
     answers.current.grass = grass;
     answers.current.skipped.delete('grass');
     // Already traced (no trace step): the grass goes on the zones that exist.
     if (!steps.includes('trace') && property !== null) {
-      let latest = property;
-      let placed = true;
-      for (const z of property.zones) {
-        if (z.grassType) continue;
-        try {
-          latest = await propertyRepository.updateZone(property.id, z.id, { grassType: grass });
-        } catch (e) {
-          placed = false;
-          devWarn(`could not set the grass type on a zone: ${String(e)}`);
-        }
-      }
-      setProperty(latest);
-      // On a failure the type stays pending for the next zone instead of being lost.
-      answers.current.grassPlaced = placed;
+      answers.current.grassPlaced = await placeGrass(property, grass);
+      await loadProperty();
     }
+    setSavingGrass(false);
     next();
   };
 
@@ -533,7 +553,7 @@ export default function FirstRunScreen({ navigation }: Props) {
               label="Continue"
               variant="primary"
               fullWidth
-              disabled={grass === null}
+              disabled={grass === null || savingGrass}
               onPress={() => void continueGrass()}
             />
           ) : (
