@@ -231,9 +231,12 @@ Merged since build 24:
   instead. On Home: `ALL TIME` is gone (Statistics has it under `LIFETIME`; with no lawn the
   `Draw your lawn to unlock sq ft` link stays), the Yard Report card loses its uppercase eyebrow
   (`December report`), cards sit 12 apart. The new Season card (dark green, slanted bars, one per
-  mow) shows only Mar 1 to Nov 30, so it is not visible until March. `expo-font` became a direct
-  dependency at the version `expo` already ships (57.0.1, deduped), so no native change from it;
-  the Saturday build is a full native build anyway (the rating ask). Types and unit tests only.
+  mow) shows only Mar 1 to Nov 30, so it is not visible until March. The gap between the hero and
+  the buttons also tightens from 16 to 12 (the hero itself changes in part 2). `expo-font` became
+  a direct dependency pinned to exactly the version `expo` already shipped (57.0.1, one copy in
+  the lockfile), so no native change from it; the Saturday build is a full native build anyway
+  (the rating ask). A font load that fails or hangs past 3 s opens on the fallback. Types and
+  unit tests only.
 - Rating ask (item 24). NATIVE CHANGE: new `expo-store-review` dependency (no plugin, autolinked),
   so the next build must be a full native build (the Saturday build is). Apple's own prompt, once,
   1.5 seconds into Mow saved after the third saved mow (leaf cleanups and pre-emergents do not
