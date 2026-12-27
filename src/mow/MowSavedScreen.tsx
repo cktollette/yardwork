@@ -59,8 +59,8 @@ export default function MowSavedScreen({ navigation, route }: Props) {
   // The rating ask is decided once per visit, on the first good read.
   const ratingDecided = useRef(false);
   const ratingTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const shareOpen = useRef(false);
-  shareOpen.current = shareModel !== null;
+  // Set on the Share tap, before the re-read that opens the sheet.
+  const sharing = useRef(false);
 
   const { status, data, reload } = useAsyncResource(async () => {
     const [mows, property, nudgeDismissed, ratingAsked] = await Promise.all([
@@ -96,10 +96,10 @@ export default function MowSavedScreen({ navigation, route }: Props) {
       return;
     }
     // Held in a ref: the late-attach reload changes `data`, and must not cancel it.
+    const free = () => !sharing.current && !leavingRef.current;
     ratingTimer.current = setTimeout(() => {
       ratingTimer.current = null;
-      if (shareOpen.current || leavingRef.current) return;
-      void askForRating(ratingService, Date.now());
+      if (free()) void askForRating(ratingService, Date.now(), free);
     }, RATING_ASK_DELAY_MS);
   }, [status, data]);
   useEffect(
@@ -114,6 +114,7 @@ export default function MowSavedScreen({ navigation, route }: Props) {
   // re-read falls back to what is on screen (logged, never thrown).
   const handleShare = useCallback(async () => {
     if (data === null) return;
+    sharing.current = true;
     let { mow, mows } = data;
     try {
       const fresh = await mowRepository.listMows();
@@ -230,7 +231,13 @@ export default function MowSavedScreen({ navigation, route }: Props) {
         </View>
       </ScrollView>
       {shareModel && (
-        <ShareCardModal model={shareModel} onClose={() => setShareModel(null)} />
+        <ShareCardModal
+          model={shareModel}
+          onClose={() => {
+            sharing.current = false;
+            setShareModel(null);
+          }}
+        />
       )}
     </>
   );

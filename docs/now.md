@@ -228,6 +228,8 @@ Merged since build 24:
   count). Not over the share sheet, not on Done, not after a failed read; skipped then, it stays
   due. Recorded before the request so it is never asked twice. Apple never shows it in
   TestFlight, so nobody will see it before the App Store: verified by types and unit tests only.
+  One catch for Kent: TestFlight still records the ask after a third mow, so on his own phone
+  (data carried into the App Store install) the prompt will never come. Expected, not a bug.
 - First-run flow (D-129, item 23). RISKY UI CHANGE, look at it first: delete Klippa and reinstall
   the TestFlight build to see it (it shows once, only with no logged mow). Up to four skippable
   steps (goal, hardiness zone, grass type, trace the lawn), then a result with the square footage

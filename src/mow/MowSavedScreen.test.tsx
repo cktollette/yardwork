@@ -529,12 +529,42 @@ describe('MowSavedScreen - rating ask (item 24)', () => {
     expect(ratingService.request).toHaveBeenCalledTimes(1);
   });
 
-  it('the late re-read does not cancel the pending ask', async () => {
+  it('leaving before the beat cancels the ask; it stays due', async () => {
     mowRepository.listMows.mockResolvedValue(three);
-    await renderSaved();
-    await wait(5000);
-    await act(async () => {});
-    expect(ratingService.request).toHaveBeenCalledTimes(1);
+    const tree = await renderSaved();
+    await wait(500);
+    act(() => tree.unmount());
+    mounted.splice(mounted.indexOf(tree), 1);
+    await wait(2000);
+    expect(ratingService.isAvailable).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@yardwork/rating-asked')).toBeNull();
+  });
+
+  it('a Share tap during the re-read still blocks the ask', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    const tree = await renderSaved();
+    // The share re-read hangs past the beat.
+    let release!: (v: Mow[]) => void;
+    mowRepository.listMows.mockReturnValueOnce(new Promise<Mow[]>((r) => (release = r)));
+    await wait(1300);
+    act(() => {
+      void tree.root.findByProps({ label: 'Share mow' }).props.onPress();
+    });
+    await wait(500);
+    await act(async () => release(three));
+    expect(ratingService.request).not.toHaveBeenCalled();
+  });
+
+  it('a tap between the availability check and the record wins', async () => {
+    mowRepository.listMows.mockResolvedValue(three);
+    let available!: (v: boolean) => void;
+    ratingService.isAvailable.mockReturnValue(new Promise<boolean>((r) => (available = r)));
+    const tree = await renderSaved();
+    await wait(1500);
+    await pressButton(tree, 'Done');
+    await act(async () => available(true));
+    expect(ratingService.request).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem('@yardwork/rating-asked')).toBeNull();
   });
 
   it('does not ask before the third mow; leaf cleanups and pre-emergents do not count', async () => {

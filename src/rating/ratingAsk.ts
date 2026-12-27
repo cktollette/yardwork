@@ -58,13 +58,20 @@ export async function markRatingAsked(now: number): Promise<void> {
 }
 
 /**
- * Record, then ask. Skipped when the prompt is unavailable (it stays due) or
- * the record cannot be written. Never throws: a failure is dev-logged.
+ * Record, then ask. Skipped when the prompt is unavailable or `canProceed`
+ * turns false before the record (it stays due), or the record cannot be written. Never throws: a failure is dev-logged.
  */
-export async function askForRating(service: RatingService, now: number): Promise<boolean> {
+export async function askForRating(
+  service: RatingService,
+  now: number,
+  canProceed: () => boolean = () => true,
+): Promise<boolean> {
   try {
     if (!(await service.isAvailable())) return false;
+    // Checked again after each await: a tap in between (Share, Done) wins.
+    if (!canProceed()) return false;
     await markRatingAsked(now);
+    if (!canProceed()) return false;
     await service.request();
     return true;
   } catch (e) {
