@@ -853,6 +853,14 @@ The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 - Re-version three v1 rows now that v1 is closed (not a cut): Multiple before/after photos to
   v1.5 with the Lawn Album; Treatment calendar and Spotify listening stats to v2.
 
+- First-run flow (Track, v1, M; no backlog row yet, asked of Kent in chat 2026-12-26). Today a new
+  user gets a system alert (`Welcome to Klippa`, on the Mow tab only) and then empty screens, and in
+  late January the grass is dormant, so there is no mow to log. Proposal: ask one question by tap
+  (what they want from their lawn), then hardiness zone and grass type, then trace the lawn, and
+  end on a result that needs no mow: their square footage and their pre-emergent window. Every step
+  can be skipped. Count `lawn_traced` so the drop-off is visible. Do not build before his yes; if
+  yes, it must merge before the 2027-01-16 freeze.
+
 ## Proposed cuts (for the digest)
 
 - Tasks on Mow was cut by Kent on 2026-12-22 (Killed in Notion; Smart checklists covers it).
@@ -889,6 +897,9 @@ events from build 23 yet.
 - Seller name: App Store Connect > Business shows the legal name on the developer account, which
   is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23.
 - App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit.
+
+- Watch five people who have never used Klippa open it for the first time, before 2027-01-23. Say
+  nothing, note the first place each one stops, and send the notes. Shown 2026-12-26.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
