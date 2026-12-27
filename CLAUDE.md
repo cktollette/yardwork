@@ -87,7 +87,8 @@ Agent sessions own design. Kent does not review frames.
 - Outline pills carry information; filled pills mean chosen.
 - All copy is ASCII-only. Separator is " - ".
 - `docs/design/redesign.md` is the approved redesign spec (D-094, D-095) and the source of truth
-  for every screen. `docs/design-audit.md` holds the older baseline findings.
+  for every screen except Home, which follows `docs/design/bold-home.md` (D-130).
+  `docs/design-audit.md` holds the older baseline findings.
 
 ## Engineering conventions that still hold
 
