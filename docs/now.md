@@ -173,6 +173,16 @@ his yes). Release candidate: the Saturday 2027-01-23 build. From 2027-01-16 unti
    Supabase is free to build on; its free tier pauses after a week idle, and Pro ($25 a month)
    plus the weather plan ($29) is over the $50 limit, so Pro needs Kent's yes.
 
+23. First-run flow (Track, v1, M). Approved by Kent 2026-12-26 for v1: must merge before the
+   2027-01-16 freeze, so it goes ahead of the Lawn Album as soon as its spec is ready. Today a
+   new user gets a system alert (`Welcome to Klippa`, on the Mow tab only) and then empty
+   screens, and in late January the grass is dormant, so there is no mow to log. Flow: one
+   question by tap (what they want from their lawn), hardiness zone, grass type, trace the lawn,
+   ending on a result that needs no mow: their square footage and their pre-emergent window. Every
+   step can be skipped; an existing user never sees it. Replaces the alert. Count `lawn_traced`
+   (no size, no location) so the drop-off is visible. No Pro offer in it (D-125 is for later).
+   RISKY UI CHANGE: Kent checks it on his phone.
+
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
 issue's second candidate fix. Not fixed blind again. Digest: ask Kent to look at the 1, 2, 3
@@ -842,7 +852,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
 5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
    (`docs/design/share-stories.md`, D-123, built #174); Camera overlay done 2026-12-25
-   (`docs/design/camera-overlay.md`, D-124); next the Lawn Album. Then the Community
+   (`docs/design/camera-overlay.md`, D-124); next the First-run flow
+   (App track item 23, first because of the 2027-01-16 freeze), then the Lawn Album. Then the Community
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
 
@@ -852,14 +863,6 @@ The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
 - Re-version three v1 rows now that v1 is closed (not a cut): Multiple before/after photos to
   v1.5 with the Lawn Album; Treatment calendar and Spotify listening stats to v2.
-
-- First-run flow (Track, v1, M; no backlog row yet, asked of Kent in chat 2026-12-26). Today a new
-  user gets a system alert (`Welcome to Klippa`, on the Mow tab only) and then empty screens, and in
-  late January the grass is dormant, so there is no mow to log. Proposal: ask one question by tap
-  (what they want from their lawn), then hardiness zone and grass type, then trace the lawn, and
-  end on a result that needs no mow: their square footage and their pre-emergent window. Every step
-  can be skipped. Count `lawn_traced` so the drop-off is visible. Do not build before his yes; if
-  yes, it must merge before the 2027-01-16 freeze.
 
 ## Proposed cuts (for the digest)
 

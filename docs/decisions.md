@@ -242,3 +242,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   whose share cards bring people in, and there are no installs to test it on yet); a 3 or 7 day
   trial (too short for a weekly habit). Reversible: cheap until Pro ships. Detail: Notion
   "Monetization".
+- **D-126** (2026-12-26, Kent): Basic Garage maintenance reminders (blades, oil, filters) move from
+  Pro to free, so the affiliate links planned for them (v2) reach every user. The coach and the
+  Lawn Album stay as reasons to pay. Alternative rejected: keeping reminders in Pro, which hides
+  the links from most users. A plan change only; nothing is built yet. Reversible: cheap until Pro
+  ships. The free/Pro line lives in Notion "Monetization".
