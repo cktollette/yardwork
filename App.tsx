@@ -20,6 +20,7 @@ import { useInProgressTimer } from './src/mow/useInProgressTimer';
 import { initialNavigationState } from './src/navigation/initialState';
 import FirstRunScreen from './src/firstRun/FirstRunScreen';
 import { useFirstRunGate } from './src/firstRun/useFirstRunGate';
+import { useDisplayFont } from './src/theme/useDisplayFont';
 import RootTabs from './src/navigation/RootTabs';
 import { openHomeOnTap, reminderService } from './src/reminder';
 import { pushedScreenHeaderOptions } from './src/navigation/screenHeader';
@@ -55,12 +56,14 @@ export default function App() {
   const seeded = useSmokeSeed();
   // A new install opens the first-run flow before Home renders (D-129).
   const firstRun = useFirstRunGate(timer.loaded && seeded);
+  // The slanted display face for Home's numbers (D-131); a failed load falls back.
+  const fontReady = useDisplayFont();
   // Tapping the pre-emergent reminder or the Yard Report opens Home from the tabs, never over a
   // pushed form (a cold start lands on Home anyway, unless a mow is running).
   useEffect(() => reminderService.onTap(() => openHomeOnTap(navigationRef)), []);
   // Late steps and distance from a watch: re-read recent mows that have none.
   useActivityBackfill();
-  if (!timer.loaded || !seeded || !firstRun.loaded) {
+  if (!timer.loaded || !seeded || !firstRun.loaded || !fontReady) {
     return (
       <SafeAreaProvider>
         <View style={{ flex: 1, backgroundColor: colors.background }} />

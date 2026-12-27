@@ -1,13 +1,12 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 import Button from '../components/Button';
-import Card from '../components/Card';
-import Eyebrow from '../components/Eyebrow';
+import { HomeCard, HomeCardLabel } from '../home/HomeCard';
 import { colors, spacing, typography } from '../theme';
 
 type Props = {
-  /** `NOVEMBER REPORT`. */
-  eyebrow: string;
+  /** `November report`: sentence case, Home has no uppercase eyebrows (D-131). */
+  label: string;
   /** `6 mows - every 5 days`. */
   headline: string;
   /** The first line that applies (cardLine). */
@@ -42,12 +41,12 @@ function CloseGlyph() {
  * 1st to the 10th, under the buttons, until dismissed. Only the close button
  * and `See your report` are buttons.
  */
-export default function YardReportCard({ eyebrow, headline, line, onOpen, onDismiss }: Props) {
+export default function YardReportCard({ label, headline, line, onOpen, onDismiss }: Props) {
   return (
     <View testID="yard-report-card">
-      <Card>
+      <HomeCard>
         <View style={styles.top}>
-          <Eyebrow>{eyebrow}</Eyebrow>
+          <HomeCardLabel>{label}</HomeCardLabel>
           <Pressable
             onPress={onDismiss}
             accessibilityRole="button"
@@ -63,7 +62,7 @@ export default function YardReportCard({ eyebrow, headline, line, onOpen, onDism
         <View style={styles.action}>
           <Button label="See your report" variant="secondary" fullWidth onPress={onOpen} />
         </View>
-      </Card>
+      </HomeCard>
     </View>
   );
 }

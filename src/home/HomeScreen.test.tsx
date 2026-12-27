@@ -116,6 +116,7 @@ async function renderHome(): Promise<ReactTestRenderer> {
           <Stack.Navigator screenOptions={{ headerShown: false }}>
             <Stack.Screen name="Tabs" component={Tabs} />
             <Stack.Screen name="YardReport">{() => <Text>YARD_REPORT_SCREEN</Text>}</Stack.Screen>
+            <Stack.Screen name="Statistics">{() => <Text>STATISTICS</Text>}</Stack.Screen>
             <Stack.Screen name="MowDetail">
               {({ route }) => <Text>{`MOW_DETAIL ${route.params.mowId}`}</Text>}
             </Stack.Screen>
@@ -263,12 +264,6 @@ describe('HomeScreen - hero', () => {
       t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' }).props
         .accessibilityLabel,
     ).toBe(`Last leaf cleanup 42:18, ${day} - 6,200 sq ft. Leaves cleared this week. 2 week streak`);
-    // One mow, one leaf cleanup: the all-time mow count is 1.
-    const mowsCell = t.root.findAll(
-      (n) => (n.type as unknown) === 'Text' && n.props.children === 'mows',
-    );
-    expect(mowsCell.length).toBeGreaterThan(0);
-    expect(text(t)).toContain('1.4'); // hours: both sessions, 2 x 42:18
   });
 
   it('a pre-emergent as the newest session: named in the hero and the share button, pill says what was logged', async () => {
@@ -435,15 +430,13 @@ describe('HomeScreen - state table', () => {
     expect(buttons(await renderHome())).toEqual(['Start mow', 'Log a past mow']);
   });
 
-  it('no lawn drawn: meta drops the area, sq ft reads -- in textMuted with an unlock link', async () => {
+  it('no lawn drawn: meta drops the area, and an unlock link takes the old ALL TIME slot', async () => {
     getProperty.mockResolvedValue(NO_LAWN);
     listMows.mockResolvedValue([makeMow({})]);
     const t = await renderHome();
 
     expect(text(t)).toContain('"Dec 1"'); // date only, no area segment
     expect(text(t)).not.toContain('Dec 1 - ');
-    expect(text(t)).toContain('"--"');
-    expect(textStyle(t, '--').color).toBe(colors.textMuted);
     expect(text(t)).not.toContain('"null"'); // never a bare null
     expect(textStyle(t, 'Draw your lawn to unlock sq ft').color).toBe(colors.primary);
     // The rest of the state is "as above": this log mowed this week.
@@ -549,23 +542,11 @@ describe('HomeScreen - state table', () => {
 });
 
 describe('HomeScreen - ALL TIME', () => {
-  it('sits on the ground with mows, hours to 1 decimal, and compact sq ft', async () => {
-    listMows.mockResolvedValue([
-      makeMow({ id: 'a', durationSeconds: 2700 }), // 45 min, whole lawn 10,000
-      makeMow({ id: 'b', startedAt: LAST_WEEK, durationSeconds: 2700, zoneIds: ['front'] }), // 6,200
-    ]);
+  it('has left Home (D-131): Statistics shows the same under LIFETIME', async () => {
+    listMows.mockResolvedValue([makeMow({ id: 'a' }), makeMow({ id: 'b', startedAt: LAST_WEEK })]);
     const t = await renderHome();
-
-    expect(text(t)).toContain('ALL TIME');
-    expect(text(t)).toContain('"2"'); // mows
-    expect(text(t)).toContain('"1.5"'); // 90 min -> 1.5 hours
-    expect(text(t)).toContain('"16k"'); // 16,200 sq ft, compact
-    for (const label of ['mows', 'hours', 'sq ft']) expect(text(t)).toContain(`"${label}"`);
-    // On the ground: dividers take the ground hairline, not the card one.
-    const divider = t.root.findAll(
-      (n) => typeof n.type === 'string' && n.props.testID === 'stat-row-divider',
-    )[0];
-    expect(StyleSheet.flatten(divider.props.style).backgroundColor).toBe(colors.hairlineOnGround);
+    expect(text(t)).not.toContain('ALL TIME');
+    expect(t.root.findAll((n) => n.props.testID === 'stat-row-divider')).toHaveLength(0);
   });
 
   it('all user-facing copy on Home is ASCII', async () => {
@@ -592,7 +573,7 @@ describe('HomeScreen - season recap row (D-103)', () => {
   const seasonRow = (t: ReactTestRenderer) =>
     t.root.findAll((n) => n.props.accessibilityLabel === 'Your 2026 season' && n.props.onPress);
 
-  it('in December, a row under ALL TIME opens the season card', async () => {
+  it('in December, a row opens the season card', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'a', startedAt: THIS_WEEK }),
       makeMow({ id: 'b', startedAt: LAST_WEEK }),
@@ -619,7 +600,8 @@ describe('HomeScreen - season recap row (D-103)', () => {
     jest.spyOn(Date, 'now').mockImplementation(() => JULY);
     listMows.mockResolvedValue([makeMow({ startedAt: JULY - DAY })]);
     const t = await renderHome();
-    expect(text(t)).not.toContain('season');
+    expect(seasonRow(t)).toHaveLength(0);
+    expect(text(t)).not.toContain('Your 2026 season');
   });
 
   it('is not shown on the empty state or when the read fails', async () => {
@@ -739,17 +721,16 @@ describe('HomeScreen - grass growth card (D-115)', () => {
   };
   const order = (t: ReactTestRenderer) => {
     const all = text(t);
-    return ['Log a past mow', 'GRASS GROWTH', 'ALL TIME'].map((s) => all.indexOf(s));
+    return ['Log a past mow', 'GRASS GROWTH'].map((s) => all.indexOf(s));
   };
 
-  it('sits under the button stack and above ALL TIME', async () => {
+  it('sits under the button stack', async () => {
     getProperty.mockResolvedValue(FESCUE);
     listMows.mockResolvedValue([makeMow({})]);
     const t = await renderHome();
-    const [buttonsAt, cardAt, allTimeAt] = order(t);
+    const [buttonsAt, cardAt] = order(t);
     expect(buttonsAt).toBeGreaterThan(-1);
     expect(cardAt).toBeGreaterThan(buttonsAt);
-    expect(allTimeAt).toBeGreaterThan(cardAt);
     // Loading with nothing cached: a muted dash.
     expect(text(t)).toContain('"--"');
   });
@@ -827,10 +808,10 @@ describe('HomeScreen - Monthly Yard Report card (D-120)', () => {
     listMows.mockResolvedValue(NOV);
     const t = await renderHome();
     const all = text(t);
-    expect(all).toContain('NOVEMBER REPORT');
+    expect(all).toContain('November report');
     expect(all).toContain('2 mows - 7 days apart');
     expect(all).toContain('Season so far: 2 mows - 1.4 hours');
-    expect(all.indexOf('NOVEMBER REPORT')).toBeGreaterThan(all.indexOf('Start mow'));
+    expect(all.indexOf('November report')).toBeGreaterThan(all.indexOf('Start mow'));
     await pressText(t, 'See your report');
     expect(text(t)).toContain('YARD_REPORT_SCREEN');
   });
@@ -847,27 +828,27 @@ describe('HomeScreen - Monthly Yard Report card (D-120)', () => {
     });
     await act(async () => {});
     expect(writeDismissedMonth).toHaveBeenCalledWith('2026-11');
-    expect(text(t)).not.toContain('NOVEMBER REPORT');
+    expect(text(t)).not.toContain('November report');
   });
 
   it('not for a dismissed month, after the 10th, with one mow, or while a mow runs', async () => {
     listMows.mockResolvedValue(NOV);
     (readDismissedMonth as jest.Mock).mockResolvedValue('2026-11');
-    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+    expect(text(await renderHome())).not.toContain('November report');
 
     (readDismissedMonth as jest.Mock).mockResolvedValue('2026-10');
-    expect(text(await renderHome())).toContain('NOVEMBER REPORT');
+    expect(text(await renderHome())).toContain('November report');
 
     (Date.now as jest.Mock).mockImplementation(() => new Date(2026, 11, 11, 9).getTime());
-    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+    expect(text(await renderHome())).not.toContain('November report');
     (Date.now as jest.Mock).mockImplementation(() => NOW);
 
     listMows.mockResolvedValue([NOV[0]]);
-    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+    expect(text(await renderHome())).not.toContain('November report');
 
     listMows.mockResolvedValue(NOV);
     setTimer(start(NOW - 60_000));
-    expect(text(await renderHome())).not.toContain('NOVEMBER REPORT');
+    expect(text(await renderHome())).not.toContain('November report');
   });
 
   it('schedules the notification once this month has 2 mows and permission is granted', async () => {
@@ -881,5 +862,31 @@ describe('HomeScreen - Monthly Yard Report card (D-120)', () => {
     listMows.mockResolvedValue([makeMow({ id: 'd1', startedAt: THIS_WEEK })]);
     await renderHome();
     expect(expoReminderService.cancelReport).toHaveBeenCalled();
+  });
+});
+
+describe('HomeScreen - Season card (D-131)', () => {
+  const JULY = new Date(2026, 6, 15, 12).getTime();
+
+  it('in season: the year\'s mows, hours, one bar per mow, opens Statistics', async () => {
+    jest.spyOn(Date, 'now').mockImplementation(() => JULY);
+    listMows.mockResolvedValue([
+      makeMow({ id: 'a', startedAt: JULY - DAY }),
+      makeMow({ id: 'b', startedAt: JULY - 8 * DAY }),
+      makeMow({ id: 'l', startedAt: JULY - 9 * DAY, job: 'leaf_cleanup' }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('2026 season');
+    const card = t.root.findAll((n) => n.props.testID === 'season-card' && n.props.onPress)[0];
+    expect(card.props.accessibilityLabel).toBe('2026 season. 2 mows, 1.4 hours');
+    expect(t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'season-bar')).toHaveLength(1);
+    await act(async () => card.props.onPress());
+    expect(text(t)).toContain('STATISTICS');
+  });
+
+  it('not in December (the recap row owns the winter)', async () => {
+    listMows.mockResolvedValue([makeMow({})]);
+    const t = await renderHome();
+    expect(t.root.findAll((n) => n.props.testID === 'season-card')).toHaveLength(0);
   });
 });

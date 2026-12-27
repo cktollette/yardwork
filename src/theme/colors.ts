@@ -25,8 +25,8 @@ export const colors = {
   tabBarSurface: 'rgba(255, 255, 255, 0.72)', // floating tab bar: white wash over the blur
   photoControl: 'rgba(45, 42, 50, 0.6)', // trough of a control laid over a photo (Before / After)
   mapChrome: '#FFFFFF',      // floating controls and the ring line over the satellite map (Lawn drawing)
-  onPhoto: '#FFFFFF',        // text and the wordmark on the photo share card
-  onPhotoSecondary: 'rgba(255, 255, 255, 0.85)', // labels on the photo share card
+  onPhoto: '#FFFFFF',        // text and the wordmark on a picture or a deepGreen ground (share card, Home)
+  onPhotoSecondary: 'rgba(255, 255, 255, 0.85)', // labels on a picture or a deepGreen ground
   photoScrim: 'rgba(0, 0, 0, 0.35)', // the dim over the After photo on the share card
   cameraControlEdge: 'rgba(255, 255, 255, 0.6)', // edge of an unchosen pill on the camera (D-124)
   textSecondary: '#57545C',  // ink-derived ~70%, replaces #6b7280 #4b5563 #374151
@@ -35,4 +35,11 @@ export const colors = {
   warning: '#C08A3E',        // caution amber, replaces #f59e0b
   textOnColor: '#FFFFFF',    // text on primary/destructive fills
   scrim: 'rgba(45, 42, 50, 0.5)', // canonical sheet/modal backdrop (ink-tinted)
+  // Bold Home (docs/design/bold-home.md, D-131).
+  deepGreen: '#173F2B',      // ground of the season card and of a Home hero with no picture
+  seasonBar: '#66B287',      // odd bars on the season card
+  seasonBarAlt: '#4F9270',   // even bars on the season card
+  seasonBarLatest: '#BFE36A', // the latest mow's bar on the season card, and nothing else
+  growthArea: '#DCE9E1',     // the area under the grass growth curve
+  heroScrim: 'rgb(12, 28, 18)', // the scrim over a Home hero picture (opacity per stop)
 } as const;

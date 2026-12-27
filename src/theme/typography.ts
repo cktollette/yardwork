@@ -32,5 +32,15 @@ export const typography = {
   lawnTotal: 32, // total lawn area on the Lawn hero card
   heroValue: 40, // hero duration on Home and Save mow
   detailValue: 48, // Mow detail duration
+  // DisplayText sizes (bold Home, D-131): earned numbers and one-word answers only.
+  heroSeason: 70, // `10 mows` on the Season hero
+  heroSession: 68, // the duration on the Session hero
+  heroLawn: 56, // `6,200 sq ft` / `0 mows` on the Lawn hero
+  cardDisplay: 46, // the big number on a Home card (`14 mows`, `65 days`)
+  cardDisplayUnit: 22, // its unit (`mows`, `days`)
+  cardWord: 36, // a one-word answer on a Home card (`Thursday`)
+  cardWordSmall: 30, // a smaller one (`Dormant`, a last session's duration)
+  heroStat: 24, // a stat on a hero
+  homeLabel: 14, // the sentence-case label on a Home card (14 medium, textSecondary)
   timer: 88, // Mow record elapsed time; settle on device before it ships
 } as const;
