@@ -1,6 +1,6 @@
 # Bold Home: photo, map, and slanted numbers
 
-Status: approved by Kent 2026-12-27 (D-130). Ready to build. Pillar: Prove. v1, before the
+Status: approved by Kent 2026-12-27 (D-131). Ready to build. Pillar: Prove. v1, before the
 2027-01-16 freeze. Three PRs (below).
 
 Mockup: https://claude.ai/artifact/YJSp2UQjjjr2oAG3qCyuB4 (six frames: today, winter, new user,

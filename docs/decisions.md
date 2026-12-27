@@ -269,7 +269,7 @@ One line per decision: number, date, the call, reversibility. History before D-0
   written to the first zone saved. The goal only orders the result. Alternatives rejected:
   inferring the zone from location (D-069), a swipe carousel (explains, sets nothing up),
   dropping the grass answer when the trace is skipped. Reversible: cheap.
-- **D-130** (2026-12-27, Kent): Home gets a bolder look before launch: the user's own lawn photo, or the
+- **D-131** (2026-12-27, Kent): Home gets a bolder look before launch: the user's own lawn photo, or the
   satellite map with the traced lawn, fills the top of Home, with large slanted numbers (Archivo
   Italic, bundled) that match the wordmark. Replaces the all-white-card Home of D-094 and D-095;
   other screens and the gradient rule stand. iPhone Home Screen and Lock Screen widgets in the same

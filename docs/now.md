@@ -192,13 +192,13 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    first update; item 23 comes first. The prompt does not show in TestFlight, so say that
    it was not seen on a phone.
 
-25. Bold Home (Prove, v1, L). Approved by Kent 2026-12-27 (D-130), before the 2027-01-16 freeze.
+26. Bold Home (Prove, v1, L). Approved by Kent 2026-12-27 (D-131), before the 2027-01-16 freeze.
    Goes right after item 24 and ahead of the Lawn Album. Spec ready: `docs/design/bold-home.md`,
    three PRs: type and cards, photo and plain heroes, the map. The font is in `assets/fonts`.
-   All three merged by Friday 2027-01-08, so Kent can check the 2027-01-09 build on his phone and there
+   All three merged by Friday 2027-01-08, so Kent can check the 2027-01-09 build on a phone and there
    is one more weekly build before the freeze. The map PR is the one to drop if it stutters.
    RISKY UI CHANGE. Listing screenshots and `site/shot-*.png` need a refresh after it.
-26. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-130). First after the 2027-01-26
+27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
 
