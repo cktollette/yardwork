@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { formatRelativeDate } from '../profile/sections';
 import { isMowJob } from './job';
-import { mowRepository, propertyRepository } from './asyncStorageRepositories';
+import { mowRepository } from './asyncStorageRepositories';
 import { formatClockTime, formatDuration } from './format';
 import type { RootTabScreenProps } from './navigation';
 import BeforeYouMowCard, { SMALL_PHONE_HEIGHT } from './BeforeYouMowCard';
@@ -33,12 +33,8 @@ import {
 } from './useInProgressTimer';
 import {
   dismissFirstMowSheet,
-  dismissOnboarding,
-  hasLawn,
   isFirstMowSheetDismissed,
-  isOnboardingDismissed,
   shouldShowFirstMowSheet,
-  shouldShowOnboarding,
 } from '../lawn/prompts';
 import FirstMowSheet from './FirstMowSheet';
 import { useTabBarClearance } from '../navigation/tabBarMetrics';
@@ -80,53 +76,18 @@ export default function MowTimerScreen({ navigation }: Props) {
   const paused = isPaused(timer);
   const idle = !running && !paused;
 
-  // First-launch onboarding: offer to trace the lawn. Skippable, and once the
-  // user draws one or taps Skip it never shows again (D-002: optional polygon).
+  // The first-mow sheet's gate. The old `Welcome to Klippa` lawn Alert is gone
+  // (the first-run flow, D-129, offers the trace now), so nothing can stack
+  // with the sheet any more: only its own dismissal gates it.
   useEffect(() => {
     let active = true;
-    (async () => {
-      const [property, dismissed, firstMowSheetDismissed] = await Promise.all([
-        propertyRepository.getOrCreateDefault(),
-        isOnboardingDismissed(),
-        isFirstMowSheetDismissed(),
-      ]);
-      if (!active) return;
-      const onboardingActive = shouldShowOnboarding({
-        hasBoundary: hasLawn(property.zones),
-        dismissed,
-      });
-      // Record the gate for the first-mow sheet so a first Start can decide
-      // synchronously without re-hitting storage (and never stack on onboarding).
-      firstMowGateRef.current = { onboardingActive, firstMowSheetDismissed };
-      if (!onboardingActive) return;
-      Alert.alert(
-        'Welcome to Klippa',
-        'Trace your lawn to unlock area and efficiency stats. You can always do this later from the Lawn tab.',
-        [
-          {
-            text: 'Skip',
-            style: 'cancel',
-            onPress: () => {
-              void dismissOnboarding();
-            },
-          },
-          {
-            text: 'Draw my lawn',
-            onPress: () => {
-              void dismissOnboarding();
-              navigation.navigate('LawnDraw', {
-                propertyId: property.id,
-                mode: 'create',
-              });
-            },
-          },
-        ],
-      );
-    })();
+    void isFirstMowSheetDismissed().then((firstMowSheetDismissed) => {
+      if (active) firstMowGateRef.current = { onboardingActive: false, firstMowSheetDismissed };
+    });
     return () => {
       active = false;
     };
-  }, [navigation]);
+  }, []);
 
   // Cosmetic 1s interval ONLY while running AND this tab is focused: a paused
   // timer's display is frozen, and the hidden (still mounted) Mow tab does not

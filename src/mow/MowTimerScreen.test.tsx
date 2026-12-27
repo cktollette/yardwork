@@ -466,23 +466,15 @@ describe('MowTimerScreen - cosmetic tick', () => {
   });
 });
 
-describe('MowTimerScreen - onboarding alert', () => {
-  it('says Welcome to Klippa and points to the Lawn tab; Draw my lawn opens LawnDraw create', async () => {
+describe('MowTimerScreen - no welcome alert', () => {
+  it('no longer shows the Welcome to Klippa Alert: the first-run flow replaced it (D-129)', async () => {
     prompts.shouldShowOnboarding.mockReturnValue(true);
     prompts.isOnboardingDismissed.mockResolvedValue(false);
     await renderTimer();
 
-    const [title, body, buttons] = (Alert.alert as jest.Mock).mock.calls[0];
-    expect(title).toBe('Welcome to Klippa');
-    expect(body).toBe(
-      'Trace your lawn to unlock area and efficiency stats. You can always do this later from the Lawn tab.',
-    );
-    buttons.find((b: { text: string }) => b.text === 'Draw my lawn').onPress();
-    expect(prompts.dismissOnboarding).toHaveBeenCalled();
-    expect(navigation.navigate).toHaveBeenCalledWith('LawnDraw', {
-      propertyId: 'prop-1',
-      mode: 'create',
-    });
+    const titles = (Alert.alert as jest.Mock).mock.calls.map((c) => c[0]);
+    expect(titles).not.toContain('Welcome to Klippa');
+    expect(navigation.navigate).not.toHaveBeenCalledWith('LawnDraw', expect.anything());
 
     prompts.shouldShowOnboarding.mockReturnValue(false);
     prompts.isOnboardingDismissed.mockResolvedValue(true);

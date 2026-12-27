@@ -18,6 +18,8 @@ import type { RootStackParamList } from './src/mow/navigation';
 import SaveMowScreen from './src/mow/SaveMowScreen';
 import { useInProgressTimer } from './src/mow/useInProgressTimer';
 import { initialNavigationState } from './src/navigation/initialState';
+import FirstRunScreen from './src/firstRun/FirstRunScreen';
+import { useFirstRunGate } from './src/firstRun/useFirstRunGate';
 import RootTabs from './src/navigation/RootTabs';
 import { openHomeOnTap, reminderService } from './src/reminder';
 import { pushedScreenHeaderOptions } from './src/navigation/screenHeader';
@@ -51,12 +53,14 @@ export default function App() {
   const timer = useInProgressTimer();
   // Development smoke runs only: write the demo data before any screen reads.
   const seeded = useSmokeSeed();
+  // A new install opens the first-run flow before Home renders (D-129).
+  const firstRun = useFirstRunGate(timer.loaded && seeded);
   // Tapping the pre-emergent reminder or the Yard Report opens Home from the tabs, never over a
   // pushed form (a cold start lands on Home anyway, unless a mow is running).
   useEffect(() => reminderService.onTap(() => openHomeOnTap(navigationRef)), []);
   // Late steps and distance from a watch: re-read recent mows that have none.
   useActivityBackfill();
-  if (!timer.loaded || !seeded) {
+  if (!timer.loaded || !seeded || !firstRun.loaded) {
     return (
       <SafeAreaProvider>
         <View style={{ flex: 1, backgroundColor: colors.background }} />
@@ -67,7 +71,7 @@ export default function App() {
 
   // Resume: open on the Mow tab (the live timer, tab bar visible). Idle: the
   // default state (Home tab).
-  const initialState = initialNavigationState(timer.state);
+  const initialState = initialNavigationState(timer.state, firstRun.show);
 
   return (
     <SafeAreaProvider>
@@ -87,6 +91,17 @@ export default function App() {
             name="Tabs"
             component={RootTabs}
             options={{ headerShown: false }}
+          />
+          {/* Shown once to a new install (D-129): full screen over the tabs,
+              no swipe down. Lawn drawing and Save mow open above it. */}
+          <Stack.Screen
+            name="FirstRun"
+            component={FirstRunScreen}
+            options={{
+              headerShown: false,
+              presentation: 'fullScreenModal',
+              gestureEnabled: false,
+            }}
           />
           <Stack.Screen
             name="Statistics"

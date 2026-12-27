@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { computeAreaSqFt } from '../lawn/area';
 import { migrateProperty } from '../lawn/migrateProperty';
 import { defaultZoneName } from '../lawn/zones';
+import { clearPendingGrassType, readPendingGrassType } from '../firstRun/firstRunStore';
 import { applyMowEdit } from './editMow';
 import type { MowEdit } from './editMow';
 import { generateId } from './id';
@@ -44,6 +45,23 @@ async function readArray<T>(key: string): Promise<T[]> {
     return parsed.filter((el) => el != null && typeof el === 'object') as T[];
   } catch {
     return [];
+  }
+}
+
+/**
+ * Whether any session is stored, read strictly for the first-run gate (D-129):
+ * a storage error throws, and a value that is present but unreadable counts as
+ * sessions, so an existing user is never taken for a new install.
+ */
+export async function hasStoredSessionsStrict(): Promise<boolean> {
+  const raw = await AsyncStorage.getItem(MOWS_KEY);
+  if (raw == null) return false;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return !Array.isArray(parsed) || parsed.length > 0;
+  } catch {
+    if (__DEV__) console.warn(`[first-run] kept an unparseable ${MOWS_KEY} as sessions`);
+    return true;
   }
 }
 
@@ -342,16 +360,28 @@ class AsyncStoragePropertyRepository implements PropertyRepository {
     if (input.vertices.length < MIN_BOUNDARY_VERTICES) {
       throw new Error(`A lawn zone needs at least ${MIN_BOUNDARY_VERTICES} vertices`);
     }
-    return this.updateProperty(propertyId, (p) => {
-      const zone: Zone = {
-        id: generateId(),
-        name: input.name ?? defaultZoneName(p.zones.length),
-        vertices: input.vertices,
-        // Recompute area on write and store it; readers never recompute.
-        areaSqFt: computeAreaSqFt(input.vertices),
-      };
-      return { ...p, zones: [...p.zones, zone] };
-    });
+    // A grass type chosen in the first-run flow before any lawn was traced
+    // waits for this zone (D-129). Read and cleared inside the queued mutation,
+    // so two saves never both take it. The read is tolerant: none on error.
+    let pending: string | undefined;
+    return this.updateProperty(
+      propertyId,
+      async (p) => {
+        pending = await readPendingGrassType();
+        const zone: Zone = {
+          id: generateId(),
+          name: input.name ?? defaultZoneName(p.zones.length),
+          vertices: input.vertices,
+          // Recompute area on write and store it; readers never recompute.
+          areaSqFt: computeAreaSqFt(input.vertices),
+          ...(pending ? { grassType: pending } : {}),
+        };
+        return { ...p, zones: [...p.zones, zone] };
+      },
+      async () => {
+        if (pending) await clearPendingGrassType();
+      },
+    );
   }
 
   async updateZone(
@@ -429,7 +459,8 @@ class AsyncStoragePropertyRepository implements PropertyRepository {
    */
   private updateProperty(
     id: string,
-    mutate: (p: Property) => Property,
+    mutate: (p: Property) => Property | Promise<Property>,
+    afterWrite?: () => Promise<void>,
   ): Promise<Property> {
     return this.enqueue(async () => {
       const properties = await this.loadProperties();
@@ -437,9 +468,10 @@ class AsyncStoragePropertyRepository implements PropertyRepository {
       if (index === -1) {
         throw new Error(`No property with id ${id}`);
       }
-      const updated = mutate(properties[index]);
+      const updated = await mutate(properties[index]);
       properties[index] = updated;
       await AsyncStorage.setItem(PROPERTIES_KEY, JSON.stringify(properties));
+      if (afterWrite) await afterWrite();
       return updated;
     });
   }

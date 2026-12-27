@@ -128,6 +128,16 @@ it('initialNavigationState: idle is the default state; in progress seeds Tabs > 
   expect(initialNavigationState(pause(start(T0), T0 + 1000))).toEqual(seeded);
 });
 
+it('initialNavigationState: a new install opens FirstRun over the tabs; a running mow wins', () => {
+  const idle = { segments: [], runningSince: null };
+  expect(initialNavigationState(idle, true)).toEqual({
+    index: 1,
+    routes: [{ name: 'Tabs' }, { name: 'FirstRun' }],
+  });
+  expect(initialNavigationState(idle, false)).toBeUndefined();
+  expect(initialNavigationState(start(T0), true)?.routes).toHaveLength(1);
+});
+
 it('resolves to the Home tab and dev-logs when the timer load rejects (never stuck on LOADING)', async () => {
   // loadTimerState is built never to throw; if it ever did, the gate must still
   // resolve rather than hang on the pre-navigator loading screen.

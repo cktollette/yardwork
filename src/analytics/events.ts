@@ -119,6 +119,14 @@ const SPEC: Record<AnalyticsEvent['name'], Record<string, Check>> = {
     kind: oneOf('mow', 'leaf_cleanup', 'pre_emergent', 'season_recap'),
     photo: isBoolean,
   },
+  first_run_finished: {
+    goal: oneOf('schedule', 'weeds', 'numbers', 'healthy', 'none'),
+    zone_set: isBoolean,
+    grass_set: isBoolean,
+    traced: isBoolean,
+    logged_past_mow: isBoolean,
+  },
+  lawn_traced: { from: oneOf('first_run', 'lawn_tab') },
   $screen: { $screen_name: (v) => typeof v === 'string' && CATEGORY.test(v) },
 };
 

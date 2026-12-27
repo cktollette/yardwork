@@ -415,6 +415,28 @@ describe('the usage data switch (D-107)', () => {
     expect(await AsyncStorage.getItem(QUEUE_KEY)).toBeNull();
   });
 
+  it('saved off: first_run_finished and lawn_traced are not queued or sent (D-129)', async () => {
+    await AsyncStorage.setItem(CONSENT_KEY, off);
+    const service = makeService();
+    service.track({
+      name: 'first_run_finished',
+      properties: {
+        goal: 'weeds',
+        zone_set: true,
+        grass_set: false,
+        traced: true,
+        logged_past_mow: false,
+      },
+    });
+    service.track({ name: 'lawn_traced', properties: { from: 'first_run' } });
+    await settle();
+    await service.flush();
+    jest.runOnlyPendingTimers();
+    await settle();
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(await AsyncStorage.getItem(QUEUE_KEY)).toBeNull();
+  });
+
   it('an unreadable or malformed switch fails closed', async () => {
     await AsyncStorage.setItem(CONSENT_KEY, '{"v":1,"enabled":"yes"}');
     const service = makeService();

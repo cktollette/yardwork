@@ -30,6 +30,8 @@ export type RootTabParamList = {
 
 export type RootStackParamList = {
   Tabs: NavigatorScreenParams<RootTabParamList> | undefined;
+  /** The first-run flow (D-129): shown once on launch to a new install, over the tabs. */
+  FirstRun: undefined;
   /** The full stats screen — pushed from the Profile tab (was the Stats tab). */
   Statistics: undefined;
   /** The Monthly Yard Report for last month (D-120), from Home's card or Statistics. */
@@ -51,7 +53,13 @@ export type RootStackParamList = {
    * new zone; `edit` preloads the zone named by `zoneId` and writes back to it.
    * `zoneId` is required for `edit` and ignored for `create`.
    */
-  LawnDraw: { propertyId: string; mode: 'create' | 'edit'; zoneId?: string };
+  LawnDraw: {
+    propertyId: string;
+    mode: 'create' | 'edit';
+    zoneId?: string;
+    /** Who opened a create: the `lawn_traced` event's `from`. Defaults to the Lawn tab. */
+    from?: 'first_run' | 'lawn_tab';
+  };
   /** The equipment garage: a list of the user's equipment (reached from Lawn). */
   Garage: undefined;
   /** Add (no id) or edit (id supplied) a piece of equipment. */
