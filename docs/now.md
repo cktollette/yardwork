@@ -211,6 +211,21 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
+28. First-run result answers the goal (Track, v1, S). Kent said yes 2026-12-28 (from a competitor
+   onboarding post). Build right after item 26, merged before the 2027-01-16 freeze; it must not
+   push back item 26's 2027-01-08 date. No native change. The result screen's header (today
+   `Your lawn is set up` / `You're set up`) answers the goal picked on the first step, from the
+   person's own data (D-129 result, `src/firstRun/result.ts`):
+   - `Get ahead of weeds`, zone set: `Your pre-emergent window opens Feb 22` (their zone's date,
+     next year's once this year's has closed; `Your pre-emergent window is open` inside it). The
+     window card already leads for this goal.
+   - `See my numbers`, lawn traced: `6,200 sq ft, ready to track`.
+   - `Mow on a steady schedule` and `Keep the lawn healthy`: `Log your last mow to start the clock`,
+     and `Log your last mow` becomes the filled button (it feeds the Grass growth card's count).
+     Never claim a mowing height: the app has no height data.
+   - No goal, or the goal's data missing (no zone, no lawn, zone 11+): today's header.
+   Count nothing new (`first_run_finished` already carries the goal). Copy ASCII, no claims we
+   cannot back.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
