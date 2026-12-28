@@ -81,18 +81,28 @@ describe('GrassGrowthCard', () => {
       ...base,
       since: 'since Jul 13',
       count: '3.0',
-      next: { word: 'Friday', usual: '4.5' },
+      next: { word: 'Friday', usual: '4.5', line: '3.0 growing days since Jul 13' },
       curve: CURVE,
+      updated: 'Updated Jul 14',
     });
     expect(texts(tree)).toEqual(
-      expect.arrayContaining(['Next mow', 'Friday', 'Your usual', '4.5 growing days', 'Last mow', 'Fri']),
+      expect.arrayContaining([
+        'Next mow',
+        'Friday',
+        'Your usual',
+        '4.5 growing days',
+        'Last mow',
+        'Fri',
+        '3.0 growing days since Jul 13',
+        'Updated Jul 14',
+      ]),
     );
     expect(texts(tree)).not.toContain('Grass growth');
     const summary = tree.root.findAll(
       (n) => typeof n.type === 'string' && n.props.accessible === true && n.props.accessibilityLabel,
     );
     expect(summary.map((n) => n.props.accessibilityLabel)).toContain(
-      'Next mow Friday. 3.0 growing days since Jul 13. Your usual 4.5 growing days',
+      'Next mow Friday. 3.0 growing days since Jul 13. Your usual 4.5 growing days. Updated Jul 14',
     );
     // The curve draws once it knows its width.
     const curve = tree.root.findByProps({ testID: 'growth-curve' });
@@ -104,7 +114,7 @@ describe('GrassGrowthCard', () => {
   });
 
   it('2+ weeks has no curve', () => {
-    const { tree } = render({ ...base, next: { word: '2+ weeks', usual: '4.0' } });
+    const { tree } = render({ ...base, next: { word: '2+ weeks', usual: '4.0', line: '1.0 growing days since Dec 5' } });
     expect(texts(tree)).toContain('2+ weeks');
     expect(tree.root.findAllByProps({ testID: 'growth-curve' })).toHaveLength(0);
   });

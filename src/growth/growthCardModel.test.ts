@@ -186,7 +186,7 @@ describe('growthCardModel - the state table', () => {
 describe('growthCardModel - bold Home layout (D-131)', () => {
   it('Due later: the full weekday, your usual, and the curve to the due day', () => {
     const m = model(ready(days()), [mowDaysAgo(2), mowDaysAgo(5), ...HISTORY]);
-    expect(m.next).toEqual({ word: 'Friday', usual: '4.0' });
+    expect(m.next).toEqual({ word: 'Friday', usual: '4.0', line: '2.0 growing days since Jul 13' });
     expect(m.curve).toEqual({
       values: [0, 1, 2, 3, 4],
       todayIndex: 2,
@@ -214,6 +214,7 @@ describe('growthCardModel - bold Home layout (D-131)', () => {
     expect(today.curve?.values).toHaveLength(5);
     const now = model(ready(days()), [mowDaysAgo(6), ...HISTORY]);
     expect(now.next?.word).toBe('Due now');
+    expect(now.next?.line).toBe('6.0 growing days since Jul 9 - 2.0 past your usual');
     expect(now.curve?.values.at(-1)).toBe(6);
   });
 
@@ -243,4 +244,5 @@ describe('growthCardModel - bold Home layout (D-131)', () => {
     expect(m.updated).toBe('Updated Jul 13');
     expect(model(ready(days()), [mowDaysAgo(2), mowDaysAgo(5), ...HISTORY]).updated).toBeNull();
   });
+
 });

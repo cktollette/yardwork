@@ -285,3 +285,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   look are approved for right after the 2027-01-26 submission. Alternatives rejected: an illustrated
   lawn with stickers and lime (Kent: too "cartoony"), waiting until after launch. Spec:
   `docs/design/bold-home.md`. Reversible: cheap.
+- **D-132** (2026-12-28, agent): When the 15-day forecast never reaches your usual, the Grass growth
+  card reads `Next mow` / `2+ weeks` with your usual and no curve, the bold Home layout rather
+  than the old count-and-bar layout. The spec only covers a known due date. Alternatives rejected:
+  keeping the old layout for this one state (two looks for one card), and drawing a 15-day curve
+  that never meets the usual (a long dotted line that says less than the words). Reversible: cheap.

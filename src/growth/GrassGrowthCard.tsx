@@ -69,10 +69,9 @@ function NextMow({
   model: GrowthCardModel;
   next: NonNullable<GrowthCardModel['next']>;
 }) {
-  const summary =
-    `Next mow ${next.word}. ${model.count ?? ''} growing days ${model.since ?? ''}. ` +
-    `Your usual ${next.usual} growing days` +
-    (model.updated !== null ? `. ${model.updated}` : '');
+  const summary = [`Next mow ${next.word}`, next.line, `Your usual ${next.usual} growing days`]
+    .concat(model.updated !== null ? [model.updated] : [])
+    .join('. ');
   const word = model.curve === null ? typography.cardWordSmall : typography.cardWord;
   return (
     <HomeCard testID="grass-growth-card">
@@ -88,6 +87,7 @@ function NextMow({
           </View>
         </View>
         {model.curve !== null && <Curve curve={model.curve} />}
+        <Text style={styles.line}>{next.line}</Text>
         {model.updated !== null && <Text style={styles.status}>{model.updated}</Text>}
       </View>
     </HomeCard>
@@ -127,9 +127,6 @@ function Curve({ curve }: { curve: GrowthCurve }) {
                 fill="none"
               />
             )}
-            {geo.meet !== null && (
-              <Circle cx={geo.meet.x} cy={geo.meet.y} r={CURVE_DOT_RADIUS} fill={colors.primary} />
-            )}
             <Circle
               cx={geo.today.x}
               cy={geo.today.y}
@@ -138,6 +135,9 @@ function Curve({ curve }: { curve: GrowthCurve }) {
               stroke={colors.primary}
               strokeWidth={2}
             />
+            {geo.meet !== null && (
+              <Circle cx={geo.meet.x} cy={geo.meet.y} r={CURVE_DOT_RADIUS} fill={colors.primary} />
+            )}
           </Svg>
         )}
       </View>
@@ -150,8 +150,11 @@ function Curve({ curve }: { curve: GrowthCurve }) {
 }
 
 function Dormant({ model }: { model: GrowthCardModel }) {
-  const line = `${model.count ?? ''} growing days ${model.since ?? ''}`;
-  const summary = `Grass growth. Dormant. ${line}` + (model.updated !== null ? `. ${model.updated}` : '');
+  // Dormant always comes with a count and a since (growthCardModel).
+  const line = [model.count, 'growing days', model.since].filter((x) => x !== null).join(' ');
+  const summary = ['Grass growth', 'Dormant', line]
+    .concat(model.updated !== null ? [model.updated] : [])
+    .join('. ');
   return (
     <HomeCard testID="grass-growth-card">
       <LabelRow label="Grass growth" info />

@@ -100,8 +100,8 @@ export type GrowthResult =
        */
       series: number[];
       /**
-       * The running total on the forecast days walked for `due` (to the due day
-       * for `on`, all 15 for `beyond`); empty otherwise.
+       * The running total on the forecast days walked to the due day, for `on`
+       * only; empty otherwise.
        */
       forecast: number[];
     };
@@ -331,7 +331,7 @@ export function computeGrowth(input: {
         if (n === MAX_FORECAST_DAYS_AHEAD) due = { kind: 'beyond' };
       }
       // A walk that ran out of forecast leaves no due line, and no forecast curve.
-      if (due === null) forecast.length = 0;
+      if (due === null || due.kind === 'beyond') forecast.length = 0;
     }
   }
 

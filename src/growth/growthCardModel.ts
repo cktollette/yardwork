@@ -1,6 +1,7 @@
 import { isMowJob } from '../mow/job';
 import type { GrassGrowthWeather } from './useGrassGrowth';
 import {
+  addDays,
   computeGrowth,
   daysBetween,
   lawnGrassClass,
@@ -29,8 +30,10 @@ export type GrowthCardModel = {
   /**
    * Bold Home (D-131): the due answer once the usual is known and the walk
    * gave one. `word` is `Today`, `Due now`, a weekday, a date or `2+ weeks`.
+   * `line` is the count in words (`3.1 growing days since Dec 20`, with
+   * `- 1.4 past your usual` when due now), shown under the curve.
    */
-  next: { word: string; usual: string } | null;
+  next: { word: string; usual: string; line: string } | null;
   /** The curve under `next`; null for `2+ weeks`. */
   curve: GrowthCurve | null;
   /** Dormant: the card reads `Dormant` and the count, no curve. */
@@ -163,22 +166,32 @@ export function growthCardModel(input: {
       values: [...result.series, ...result.forecast],
       todayIndex: result.series.length - 1,
       usual,
+      // Index 0 is the day before the first counted day. (In practice a count
+      // older than the weather has no usual, so this label rarely draws.)
       startLabel:
-        result.countingSince !== null ? formatDayKey(result.countingSince) : 'Last mow',
+        result.countingSince !== null
+          ? formatDayKey(addDays(result.countingSince, -1))
+          : 'Last mow',
       endLabel,
     });
+    const line = `${model.count} growing days ${model.since}`;
     if (due?.kind === 'today' || due?.kind === 'now') {
-      model.next = { word: due.kind === 'today' ? 'Today' : 'Due now', usual: usualText };
+      model.next = {
+        word: due.kind === 'today' ? 'Today' : 'Due now',
+        usual: usualText,
+        line: due.kind === 'now' ? `${line} - ${oneDecimal(due.pastBy)} past your usual` : line,
+      };
       model.curve = curve('Today');
     } else if (due?.kind === 'on') {
       const ahead = daysBetween(localDayKey(now), due.date);
       model.next = {
         word: ahead <= 6 ? weekdayOf(due.date, WEEKDAYS_LONG) : formatDayKey(due.date),
         usual: usualText,
+        line,
       };
       model.curve = curve(ahead <= 6 ? weekdayOf(due.date) : formatDayKey(due.date));
     } else if (due?.kind === 'beyond') {
-      model.next = { word: '2+ weeks', usual: usualText };
+      model.next = { word: '2+ weeks', usual: usualText, line };
     }
     if (due?.kind === 'today') model.status = { kind: 'text', text: 'Due today', tone: 'primary' };
     else if (due?.kind === 'now') {
