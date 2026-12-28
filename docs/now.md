@@ -938,8 +938,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
-- Re-version three v1 rows now that v1 is closed (not a cut): Multiple before/after photos to
-  v1.5 with the Lawn Album; Treatment calendar and Spotify listening stats to v2. Shown 2026-12-27.
+Kent said yes 2026-12-28 to re-versioning three v1 rows (not cuts); done in Notion the same day:
+Multiple before/after photos is v1.5 (with the Lawn Album), Treatment calendar and Spotify
+listening stats are v2.
 
 ## Proposed cuts (for the digest)
 
