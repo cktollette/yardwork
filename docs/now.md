@@ -916,8 +916,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    `site/privacy.html` and reuses its sentences. Any PR that changes the policy changes the
    summary in the same PR, and the reverse.
 
-4. Launch (D-122): take the word "beta" out of `privacy.html` and `trust.html` (Apple 2.2), with
-   the paid Open-Meteo change from App track item 18. The support page is live as
+4. Launch (D-122): "beta" is out of `privacy.html` and `trust.html` (2026-12-28, effective date
+   Dec 28; the Open-Meteo lines say the request may carry our key, true before and after App
+   track item 18 switches to the paid endpoint). The support page is live as
    `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),
    linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
 5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
