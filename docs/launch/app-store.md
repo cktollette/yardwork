@@ -145,5 +145,5 @@ Apple counts data as collected when it leaves the device and the developer or it
 partners can keep it longer than the request needs. The weather and map providers receive a
 location from the phone for each request and their own policies allow logging. The cautious
 reading is to add **Coarse Location**: not linked to the user, not used for tracking, purpose
-App Functionality. Kent said yes on 2026-12-27. Changing the published label is Kent's (App Store
-Connect); the steps are under Blocked on Kent in `docs/now.md`.
+App Functionality. Kent said yes on 2026-12-27 and published it on 2026-12-28. The label now reads
+Coarse Location, Device ID, Product Interaction, Crash Data. Search History stays off.
