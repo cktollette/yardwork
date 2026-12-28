@@ -985,10 +985,6 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
   open until App Store Connect > Business shows the agreement Active, then move it to Done by Kent.
   Shown 2026-12-27.
 
-- Privacy label: add Coarse Location. Kent said yes 2026-12-27. In App Store Connect > Klippa >
-  App Privacy > Edit: under Location choose Coarse Location, then Not linked to the user, Not used
-  for tracking, purpose App Functionality, and Publish. Before the 2027-01-26 submission. Move to
-  Done by Kent once published. Shown 2026-12-27.
 - Seller name: App Store Connect > Business shows the legal name on the developer account, which
   is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23, shown 2026-12-27.
 - App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit. Shown 2026-12-27.
@@ -1000,6 +996,11 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
   https://search.google.com/search-console choose Add property, then URL prefix,
   `https://getklippa.com`, then HTML tag. Send the tag in chat (it is not a secret). The site track adds
   it; then Kent presses Verify. Shown 2026-12-26, shown 2026-12-27.
+
+Done by Kent: privacy label updated and published 2026-12-28: Coarse Location added (App
+Functionality, not linked, not used for tracking) beside Device ID, Product Interaction and Crash
+Data. Search History left empty (address search text goes to Mapbox only to answer the search);
+Kent did not say otherwise.
 
 Done by Kent: Open-Meteo Standard plan, 2026-12-28. Key stored in Expo as
 `EXPO_PUBLIC_OPEN_METEO_API_KEY` (production, Sensitive, project scope). App track item 18a is
