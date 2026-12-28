@@ -35,6 +35,8 @@ import { readDismissedMonth, writeDismissedMonth } from '../report/dismissedStor
 import { syncReport } from '../report/syncReport';
 import YardReportCard from '../report/YardReportCard';
 import SeasonCard from './SeasonCard';
+import PreEmergentCard from './PreEmergentCard';
+import { preEmergentCardModel } from './preEmergentCard';
 import { seasonCardModel } from './seasonCard';
 import {
   cardLine,
@@ -286,12 +288,8 @@ export default function HomeScreen({ navigation }: Props) {
     }
     reload();
   };
-  const onSeasonRow = () => {
-    if (seasonRow === null || seasonRow.kind === 'recap') return;
-    if (seasonRow.kind === 'ask') void askForReminder();
-    else if (seasonRow.kind === 'open') navigation.navigate('Mow');
-    else navigation.navigate('Profile', { openLocation: true });
-  };
+  // Only the no-zone row is still a row; the card carries the other states.
+  const onSeasonRow = () => navigation.navigate('Profile', { openLocation: true });
 
   // The Monthly Yard Report card: the 1st to the 10th, until dismissed, never
   // while a mow is running (D-120).
@@ -316,6 +314,18 @@ export default function HomeScreen({ navigation }: Props) {
 
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const season = seasonCardModel(mows, now);
+  // The Pre-emergent card replaces the season row's set, ask and open states
+  // (D-131); the no-zone row stays a row, and the recap row shows beside the card.
+  const preEmergent = mowInProgress
+    ? null
+    : preEmergentCardModel({
+        now,
+        zone: property.hardinessZone,
+        hasOpener: seasonOpener(mows, now) !== null,
+        permission: reminder.permission,
+        askedYear: reminder.askedYear,
+      });
+  const showRecapRow = recap !== null && seasonRow?.kind !== 'noZone';
 
   return (
     <>
@@ -375,6 +385,14 @@ export default function HomeScreen({ navigation }: Props) {
           />
         )}
 
+        {preEmergent !== null && (
+          <PreEmergentCard
+            model={preEmergent}
+            onOpenMow={() => navigation.navigate('Mow')}
+            onRemind={() => void askForReminder()}
+          />
+        )}
+
         {homeStatus !== 'inProgress' && mows.some((m) => isMowJob(m)) && (
           <GrassGrowthCard
             model={growthCardModel({
@@ -410,7 +428,7 @@ export default function HomeScreen({ navigation }: Props) {
           </Pressable>
         )}
 
-        {seasonRow?.kind === 'recap' && recap !== null && (
+        {showRecapRow && recap !== null && (
           <Card style={styles.seasonCard}>
             <ListRow
               title={`Your ${recap.year} season`}
@@ -419,7 +437,7 @@ export default function HomeScreen({ navigation }: Props) {
             />
           </Card>
         )}
-        {seasonRow !== null && seasonRow.kind !== 'recap' && (
+        {seasonRow?.kind === 'noZone' && (
           <Card style={styles.seasonCard}>
             <ListRow title={seasonRow.title} subtitle={seasonRow.subtitle} onPress={onSeasonRow} />
           </Card>

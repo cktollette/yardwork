@@ -624,18 +624,27 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
   const request = expoReminderService.requestPermission as jest.Mock;
   const schedule = expoReminderService.schedule as jest.Mock;
 
-  it('before the window, with a zone and no answer yet, asks from a tap and schedules Mar 1 9 AM', async () => {
+  const card = (t: ReactTestRenderer) =>
+    t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'pre-emergent-card');
+
+  it('before the window: the card counts the days, asks from Remind me, and schedules Mar 1 9 AM', async () => {
     at(JAN_15);
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY, job: 'leaf_cleanup' })]);
     const t = await renderHome();
-    expect(text(t)).toContain('Pre-emergent reminder');
-    expect(text(t)).toContain("Get a heads-up when Zone 8a's window opens");
+    expect(card(t)).toHaveLength(1);
+    expect(text(t)).toContain('Pre-emergent window');
+    expect(text(t)).toContain('"45"'); // Jan 15 to Mar 1
+    expect(text(t)).toContain('"days"');
+    expect(text(t)).toContain('Zone 8a');
+    expect(text(t)).toContain('Opens Mar 1');
+    expect(text(t)).toContain('Mar 1 - 25');
+    expect(text(t)).not.toContain('Pre-emergent reminder'); // the old row is gone
     // Never asked on launch.
     expect(request).not.toHaveBeenCalled();
     request.mockResolvedValue('granted');
     permission.mockResolvedValue('granted');
-    await pressText(t, 'Pre-emergent reminder');
+    await pressText(t, 'Remind me');
     await act(async () => {});
     expect(request).toHaveBeenCalledTimes(1);
     expect(writeAskedYear).toHaveBeenCalledWith(2027);
@@ -643,20 +652,18 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
       MAR_1_9AM,
       expect.objectContaining({ title: 'Pre-emergent window is open' }),
     );
-    expect(text(t)).toContain('Pre-emergent reminder set');
-    expect(text(t)).toContain('Mar 1 - Zone 8a');
+    expect(text(t)).toContain('Reminder set');
+    expect(text(t)).not.toContain('"Remind me"');
   });
 
-  it('a set reminder opens the location sheet to change the zone', async () => {
+  it('a set reminder says so on the card and keeps the schedule in line', async () => {
     at(JAN_15);
     permission.mockResolvedValue('granted');
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
     const t = await renderHome();
-    // Every load keeps the scheduled reminder in line.
     expect(schedule).toHaveBeenCalledWith(MAR_1_9AM, expect.anything());
-    await pressText(t, 'Pre-emergent reminder set');
-    expect(text(t)).toContain('PROFILE openLocation=true');
+    expect(text(t)).toContain('Reminder set');
   });
 
   it('with no zone, asks for one in January and February', async () => {
@@ -668,25 +675,32 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
     expect(text(t)).toContain('PROFILE openLocation=true');
   });
 
-  it('a denied permission shows no reminder row, and a past answer this year neither', async () => {
+  it('a denied permission or a past answer this year: the card, with no reminder line', async () => {
     at(JAN_15);
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
     permission.mockResolvedValue('denied');
-    expect(text(await renderHome())).not.toContain('Pre-emergent');
+    let t = await renderHome();
+    expect(card(t)).toHaveLength(1);
+    expect(text(t)).not.toContain('Remind me');
+    expect(text(t)).not.toContain('Reminder set');
     permission.mockResolvedValue('undetermined');
     (readAskedYear as jest.Mock).mockResolvedValue(2027);
-    expect(text(await renderHome())).not.toContain('Pre-emergent');
+    t = await renderHome();
+    expect(text(t)).not.toContain('Remind me');
   });
 
-  it('once the window opens, the row says so and switches to the Mow tab', async () => {
+  it('once the window opens: Open now, the close date, and the card opens the Mow tab', async () => {
     at(MAR_5);
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: MAR_5 - DAY })]);
     const t = await renderHome();
-    expect(text(t)).toContain('Pre-emergent window is open');
-    expect(text(t)).toContain('Zone 8a - Mar 1 to Mar 25');
-    await pressText(t, 'Pre-emergent window is open');
+    expect(text(t)).toContain('Open now');
+    expect(text(t)).toContain('Closes Mar 25');
+    const press = t.root.findAll(
+      (n) => n.props.accessibilityHint === 'Opens the Mow tab' && typeof n.props.onPress === 'function',
+    )[0];
+    await act(async () => press.props.onPress());
     expect(text(t)).toContain('MOW_TAB_SCREEN');
   });
 
@@ -694,7 +708,9 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
     at(MAR_5);
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: MAR_5 - DAY, job: 'pre_emergent' })]);
-    expect(text(await renderHome())).not.toContain('Pre-emergent window is open');
+    const t = await renderHome();
+    expect(card(t)).toHaveLength(0);
+    expect(text(t)).not.toContain('Open now');
   });
 
   it('is not shown while a mow is in progress', async () => {
@@ -702,15 +718,27 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
     setTimer(start(JAN_15 - 60_000));
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: JAN_15 - DAY })]);
-    expect(text(await renderHome())).not.toContain('Pre-emergent reminder');
+    const t = await renderHome();
+    expect(card(t)).toHaveLength(0);
+    expect(text(t)).not.toContain('Pre-emergent reminder');
   });
 
-  it('in December the recap keeps the row', async () => {
+  it('in December: next year\'s card and the recap row, both', async () => {
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
     const t = await renderHome();
     expect(text(t)).toContain('Your 2026 season');
-    expect(text(t)).not.toContain('Pre-emergent reminder');
+    expect(card(t)).toHaveLength(1);
+    expect(text(t)).toContain('Opens Mar 1');
+  });
+
+  it('in January with a zone, the recap row shows beside the card', async () => {
+    at(JAN_15);
+    getProperty.mockResolvedValue(ZONED);
+    listMows.mockResolvedValue([makeMow({ startedAt: new Date(2026, 9, 1).getTime() })]);
+    const t = await renderHome();
+    expect(card(t)).toHaveLength(1);
+    expect(text(t)).toContain('Your 2026 season');
   });
 });
 

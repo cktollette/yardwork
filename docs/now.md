@@ -200,10 +200,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    All three merged by Friday 2027-01-08, so Kent can check the 2027-01-09 build on a phone and there
    is one more weekly build before the freeze. The map PR is the one to drop if it stutters.
    RISKY UI CHANGE. Listing screenshots and `site/shot-*.png` need a refresh after it.
-   Progress: PR 1 split in two to fit a run. 1a SHIPPED 2026-12-27 (font, `DisplayText`, tokens,
-   Home card style, Season card, Yard Report card restyle, `ALL TIME` off Home). Next: 1b, the
-   Pre-emergent card (replaces the season row's set/ask/open states) and the grass growth card's
-   new layout with the curve. Then PR 2 (heroes), then PR 3 (map).
+   Progress: PR 1 split to fit a run each. 1a SHIPPED 2026-12-27 (font, `DisplayText`, tokens,
+   Home card style, Season card, Yard Report card restyle, `ALL TIME` off Home). 1b SHIPPED
+   2026-12-27 (the Pre-emergent card). Next: 1c, the grass growth card's new layout with the
+   curve. Then PR 2 (heroes), then PR 3 (map).
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
@@ -226,6 +226,12 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Bold Home, part 1b (D-131, item 26). RISKY UI CHANGE: the Pre-emergent card replaces the
+  pre-emergent reminder row. From Dec 1 it shows next year's window: days to go (slanted
+  number), the zone and `Opens Mar 1`, a track from Dec 1 to the close date, and `Remind me` (the
+  same once-a-year ask) or `Reminder set`. In the window it reads `Open now` and opens the Mow
+  tab. With a zone set it is on Home today; the season recap row stays under it. The no-zone row
+  is unchanged. Types and unit tests only.
 - Bold Home, part 1a (D-131, item 26). RISKY UI CHANGE, look at it first: the slanted display
   face (`KlippaDisplay`) now loads at launch; if it failed you would see a heavy system italic
   instead. On Home: `ALL TIME` is gone (Statistics has it under `LIFETIME`; with no lawn the
