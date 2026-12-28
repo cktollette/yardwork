@@ -918,7 +918,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 4. Launch (D-122): "beta" is out of `privacy.html` and `trust.html` (2026-12-28, effective date
    Dec 28; the Open-Meteo lines say the request may carry our key, true before and after App
-   track item 18 switches to the paid endpoint). The support page is live as
+   track item 18 switches to the paid endpoint; that PR can change "may carry" to "also carries" on
+   both pages). The support page is live as
    `site/support.html` (2026-12-23; support URL for the listing: https://getklippa.com/support.html),
    linked from every footer. On launch day swap the TestFlight buttons on `index.html` for the App Store link.
 5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
