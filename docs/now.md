@@ -141,7 +141,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    Kent); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
    has `Privacy policy` beside `What we collect`, and a credit line under them, `Weather data
    by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) is
-   still blocked on the plan.
+   UNBLOCKED 2026-12-28: Kent bought Open-Meteo Standard and added
+   `EXPO_PUBLIC_OPEN_METEO_API_KEY` in Expo (production, Sensitive). Not yet checked that the key
+   works. Build (a) before the 2027-01-09 build, alongside item 26.
 19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
@@ -981,12 +983,6 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
   open until App Store Connect > Business shows the agreement Active, then move it to Done by Kent.
   Shown 2026-12-27.
 
-- Open-Meteo commercial plan, needed by 2027-01-09 for item 18. Standard was listed at $29 a month
-  (inside the $50 limit; confirm at https://open-meteo.com/en/pricing). Kent buys it and adds the
-  key in expo.dev > yardwork > Environment variables as `EXPO_PUBLIC_OPEN_METEO_API_KEY`,
-  production. Shown 2026-12-23.
-  2026-12-27: Kent said he will buy it shortly; not bought yet and no key in Expo. Leave this open
-  until the variable exists, then unblock item 18a. Shown 2026-12-27.
 - Privacy label: add Coarse Location. Kent said yes 2026-12-27. In App Store Connect > Klippa >
   App Privacy > Edit: under Location choose Coarse Location, then Not linked to the user, Not used
   for tracking, purpose App Functionality, and Publish. Before the 2027-01-26 submission. Move to
@@ -1003,6 +999,10 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
   `https://getklippa.com`, then HTML tag. Send the tag in chat (it is not a secret). The site track adds
   it; then Kent presses Verify. Shown 2026-12-26, shown 2026-12-27.
 
+Done by Kent: Open-Meteo Standard plan, 2026-12-28. Key stored in Expo as
+`EXPO_PUBLIC_OPEN_METEO_API_KEY` (production, Sensitive, project scope). App track item 18a is
+unblocked.
+
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`
 (Secret) and `HOG_PROJECT_ID` (Plain text). App track item 5 is unblocked.
@@ -1014,7 +1014,8 @@ updated to match before App Store submission.
 
 ## Spend this month (limit: $50 without asking)
 
-- December 2026: $0. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
+- December 2026: about $29 (Open-Meteo Standard, bought by Kent 2026-12-28, monthly; confirm the
+  exact price on the next invoice). Inside the $50 limit. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.
   2026-12-12: build 20, the smoke rebuild (run dispatched by hand), and build 21 (the source map
   check) make 10 of 15. 2026-12-13: build 22 (the late Saturday cron) makes 11 of 15. 2026-12-19: build 23 (Saturday cron) makes 12 of 15. 2026-12-26: build 24 (Saturday cron) makes 13 of 15; the smoke run that day ran about 14 minutes after a native change (expo-camera), so it likely rebuilt the smoke app too (14 of 15, unconfirmed). Plan per Kent's billing page on 2026-12-02: Expo Free, $0 a month, 15 iOS
