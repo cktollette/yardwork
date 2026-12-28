@@ -935,7 +935,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    a. Done 2026-12-27: `robots.txt`, `sitemap.xml`, a canonical link on every page, and the home
       title `Klippa - Lawn Mowing Log for iPhone` with the listing's words. Kent's Search Console tag
       is in `index.html` and verified by Kent 2026-12-28 (property https://getklippa.com); never
-      remove it.
+      remove it. Kent submitted `sitemap.xml` in Search Console 2026-12-28.
    b. First use-case page, live by 2027-01-15 so Google has time to index it before the app's
       North Texas window opens (Feb 22 in zone 8b, Mar 1 in 8a): when to put down pre-emergent in North Texas, with the window for
       every hardiness zone below it. Use the dates in `src/reminder/window.ts` so the page and
@@ -966,6 +966,14 @@ listening stats are v2.
 
 ## Needs your call
 
+- Where Klippa launches (for the 2027-01-26 submission). App Store Connect is set to all 175
+  countries. Recommend: United States only for v1. The app is built for US lawns (USDA zones,
+  Fahrenheit, US grass types), and EU distribution needs Apple's EU trader status: an app that
+  sells Pro (planned after the free launch) is a trader, and a trader's address, phone and email are shown on the EU listing. For
+  an individual account that is Kent's home address. Revisit Canada and the UK after launch; the
+  EU waits for a business address (a mailbox service would do). Change: App Store Connect >
+  Klippa > Pricing and Availability > Countries or Regions. Added 2026-12-28.
+
 Nothing open. Answered 2026-12-27: Kent said yes to adding Coarse Location to the privacy label
 (the step is under Blocked on Kent).
 
@@ -986,17 +994,16 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
   open until App Store Connect > Business shows the agreement Active, then move it to Done by Kent.
   Shown 2026-12-27.
 
-- Seller name: App Store Connect > Business shows the legal name on the developer account, which
-  is the seller name on the listing. Kent confirms it is the one he wants public. Shown 2026-12-23, shown 2026-12-27.
 - App Store submission, target 2027-01-26: attach the 2027-01-23 build, choose manual release, submit. Shown 2026-12-27.
 
 - Watch five people who have never used Klippa open it for the first time, before 2027-01-23. Say
   nothing, note the first place each one stops, and send the notes. Shown 2026-12-26, shown 2026-12-27.
 
-- Google Search Console, about 5 minutes, any time (sooner collects more data). At
-  https://search.google.com/search-console choose Add property, then URL prefix,
-  `https://getklippa.com`, then HTML tag. Send the tag in chat (it is not a secret). The site track adds
-  it; then Kent presses Verify. Shown 2026-12-26, shown 2026-12-27.
+Done by Kent: seller name, 2026-12-28. App Store Connect > Business shows Kent's own legal name
+(not a family member's), so the listing's seller is Kent. Availability there is the default, 175
+countries; see Needs your call on where to launch.
+
+Done by Kent: Search Console verified and `sitemap.xml` submitted, 2026-12-28.
 
 Done by Kent: privacy label updated and published 2026-12-28: Coarse Location added (App
 Functionality, not linked, not used for tracking) beside Device ID, Product Interaction and Crash
