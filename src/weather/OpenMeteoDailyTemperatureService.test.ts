@@ -21,6 +21,8 @@ function okBody(daily: Record<string, unknown> = {}) {
 }
 
 const originalFetch = globalThis.fetch;
+const KEY_VAR = 'EXPO_PUBLIC_OPEN_METEO_API_KEY';
+const originalKey = process.env[KEY_VAR];
 
 function mockFetch(response: unknown) {
   globalThis.fetch = jest.fn().mockResolvedValue(response) as unknown as typeof fetch;
@@ -28,11 +30,9 @@ function mockFetch(response: unknown) {
 }
 
 beforeEach(() => {
+  delete process.env[KEY_VAR];
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
-
-const KEY_VAR = 'EXPO_PUBLIC_OPEN_METEO_API_KEY';
-const originalKey = process.env[KEY_VAR];
 
 afterEach(() => {
   if (originalKey === undefined) delete process.env[KEY_VAR];
@@ -58,7 +58,6 @@ describe('OpenMeteoDailyTemperatureService', () => {
   });
 
   it('asks for local days in F, and sends only a coordinate rounded to about 1 km', async () => {
-    delete process.env[KEY_VAR];
     const fetchMock = mockFetch({ ok: true, json: async () => okBody() });
     await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33.104871, -96.795512, {
       pastDays: 10,

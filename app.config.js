@@ -28,17 +28,35 @@ function withSourceMapUpload(env = process.env) {
   return enabled ? [['posthog-react-native/expo', { skipOnConflict: true }]] : [];
 }
 
-module.exports = ({ config }) => ({
-  ...config,
-  // expo-location is added WITHOUT a config object on purpose: with no message
-  // prop the plugin leaves NSLocationWhenInUseUsageDescription to whatever
-  // ios.infoPlist in app.json already sets, keeping that key in exactly one
-  // place (same single-source-of-truth guardrail as the native identifiers).
-  plugins: [
-    ...(config.plugins ?? []),
-    '@rnmapbox/maps',
-    'expo-location',
-    ...withSourceMapUpload(),
-  ],
-});
+// PAID WEATHER KEY (item 18a): a store build without EXPO_PUBLIC_OPEN_METEO_API_KEY
+// would quietly use Open-Meteo's free, non-commercial host. Fail that build on
+// the EAS worker (EAS_BUILD is set there, with the environment's variables), not
+// at runtime: preview, development and smoke builds never have the key.
+function assertOpenMeteoKey(env = process.env) {
+  const storeBuild = env.EAS_BUILD === 'true' && env.EAS_BUILD_PROFILE === 'production';
+  if (storeBuild && !(env.EXPO_PUBLIC_OPEN_METEO_API_KEY ?? '').trim()) {
+    throw new Error(
+      'EXPO_PUBLIC_OPEN_METEO_API_KEY is not set for this production build. ' +
+        'Add it in expo.dev > Environment variables (production).',
+    );
+  }
+}
+
+module.exports = ({ config }) => {
+  assertOpenMeteoKey();
+  return {
+    ...config,
+    // expo-location is added WITHOUT a config object on purpose: with no message
+    // prop the plugin leaves NSLocationWhenInUseUsageDescription to whatever
+    // ios.infoPlist in app.json already sets, keeping that key in exactly one
+    // place (same single-source-of-truth guardrail as the native identifiers).
+    plugins: [
+      ...(config.plugins ?? []),
+      '@rnmapbox/maps',
+      'expo-location',
+      ...withSourceMapUpload(),
+    ],
+  };
+};
 module.exports.withSourceMapUpload = withSourceMapUpload;
+module.exports.assertOpenMeteoKey = assertOpenMeteoKey;

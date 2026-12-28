@@ -137,13 +137,13 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
 17. Launch blocker, iPhone only: SHIPPED 2026-12-24 (`ios.supportsTablet` is false; native, rides
    the next Saturday build, which is a full native build anyway).
 18. Launch blocker, weather and privacy. (a) Move Open-Meteo to its commercial endpoint
-   (`customer-api.open-meteo.com` with an `apikey`) once Kent has bought the plan (Blocked on
-   Kent); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
+   (`customer-api.open-meteo.com` with an `apikey`); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
    has `Privacy policy` beside `What we collect`, and a credit line under them, `Weather data
    by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) SHIPPED
    2026-12-28 (see Merged since build 24): with `EXPO_PUBLIC_OPEN_METEO_API_KEY` set (EAS
    production, Kent 2026-12-28) daily temperatures come from `customer-api.open-meteo.com`;
-   without it, the free host. First real check of the key: the 2027-01-02 build's Grass growth
+   without it, the free host, and a production EAS build without the key fails (app.config.js).
+   First real check of the key: the 2027-01-02 build's Grass growth
    card.
 19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how

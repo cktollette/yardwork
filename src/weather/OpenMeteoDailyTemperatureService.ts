@@ -123,7 +123,7 @@ export class OpenMeteoDailyTemperatureService implements DailyTemperatureService
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      // Read here, not at load: Expo inlines this literal at build time.
+      // Expo inlines this literal at build time; reading it per call lets tests set it.
       const { base, keyParam } = openMeteoEndpoint(process.env.EXPO_PUBLIC_OPEN_METEO_API_KEY);
       if (keyParam === '' && !warnedFree) {
         warnedFree = true;
