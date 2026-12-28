@@ -933,8 +933,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
    comes first:
    a. Done 2026-12-27: `robots.txt`, `sitemap.xml`, a canonical link on every page, and the home
-      title `Klippa - Lawn Mowing Log for iPhone` with the listing's words. Still open: add Kent's
-      Search Console tag when he sends it, and never remove it.
+      title `Klippa - Lawn Mowing Log for iPhone` with the listing's words. Kent's Search Console tag
+      is in `index.html` (2026-12-28); never remove it.
    b. First use-case page, live by 2027-01-15 so Google has time to index it before the app's
       North Texas window opens (Feb 22 in zone 8b, Mar 1 in 8a): when to put down pre-emergent in North Texas, with the window for
       every hardiness zone below it. Use the dates in `src/reminder/window.ts` so the page and
