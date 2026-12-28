@@ -1,6 +1,7 @@
 # First-run flow spec
 
-Status: ready to build (design track, 2026-12-26), for App track item 23 (Track, v1, M). Kent
+Status: built (#185; spec 2026-12-26), as built: after `Log your last mow` saves, the flow lands
+on the Log tab (showing the new mow) instead of Home. For App track item 23 (Track, v1, M). Kent
 approved the flow 2026-12-26 for v1, and it must merge before the 2027-01-16 freeze. Part of
 the redesign spec (`docs/design/redesign.md`): its tokens, components, and rules apply. No new
 tokens. If the pending Home restyle (the "Make Klippa feel like Strava" thread) is approved, these

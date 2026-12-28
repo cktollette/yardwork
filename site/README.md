@@ -2,7 +2,10 @@
 
 Static tester-recruitment funnel, privacy policy (`privacy.html`), and its
 plain-language summary (`trust.html`, "Your data"), and a support page
-(`support.html`, the App Store listing's support URL) for getklippa.com. The
+(`support.html`, the App Store listing's support URL) for getklippa.com.
+Search: `robots.txt` and `sitemap.xml` sit beside the pages; every page has a canonical link
+without `.html` (Cloudflare Pages serves `/support.html` at `/support`). Add each new page to
+the sitemap. Kent's Search Console tag, once added, is never removed. The
 summary reuses the policy's wording: change both in the same PR. The
 landing page's primary call to action is the TestFlight join link for the
 beta. Deploys via Cloudflare Pages from the `site/` directory.
