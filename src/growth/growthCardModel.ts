@@ -26,10 +26,42 @@ export type GrowthCardModel = {
     | { kind: 'link'; text: string; to: 'lawn' | 'drawLawn' }
     | { kind: 'retry'; text: string }
     | null;
+  /**
+   * Bold Home (D-131): the due answer once the usual is known and the walk
+   * gave one. `word` is `Today`, `Due now`, a weekday, a date or `2+ weeks`.
+   */
+  next: { word: string; usual: string } | null;
+  /** The curve under `next`; null for `2+ weeks`. */
+  curve: GrowthCurve | null;
+  /** Dormant: the card reads `Dormant` and the count, no curve. */
+  dormant: boolean;
+  /** `Updated Dec 5` when these are cached values after a failed fetch. */
+  updated: string | null;
+};
+
+/** Cumulative growing days since the last mow, today, and the forecast to the due day. */
+export type GrowthCurve = {
+  /** One value per day from the start day; the forecast follows today. */
+  values: number[];
+  todayIndex: number;
+  usual: number;
+  /** `Last mow`, or the day the count starts from when the mow is older than the weather. */
+  startLabel: string;
+  /** The due day: `Today`, a short weekday, or a date. */
+  endLabel: string;
 };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const WEEKDAYS_LONG = [
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+  'Friday',
+  'Saturday',
+];
 
 /** `Dec 5` from a `YYYY-MM-DD` day key. */
 export function formatDayKey(day: string): string {
@@ -37,9 +69,9 @@ export function formatDayKey(day: string): string {
   return `${MONTHS[m - 1]} ${d}`;
 }
 
-function weekdayOf(day: string): string {
+function weekdayOf(day: string, names: readonly string[] = WEEKDAYS): string {
   const [y, m, d] = day.split('-').map(Number);
-  return WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return names[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
 }
 
 const oneDecimal = (n: number) => n.toFixed(1);
@@ -56,7 +88,17 @@ export function growthCardModel(input: {
   now: number;
 }): GrowthCardModel {
   const { weather, zones, mows, now } = input;
-  const empty: GrowthCardModel = { since: null, count: null, countMuted: false, meter: null, status: null };
+  const empty: GrowthCardModel = {
+    since: null,
+    count: null,
+    countMuted: false,
+    meter: null,
+    status: null,
+    next: null,
+    curve: null,
+    dormant: false,
+    updated: null,
+  };
   const lastMow = mows
     .filter((m) => isMowJob(m) && Number.isFinite(m.startedAt))
     .reduce<GrowthMow | null>((a, m) => (a === null || m.startedAt > a.startedAt ? m : a), null);
@@ -93,6 +135,10 @@ export function growthCardModel(input: {
     countMuted: false,
     meter: null,
     status: null,
+    next: null,
+    curve: null,
+    dormant: result.dormant,
+    updated: null,
   };
   if (result.dormant) {
     model.status = {
@@ -112,6 +158,28 @@ export function growthCardModel(input: {
     const usual = result.usual;
     model.meter = { kind: 'bar', fraction: Math.min(1, result.growingDays / usual) };
     const due = result.due;
+    const usualText = oneDecimal(usual);
+    const curve = (endLabel: string): GrowthCurve => ({
+      values: [...result.series, ...result.forecast],
+      todayIndex: result.series.length - 1,
+      usual,
+      startLabel:
+        result.countingSince !== null ? formatDayKey(result.countingSince) : 'Last mow',
+      endLabel,
+    });
+    if (due?.kind === 'today' || due?.kind === 'now') {
+      model.next = { word: due.kind === 'today' ? 'Today' : 'Due now', usual: usualText };
+      model.curve = curve('Today');
+    } else if (due?.kind === 'on') {
+      const ahead = daysBetween(localDayKey(now), due.date);
+      model.next = {
+        word: ahead <= 6 ? weekdayOf(due.date, WEEKDAYS_LONG) : formatDayKey(due.date),
+        usual: usualText,
+      };
+      model.curve = curve(ahead <= 6 ? weekdayOf(due.date) : formatDayKey(due.date));
+    } else if (due?.kind === 'beyond') {
+      model.next = { word: '2+ weeks', usual: usualText };
+    }
     if (due?.kind === 'today') model.status = { kind: 'text', text: 'Due today', tone: 'primary' };
     else if (due?.kind === 'now') {
       model.status = {
@@ -134,6 +202,7 @@ export function growthCardModel(input: {
   if (weather.failed) {
     // Cached values after a failed fetch always say when they are from.
     const updated = `updated ${formatDayKey(localDayKey(weather.cache.fetchedAt))}`;
+    model.updated = `Updated ${formatDayKey(localDayKey(weather.cache.fetchedAt))}`;
     model.status =
       model.status?.kind === 'text'
         ? { ...model.status, text: `${model.status.text} - ${updated}` }

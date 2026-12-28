@@ -93,6 +93,17 @@ export type GrowthResult =
        * 15 days without reaching the usual (no honest answer to give).
        */
       due: Due | null;
+      /**
+       * The count day by day for the curve: 0 on the day it starts from (the
+       * last mow, or the day before `countingSince`), then the running total
+       * through today. Its last value is `growingDays`.
+       */
+      series: number[];
+      /**
+       * The running total on the forecast days walked for `due` (to the due day
+       * for `on`, all 15 for `beyond`); empty otherwise.
+       */
+      forecast: number[];
     };
 
 /** Growth potential for one day, 0 to 1, from its high and low in F. */
@@ -225,6 +236,27 @@ export function usualFromMowDays(
   };
 }
 
+/**
+ * The running total of growth potential after `fromDay` through `toDay`, one
+ * value per day starting with 0 on `fromDay`, or null when a day is missing.
+ * Adds in the same order as `sumGrowth`, so the last value equals its total.
+ */
+export function cumulativeGrowth(
+  gp: ReadonlyMap<string, number>,
+  fromDay: string,
+  toDay: string,
+): number[] | null {
+  const out = [0];
+  let total = 0;
+  for (let day = addDays(fromDay, 1); day <= toDay; day = addDays(day, 1)) {
+    const value = gp.get(day);
+    if (value === undefined) return null;
+    total += value;
+    out.push(total);
+  }
+  return out;
+}
+
 /** Local days of mow-job sessions started at or before `asOf`, newest first. */
 export function mowDaysAsOf(mows: readonly GrowthMow[], asOf: number): string[] {
   return mowDays(mows.filter((m) => m.startedAt <= asOf));
@@ -262,6 +294,12 @@ export function computeGrowth(input: {
     }
   }
   if (growingDays === null) return { kind: 'noData' };
+  const seriesFrom = countingSince !== null ? addDays(countingSince, -1) : lastMowDay;
+  const series =
+    lastMowDay >= today && countingSince === null
+      ? [0]
+      : (cumulativeGrowth(gp, seriesFrom, today) ?? [growingDays]);
+  const forecast: number[] = [];
 
   // Dormant: the last 7 days, today included, all known and summing under 0.7.
   const dormantSum = sumGrowth(gp, addDays(today, -DORMANT_WINDOW_DAYS), today);
@@ -285,12 +323,15 @@ export function computeGrowth(input: {
         const value = gp.get(day);
         if (value === undefined) break;
         total += value;
+        forecast.push(total);
         if (total >= usual) {
           due = { kind: 'on', date: day };
           break;
         }
         if (n === MAX_FORECAST_DAYS_AHEAD) due = { kind: 'beyond' };
       }
+      // A walk that ran out of forecast leaves no due line, and no forecast curve.
+      if (due === null) forecast.length = 0;
     }
   }
 
@@ -304,5 +345,7 @@ export function computeGrowth(input: {
     qualifyingIntervals,
     usual,
     due,
+    series,
+    forecast,
   };
 }

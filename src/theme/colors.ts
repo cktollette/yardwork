@@ -41,5 +41,6 @@ export const colors = {
   seasonBarAlt: '#4F9270',   // even bars on the season card
   seasonBarLatest: '#BFE36A', // the latest mow's bar on the season card, and nothing else
   growthArea: '#DCE9E1',     // the area under the grass growth curve
+  growthUsual: '#8B888F',    // the dashed usual line on the grass growth curve
   heroScrim: 'rgb(12, 28, 18)', // the scrim over a Home hero picture (opacity per stop)
 } as const;

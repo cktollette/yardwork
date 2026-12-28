@@ -202,8 +202,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    RISKY UI CHANGE. Listing screenshots and `site/shot-*.png` need a refresh after it.
    Progress: PR 1 split to fit a run each. 1a SHIPPED 2026-12-27 (font, `DisplayText`, tokens,
    Home card style, Season card, Yard Report card restyle, `ALL TIME` off Home). 1b SHIPPED
-   2026-12-27 (the Pre-emergent card). Next: 1c, the grass growth card's new layout with the
-   curve. Then PR 2 (heroes), then PR 3 (map).
+   2026-12-27 (the Pre-emergent card). 1c SHIPPED 2026-12-28 (Grass growth card: `Next mow`, the
+   day, your usual and the curve; `Dormant`; other states keep their strings; `2+ weeks` when the
+   15-day forecast never reaches the usual). Next: PR 2 (photo and plain heroes), then PR 3 (map).
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
@@ -226,6 +227,12 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Bold Home, part 1c (D-131, item 26). RISKY UI CHANGE: the Grass growth card's new layout. Once
+  your usual is known it reads `Next mow`, the day in the slanted face (`Thursday`, `Today`,
+  `Due now`), your usual on the right, and a curve of growing days since the last mow (solid to
+  today, dotted forecast, a dot where it meets the dashed usual). The curve is drawn with SVG: check
+  it is not clipped and the dots line up. Dormant reads `Dormant` and the count. Learning, loading
+  and the links keep today's strings. Types and unit tests only.
 - Bold Home, part 1b (D-131, item 26). RISKY UI CHANGE: the Pre-emergent card replaces the
   pre-emergent reminder row. From Dec 1 it shows next year's window: days to go (slanted
   number), the zone and `Opens Mar 1`, a track from Dec 1 to the close date, and `Remind me` (the

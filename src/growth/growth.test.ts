@@ -425,3 +425,50 @@ describe('neededPastDays', () => {
     expect(neededPastDays([{ startedAt: NOW - 10 * DAY_MS }], NOW)).toBe(9);
   });
 });
+
+describe('computeGrowth - the daily series for the curve (D-131)', () => {
+  const run = (days: DailyTemperature[], mows: GrowthMow[]) =>
+    computeGrowth({ days, zones: COOL_LAWN, mows, now: NOW });
+
+  it('runs from 0 on the last mow to today, ending at growingDays, then the forecast to due', () => {
+    const r = run(flatDays(F_AT_OPT.cool), [2, 6, 10, 14].map((n) => mowDaysAgo(n)));
+    if (r.kind !== 'ready') throw new Error(r.kind);
+    expect(r.series).toEqual([0, 1, 2]);
+    expect(r.series.at(-1)).toBe(r.growingDays);
+    expect(r.due).toEqual({ kind: 'on', date: '2026-07-17' });
+    expect(r.forecast).toEqual([3, 4]);
+  });
+
+  it('mowed today: one point, no forecast past due', () => {
+    const r = run(flatDays(F_AT_OPT.cool), [0, 4, 8, 12].map((n) => mowDaysAgo(n)));
+    if (r.kind !== 'ready') throw new Error(r.kind);
+    expect(r.series).toEqual([0]);
+    expect(r.forecast).toHaveLength(4);
+  });
+
+  it('due now keeps no forecast; dormant keeps no forecast', () => {
+    const now = run(flatDays(F_AT_OPT.cool), [6, 10, 14, 18].map((n) => mowDaysAgo(n)));
+    if (now.kind !== 'ready') throw new Error(now.kind);
+    expect(now.due).toMatchObject({ kind: 'now' });
+    expect(now.series).toHaveLength(7);
+    expect(now.forecast).toEqual([]);
+    const cold = run(flatDays(FROZEN), [3, 7, 11].map((n) => mowDaysAgo(n)));
+    if (cold.kind !== 'ready') throw new Error(cold.kind);
+    expect(cold.forecast).toEqual([]);
+  });
+
+  it('a mow older than the weather starts the series the day before the oldest day', () => {
+    const r = run(flatDays(F_AT_OPT.cool, 10), [mowDaysAgo(120)]);
+    if (r.kind !== 'ready') throw new Error(r.kind);
+    expect(r.countingSince).toBe(addDays(TODAY, -10));
+    expect(r.series).toHaveLength(12);
+    expect(r.series.at(-1)).toBe(r.growingDays);
+  });
+
+  it('a forecast that runs out before the usual leaves no forecast', () => {
+    const r = run(flatDays(F_AT_OPT.cool, 92, 1), [1, 5, 9, 13].map((n) => mowDaysAgo(n)));
+    if (r.kind !== 'ready') throw new Error(r.kind);
+    expect(r.due).toBeNull();
+    expect(r.forecast).toEqual([]);
+  });
+});
