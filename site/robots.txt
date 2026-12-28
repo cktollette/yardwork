@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://getklippa.com/sitemap.xml
