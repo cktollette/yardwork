@@ -8,17 +8,28 @@ import { coarseCoordinate } from './coarseCoordinate';
 /**
  * Open-Meteo-backed DailyTemperatureService.
  *
- * The ONLY place Open-Meteo's request and response shape appear. No API key.
- * The free tier is non-commercial (its terms name evaluation and prototyping
- * as free use), so it carries TestFlight; a paid plan is needed before an App
- * Store launch (docs/now.md, App track item 11); the paid plan uses another
- * host (`customer-api.open-meteo.com`) and an `apikey` parameter, so the
- * endpoint and key handling change then. Every failure collapses to
- * `null`, and the coordinate is rounded to about 1 km before it is sent, as
- * for current weather (#94).
+ * The ONLY place Open-Meteo's request and response shape appear. With the
+ * commercial key (`EXPO_PUBLIC_OPEN_METEO_API_KEY`, set in the EAS production
+ * environment since 2026-12-28) requests go to the paid host with an `apikey`
+ * parameter; without it (local development, tests) they go to the free,
+ * non-commercial host (item 18a). The key is never logged. Every failure
+ * collapses to `null`, and the coordinate is rounded to about 1 km before it
+ * is sent, as for current weather (#94).
  */
 
-const ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
+const FREE_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
+const PAID_ENDPOINT = 'https://customer-api.open-meteo.com/v1/forecast';
+
+/**
+ * The forecast URL's base and key parameter: the paid host when a key is set,
+ * the free host otherwise. A blank key counts as none.
+ */
+export function openMeteoEndpoint(apiKey: string | undefined): { base: string; keyParam: string } {
+  const key = typeof apiKey === 'string' ? apiKey.trim() : '';
+  return key === ''
+    ? { base: FREE_ENDPOINT, keyParam: '' }
+    : { base: PAID_ENDPOINT, keyParam: `&apikey=${encodeURIComponent(key)}` };
+}
 
 /** Open-Meteo's limits for the forecast endpoint. */
 export const MAX_PAST_DAYS = 92;
@@ -28,6 +39,9 @@ export const MAX_FORECAST_DAYS = 16;
 const TIMEOUT_MS = 5000;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/** The free-host warning shows once per launch, not on every request. */
+let warnedFree = false;
 
 /** Dev-only diagnostic for the silent null paths. No-op in production. */
 function warn(message: string): void {
@@ -109,15 +123,22 @@ export class OpenMeteoDailyTemperatureService implements DailyTemperatureService
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
+      // Expo inlines this literal at build time; reading it per call lets tests set it.
+      const { base, keyParam } = openMeteoEndpoint(process.env.EXPO_PUBLIC_OPEN_METEO_API_KEY);
+      if (keyParam === '' && !warnedFree) {
+        warnedFree = true;
+        warn('no EXPO_PUBLIC_OPEN_METEO_API_KEY set: using the free, non-commercial host');
+      }
       // timezone=auto: days are the lawn's local calendar days, not GMT ones.
       const url =
-        `${ENDPOINT}?latitude=${coarseCoordinate(lat)}&longitude=${coarseCoordinate(lon)}` +
+        `${base}?latitude=${coarseCoordinate(lat)}&longitude=${coarseCoordinate(lon)}` +
         '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum' +
         '&temperature_unit=fahrenheit&precipitation_unit=inch' +
-        `&timezone=auto&past_days=${pastDays}&forecast_days=${forecastDays}`;
+        `&timezone=auto&past_days=${pastDays}&forecast_days=${forecastDays}${keyParam}`;
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) {
-        warn(`skip: non-200 response (${res.status})`);
+        // 400/401 on the paid host usually means a bad or lapsed key.
+        warn(`skip: non-200 response (${res.status})${keyParam ? ' from the paid host' : ''}`);
         return null;
       }
       const parsed = parseDailyTemperatures(await res.json());
