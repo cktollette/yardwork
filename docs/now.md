@@ -140,10 +140,11 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    (`customer-api.open-meteo.com` with an `apikey`) once Kent has bought the plan (Blocked on
    Kent); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
    has `Privacy policy` beside `What we collect`, and a credit line under them, `Weather data
-   by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) is
-   UNBLOCKED 2026-12-28: Kent bought Open-Meteo Standard and added
-   `EXPO_PUBLIC_OPEN_METEO_API_KEY` in Expo (production, Sensitive). Not yet checked that the key
-   works. Build (a) before the 2027-01-09 build, alongside item 26.
+   by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) SHIPPED
+   2026-12-28 (see Merged since build 24): with `EXPO_PUBLIC_OPEN_METEO_API_KEY` set (EAS
+   production, Kent 2026-12-28) daily temperatures come from `customer-api.open-meteo.com`;
+   without it, the free host. First real check of the key: the 2027-01-02 build's Grass growth
+   card.
 19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
@@ -229,6 +230,10 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Paid weather (item 18a). The Grass growth card and the Yard Report now get daily temperatures
+  from Open-Meteo's paid host with Kent's key. If the card in this build says `Could not load the
+  weather.` where it loaded before, the key is wrong or not in the build. Never fetched from here
+  with the real key (it is Sensitive on EAS); unit tests only.
 - Bold Home, part 1c (D-131, item 26). RISKY UI CHANGE: the Grass growth card's new layout. Once
   your usual is known it reads `Next mow`, the day in the slanted face (`Thursday`, `Today`,
   `Due now`), your usual on the right, and a curve of growing days since the last mow (solid to

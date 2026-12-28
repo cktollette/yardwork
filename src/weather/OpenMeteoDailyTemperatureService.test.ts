@@ -2,6 +2,7 @@ import {
   MAX_FORECAST_DAYS,
   MAX_PAST_DAYS,
   OpenMeteoDailyTemperatureService,
+  openMeteoEndpoint,
   parseDailyTemperatures,
 } from './OpenMeteoDailyTemperatureService';
 
@@ -30,7 +31,12 @@ beforeEach(() => {
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
+const KEY_VAR = 'EXPO_PUBLIC_OPEN_METEO_API_KEY';
+const originalKey = process.env[KEY_VAR];
+
 afterEach(() => {
+  if (originalKey === undefined) delete process.env[KEY_VAR];
+  else process.env[KEY_VAR] = originalKey;
   globalThis.fetch = originalFetch;
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -52,6 +58,7 @@ describe('OpenMeteoDailyTemperatureService', () => {
   });
 
   it('asks for local days in F, and sends only a coordinate rounded to about 1 km', async () => {
+    delete process.env[KEY_VAR];
     const fetchMock = mockFetch({ ok: true, json: async () => okBody() });
     await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33.104871, -96.795512, {
       pastDays: 10,
@@ -171,6 +178,38 @@ describe('OpenMeteoDailyTemperatureService', () => {
     jest.advanceTimersByTime(5000);
     expect(await pending).toBeNull();
     expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('timed out'));
+  });
+});
+
+describe('the commercial plan (item 18a)', () => {
+  it('with the key set, asks the paid host and sends the key, and never logs it', async () => {
+    process.env[KEY_VAR] = 'test-key-123';
+    const fetchMock = mockFetch({ ok: false, status: 401, json: async () => ({}) });
+    const days = await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33.1, -96.8, {
+      pastDays: 3,
+      forecastDays: 3,
+    });
+    const url = fetchMock.mock.calls[0][0] as string;
+    expect(url.startsWith('https://customer-api.open-meteo.com/v1/forecast?')).toBe(true);
+    expect(url.endsWith('&apikey=test-key-123')).toBe(true);
+    expect(url).toContain('latitude=33.10&');
+    // A bad key is a failed read (the card offers Try again), and the log names the host, not the key.
+    expect(days).toBeNull();
+    const logged = (console.warn as jest.Mock).mock.calls.flat().join(' ');
+    expect(logged).toContain('401');
+    expect(logged).not.toContain('test-key-123');
+  });
+
+  it('picks the endpoint from the key; a blank key is none', () => {
+    expect(openMeteoEndpoint(undefined)).toEqual({
+      base: 'https://api.open-meteo.com/v1/forecast',
+      keyParam: '',
+    });
+    expect(openMeteoEndpoint('  ')).toEqual(openMeteoEndpoint(undefined));
+    expect(openMeteoEndpoint(' a b&c ')).toEqual({
+      base: 'https://customer-api.open-meteo.com/v1/forecast',
+      keyParam: '&apikey=a%20b%26c',
+    });
   });
 });
 
