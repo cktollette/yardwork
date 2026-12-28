@@ -147,3 +147,15 @@ location from the phone for each request and their own policies allow logging. T
 reading is to add **Coarse Location**: not linked to the user, not used for tracking, purpose
 App Functionality. Kent said yes on 2026-12-27 and published it on 2026-12-28. The label now reads
 Coarse Location, Device ID, Product Interaction, Crash Data. Search History stays off.
+
+## Where it launches (2026-12-28)
+
+The seller is Kent's own legal name (App Store Connect > Business). Availability is still the
+default, 175 countries. Recommended (Needs your call in `docs/now.md`): United States only for v1.
+The app speaks US lawn care (USDA zones, F, US grass types). EU distribution needs a trader status
+declaration under the Digital Services Act; an app that sells a subscription (Pro, after the free
+launch) is a trader, and a
+trader's address, phone and email appear on the EU product page, which for an individual account
+is a home address. Declaring non-trader while selling Pro would not be accurate. Add the EU only
+with a business address.
+
