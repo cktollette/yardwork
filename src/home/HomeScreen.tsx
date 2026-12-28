@@ -289,6 +289,7 @@ export default function HomeScreen({ navigation }: Props) {
     reload();
   };
   // Only the no-zone row is still a row; the card carries the other states.
+  // chooseSeasonRow still builds ask/set/open: Home reads only noZone and recap.
   const onSeasonRow = () => navigation.navigate('Profile', { openLocation: true });
 
   // The Monthly Yard Report card: the 1st to the 10th, until dismissed, never

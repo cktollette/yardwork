@@ -85,6 +85,9 @@ export function preEmergentCardModel(input: PreEmergentCardInput): PreEmergentCa
   let reminder: PreEmergentCardModel['reminder'] = 'none';
   if (permission === 'granted') reminder = 'set';
   else if (
+    // As the old row: never in December (chooseSeasonRow does not ask then),
+    // so a December answer cannot spend next year's one ask.
+    !inDecember &&
     permission === 'undetermined' &&
     phase === 'before' &&
     askedYear !== d.getFullYear()

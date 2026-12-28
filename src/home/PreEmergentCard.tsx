@@ -19,8 +19,10 @@ type Props = {
  */
 export default function PreEmergentCard({ model, onOpenMow, onRemind }: Props) {
   const lead = model.days ? `${model.days.value} ${model.days.unit}` : (model.word ?? '');
-  const body = (
-    <HomeCard testID="pre-emergent-card">
+  const label = a11y(model, lead);
+  // The facts read as one element; Remind me stays its own button beside them.
+  const info = (
+    <View accessible accessibilityLabel={label}>
       <HomeCardLabel>Pre-emergent window</HomeCardLabel>
       <View style={styles.top}>
         {model.days ? (
@@ -41,43 +43,44 @@ export default function PreEmergentCard({ model, onOpenMow, onRemind }: Props) {
         <Text style={styles.trackLabel}>{model.trackStart}</Text>
         <Text style={styles.trackLabel}>{model.trackEnd}</Text>
       </View>
-      {model.reminder === 'ask' && (
-        <Pressable
-          onPress={onRemind}
-          accessibilityRole="button"
-          accessibilityLabel="Remind me"
-          accessibilityHint="Asks to send one notification when the window opens"
-          hitSlop={8}
-          style={({ pressed }) => [styles.remind, pressed && styles.pressed]}
-        >
-          <Text style={styles.remindText}>Remind me</Text>
-        </Pressable>
-      )}
       {model.reminder === 'set' && <Text style={styles.reminderSet}>Reminder set</Text>}
-    </HomeCard>
+    </View>
   );
   if (!model.opensMow) {
     return (
-      <View accessible={model.reminder !== 'ask'} accessibilityLabel={a11y(model, lead)}>
-        {body}
-      </View>
+      <HomeCard testID="pre-emergent-card">
+        {info}
+        {model.reminder === 'ask' && (
+          <Pressable
+            onPress={onRemind}
+            accessibilityRole="button"
+            accessibilityLabel="Remind me"
+            accessibilityHint="Asks to send one notification when the window opens"
+            hitSlop={8}
+            style={({ pressed }) => [styles.remind, pressed && styles.pressed]}
+          >
+            <Text style={styles.remindText}>Remind me</Text>
+          </Pressable>
+        )}
+      </HomeCard>
     );
   }
   return (
     <Pressable
       onPress={onOpenMow}
       accessibilityRole="button"
-      accessibilityLabel={a11y(model, lead)}
+      accessibilityLabel={label}
       accessibilityHint="Opens the Mow tab"
       style={({ pressed }) => pressed && styles.pressed}
     >
-      {body}
+      <HomeCard testID="pre-emergent-card">{info}</HomeCard>
     </Pressable>
   );
 }
 
 function a11y(model: PreEmergentCardModel, lead: string): string {
-  return `Pre-emergent window. ${lead}. Zone ${model.zone}, ${model.dateLine}`;
+  const reminder = model.reminder === 'set' ? '. Reminder set' : '';
+  return `Pre-emergent window. ${lead}. Zone ${model.zone}, ${model.dateLine}. Window ${model.trackEnd}${reminder}`;
 }
 
 /** `ink` up to today, `track` until the window, `primary` for the window. */
@@ -98,7 +101,7 @@ function Track({ today, opens }: { today: number; opens: number }) {
         ]}
       />
       <View style={[styles.segment, { flex: 1, backgroundColor: colors.primary }]} />
-      {today > opens && (
+      {today > opens && today < 1 && (
         <View
           testID="pre-emergent-today"
           style={[styles.today, { left: `${today * 100}%` }]}

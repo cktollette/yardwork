@@ -12,7 +12,7 @@ describe('preEmergentCardModel (D-131)', () => {
     expect(m.track.today).toBeCloseTo(0, 2);
     expect(m.trackStart).toBe('Dec 1');
     expect(m.trackEnd).toBe('Mar 1 - 25');
-    expect(m.reminder).toBe('ask');
+    expect(m.reminder).toBe('none'); // never asks in December, as the old row
     expect(m.opensMow).toBe(false);
   });
 
@@ -69,5 +69,43 @@ describe('preEmergentCardModel (D-131)', () => {
       'Opens Feb 22',
     );
     expect(windowSpan(at(2027, 1, 22), at(2027, 2, 18))).toBe('Feb 22 - Mar 18');
+  });
+});
+
+describe('preEmergentCardModel edges', () => {
+  it('Nov 30 23:59 shows nothing; Dec 1 00:00 shows', () => {
+    expect(preEmergentCardModel({ ...base, now: new Date(2026, 10, 30, 23, 59).getTime() })).toBeNull();
+    expect(preEmergentCardModel({ ...base, now: new Date(2026, 11, 1, 0, 0).getTime() })).not.toBeNull();
+  });
+
+  it('the open row end: the last grace day shows, the next midnight does not', () => {
+    const closes = new Date(2027, 2, 25);
+    const lastDay = new Date(2027, 2, 25 + 14, 23, 59).getTime();
+    const after = new Date(2027, 2, 25 + 15, 0, 0).getTime();
+    expect(closes.getMonth()).toBe(2);
+    expect(preEmergentCardModel({ ...base, now: lastDay })).not.toBeNull();
+    expect(preEmergentCardModel({ ...base, now: after })).toBeNull();
+  });
+
+  it('counts whole days across the spring DST change', () => {
+    // Zone 7a: the count from Mar 10 crosses Mar 14, 2027.
+    const m = preEmergentCardModel({ ...base, zone: '7a', now: at(2027, 2, 10) })!;
+    const opens = m.dateLine.replace('Opens ', '');
+    const [mon, day] = opens.split(' ');
+    const opensAt = new Date(2027, ['Mar', 'Apr'].indexOf(mon) + 2, Number(day)).getTime();
+    const expected = Math.round((opensAt - new Date(2027, 2, 10).getTime()) / 86_400_000);
+    expect(m.days?.value).toBe(String(expected));
+  });
+
+  it('asks only before the window, never in the open or closed phase', () => {
+    expect(preEmergentCardModel({ ...base, now: at(2027, 0, 15) })!.reminder).toBe('ask');
+    expect(preEmergentCardModel({ ...base, now: at(2027, 2, 5) })!.reminder).toBe('none');
+    expect(preEmergentCardModel({ ...base, now: at(2027, 2, 30) })!.reminder).toBe('none');
+  });
+
+  it('mid-season track sits in proportion between Dec 1 and the close', () => {
+    const m = preEmergentCardModel({ ...base, now: at(2027, 0, 15) })!;
+    expect(m.track.today).toBeGreaterThan(0.35);
+    expect(m.track.today).toBeLessThan(m.track.opens);
   });
 });

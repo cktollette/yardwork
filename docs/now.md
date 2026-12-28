@@ -229,7 +229,7 @@ Merged since build 24:
 - Bold Home, part 1b (D-131, item 26). RISKY UI CHANGE: the Pre-emergent card replaces the
   pre-emergent reminder row. From Dec 1 it shows next year's window: days to go (slanted
   number), the zone and `Opens Mar 1`, a track from Dec 1 to the close date, and `Remind me` (the
-  same once-a-year ask) or `Reminder set`. In the window it reads `Open now` and opens the Mow
+  same once-a-year ask, from Jan 1 as before, never in December) or `Reminder set`. In the window it reads `Open now` and opens the Mow
   tab. With a zone set it is on Home today; the season recap row stays under it. The no-zone row
   is unchanged. Types and unit tests only.
 - Bold Home, part 1a (D-131, item 26). RISKY UI CHANGE, look at it first: the slanted display
