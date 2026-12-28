@@ -749,7 +749,7 @@ describe('HomeScreen - grass growth card (D-115)', () => {
   };
   const order = (t: ReactTestRenderer) => {
     const all = text(t);
-    return ['Log a past mow', 'GRASS GROWTH'].map((s) => all.indexOf(s));
+    return ['Log a past mow', 'Grass growth'].map((s) => all.indexOf(s));
   };
 
   it('sits under the button stack', async () => {
@@ -775,6 +775,21 @@ describe('HomeScreen - grass growth card (D-115)', () => {
     const t = await renderHome();
     expect(text(t)).toContain('"3.0"');
     expect(text(t)).toContain('Log 3 more mows to learn your pace');
+  });
+
+  it('with a usual, reads Next mow and the day (D-131)', async () => {
+    getProperty.mockResolvedValue(FESCUE);
+    listMows.mockResolvedValue([2, 6, 10, 14].map((n) => makeMow({ startedAt: NOW - n * DAY })));
+    const days = Array.from({ length: 30 }, (_, i) => i - 14).map((n) => ({
+      date: new Date(NOW + n * DAY).toLocaleDateString('en-CA'),
+      highF: 78,
+      lowF: 58,
+    }));
+    mockGrowthWeather = { phase: 'ready', cache: { fetchedAt: NOW, days }, failed: false };
+    const t = await renderHome();
+    expect(text(t)).toContain('Next mow');
+    expect(text(t)).toContain('4.0 growing days');
+    expect(text(t)).not.toContain('Grass growth');
   });
 
   it('with no lawn, links to lawn drawing', async () => {
@@ -810,18 +825,18 @@ describe('HomeScreen - grass growth card (D-115)', () => {
     getProperty.mockResolvedValue(FESCUE);
     listMows.mockResolvedValue([makeMow({ job: 'leaf_cleanup' })]);
     const t = await renderHome();
-    expect(text(t)).not.toContain('GRASS GROWTH');
+    expect(text(t)).not.toContain('Grass growth');
     expect(mockGrowthActive).not.toContain(true);
   });
 
   it('is not shown on the empty state or while a mow is in progress', async () => {
     getProperty.mockResolvedValue(FESCUE);
     listMows.mockResolvedValue([]);
-    expect(text(await renderHome())).not.toContain('GRASS GROWTH');
+    expect(text(await renderHome())).not.toContain('Grass growth');
 
     setTimer(start(NOW - 60_000));
     listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
-    expect(text(await renderHome())).not.toContain('GRASS GROWTH');
+    expect(text(await renderHome())).not.toContain('Grass growth');
   });
 });
 

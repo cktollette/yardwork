@@ -108,6 +108,10 @@ describe('growthCardModel - the state table', () => {
       countMuted: false,
       meter: null,
       status: { kind: 'link', text: 'Set a grass type to see grass growth', to: 'lawn' },
+      next: null,
+      curve: null,
+      dormant: false,
+      updated: null,
     });
     expect(model(ready(days()), [mowDaysAgo(1)], []).status).toEqual({
       kind: 'link',
@@ -131,6 +135,10 @@ describe('growthCardModel - the state table', () => {
       countMuted: true,
       meter: null,
       status: null,
+      next: null,
+      curve: null,
+      dormant: false,
+      updated: null,
     });
   });
 
@@ -173,4 +181,68 @@ describe('growthCardModel - the state table', () => {
     ]);
     expect(/[^\x00-\x7F]/.test(all)).toBe(false);
   });
+});
+
+describe('growthCardModel - bold Home layout (D-131)', () => {
+  it('Due later: the full weekday, your usual, and the curve to the due day', () => {
+    const m = model(ready(days()), [mowDaysAgo(2), mowDaysAgo(5), ...HISTORY]);
+    expect(m.next).toEqual({ word: 'Friday', usual: '4.0', line: '2.0 growing days since Jul 13' });
+    expect(m.curve).toEqual({
+      values: [0, 1, 2, 3, 4],
+      todayIndex: 2,
+      usual: 4,
+      startLabel: 'Last mow',
+      endLabel: 'Fri',
+    });
+    expect(m.dormant).toBe(false);
+  });
+
+  it('beyond 6 days reads the date in both places', () => {
+    const slow = 68 + 9.9 * 1.177;
+    const m = model(
+      ready(days((n) => (n > -2 ? slow : IDEAL_COOL))),
+      [mowDaysAgo(1), mowDaysAgo(5), ...HISTORY],
+    );
+    expect(m.next?.word).toBe('Jul 22');
+    expect(m.curve?.endLabel).toBe('Jul 22');
+  });
+
+  it('Today and Due now end the curve on today', () => {
+    const today = model(ready(days()), [mowDaysAgo(4), mowDaysAgo(5), ...HISTORY]);
+    expect(today.next?.word).toBe('Today');
+    expect(today.curve).toMatchObject({ todayIndex: 4, endLabel: 'Today' });
+    expect(today.curve?.values).toHaveLength(5);
+    const now = model(ready(days()), [mowDaysAgo(6), ...HISTORY]);
+    expect(now.next?.word).toBe('Due now');
+    expect(now.next?.line).toBe('6.0 growing days since Jul 9 - 2.0 past your usual');
+    expect(now.curve?.values.at(-1)).toBe(6);
+  });
+
+  it('beyond the forecast: 2+ weeks and no curve', () => {
+    const m = model(
+      ready(days((n) => (n > -1 ? 45 : IDEAL_COOL))),
+      [mowDaysAgo(1), mowDaysAgo(8), mowDaysAgo(15), mowDaysAgo(22)],
+    );
+    expect(m.next?.word).toBe('2+ weeks');
+    expect(m.curve).toBeNull();
+  });
+
+  it('dormant and learning give no due answer', () => {
+    const dormant = model(ready(days((n) => (n > -8 ? FROZEN : IDEAL_COOL))), [
+      mowDaysAgo(10),
+      ...HISTORY.map((h) => ({ ...h, startedAt: h.startedAt - 10 * 86_400_000 })),
+    ]);
+    expect(dormant.dormant).toBe(true);
+    expect(dormant.next).toBeNull();
+    const learning = model(ready(days()), [mowDaysAgo(2)]);
+    expect(learning.next).toBeNull();
+    expect(learning.dormant).toBe(false);
+  });
+
+  it('cached values after a failed fetch carry Updated', () => {
+    const m = model(ready(days(), true, NOW - 2 * 86_400_000), [mowDaysAgo(2), mowDaysAgo(5), ...HISTORY]);
+    expect(m.updated).toBe('Updated Jul 13');
+    expect(model(ready(days()), [mowDaysAgo(2), mowDaysAgo(5), ...HISTORY]).updated).toBeNull();
+  });
+
 });
