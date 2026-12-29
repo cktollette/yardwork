@@ -217,88 +217,87 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 
-describe('HomeScreen - hero', () => {
-  it('shows the last mow: eyebrow, MM:SS duration, and the date with the area THAT mow covered', async () => {
-    // The newest mow covered only the Front zone (6,200 of 10,000 sq ft).
-    listMows.mockResolvedValue([makeMow({ zoneIds: ['front'] })]);
-    const t = await renderHome();
+describe('HomeScreen - Session hero (D-131)', () => {
+  const heroLabel = (t: ReactTestRenderer) =>
+    t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' }).props
+      .accessibilityLabel;
 
-    expect(text(t)).toContain('LAST MOW');
+  it('shows the label, the duration, the stats THAT mow has, and the ring', async () => {
+    // The newest mow covered only the Front zone (6,200 of 10,000 sq ft).
+    listMows.mockResolvedValue([
+      makeMow({ zoneIds: ['front'], hocInches: 3, clippingBags: 2, activity: { steps: 4120, distanceMi: 1.8, capturedAt: '2026-12-01T12:00:00Z' } }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Mowed yesterday'); // Tue Dec 1, the day before NOW
     expect(text(t)).toContain('42:18');
     expect(text(t)).not.toContain('00:42:18');
-    const expectedDay = `Dec ${new Date(THIS_WEEK).getDate()}`; // local-time day
-    expect(text(t)).toContain(`${expectedDay} - 6,200 sq ft`);
-    expect(text(t)).toContain('wk streak');
-    expect(textStyle(t, '42:18')).toMatchObject({ fontSize: 40, fontWeight: '700' });
+    for (const s of ['"6,200"', '"sq ft"', '"3\\""', '"height"', '"2"', '"bags"']) {
+      expect(text(t)).toContain(s);
+    }
+    expect(text(t)).not.toContain('"steps"'); // three at most
+    expect(text(t)).toContain('week streak');
+    expect(ring(t)).toMatchObject({ size: 82, band: 8 });
   });
 
-  it('VoiceOver reads the card content; the action is the hint', async () => {
+  it('VoiceOver reads the hero as one element; the action is the hint, the button its own', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'a', zoneIds: ['front'] }),
       makeMow({ id: 'b', startedAt: LAST_WEEK }),
     ]);
     const t = await renderHome();
-    const day = `Dec ${new Date(THIS_WEEK).getDate()}`;
-    const card = t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' });
-    expect(card.props.accessibilityLabel).toBe(
-      `Last mow 42:18, ${day} - 6,200 sq ft. Mowed this week. 2 week streak`,
-    );
-    expect(text(t)).not.toContain('Open your last mow');
+    expect(heroLabel(t)).toBe('Mowed yesterday. 42:18. 6,200 sq ft. 2 week streak');
+    expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
   });
 
-  it('a leaf cleanup as the newest session: named in the hero, ring full, pill says what was logged', async () => {
+  it('labels by day: a weekday within 6 days, else Last mow and the date', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: LAST_WEEK })]); // Thu Nov 26
+    expect(text(await renderHome())).toContain('Mowed Thu');
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const d = new Date(LONG_AGO);
+    const month = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    const t = await renderHome();
+    expect(heroLabel(t)).toBe(`Last mow - ${month} ${d.getDate()}. 42:18. Start a new streak. 0 week streak`);
+  });
+
+  it('a leaf cleanup as the newest session: named in the hero, ring full, its own share button', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'leaf', job: 'leaf_cleanup', zoneIds: ['front'] }),
       makeMow({ id: 'b', startedAt: LAST_WEEK }),
     ]);
     const t = await renderHome();
-    const day = `Dec ${new Date(THIS_WEEK).getDate()}`;
-
-    expect(text(t)).toContain('LAST LEAF CLEANUP');
-    expect(text(t)).not.toContain('LAST MOW');
-    expect(text(t)).toContain('Leaves cleared this week');
-    expect(text(t)).not.toContain('Mowed this week');
+    expect(text(t)).toContain('Leaves cleared yesterday');
     expect(ring(t)).toMatchObject({ value: 2, full: true }); // it kept the streak
     expect(text(t)).toContain('"Share leaf cleanup"');
-    expect(
-      t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' }).props
-        .accessibilityLabel,
-    ).toBe(`Last leaf cleanup 42:18, ${day} - 6,200 sq ft. Leaves cleared this week. 2 week streak`);
   });
 
-  it('a pre-emergent as the newest session: named in the hero and the share button, pill says what was logged', async () => {
+  it('a pre-emergent as the newest session: named in the hero and the share button', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'pre', job: 'pre_emergent', startedAt: THIS_WEEK }),
       makeMow({ id: 'm', startedAt: LAST_WEEK }),
     ]);
     const t = await renderHome();
-    expect(text(t)).toContain('LAST PRE-EMERGENT');
-    expect(text(t)).toContain('Pre-emergent down this week');
+    expect(text(t)).toContain('Pre-emergent down yesterday');
     expect(text(t)).toContain('Share pre-emergent');
     expect(ring(t)).toMatchObject({ full: true });
   });
 
-  it('a week with a mow and a leaf cleanup still reads Mowed this week', async () => {
-    listMows.mockResolvedValue([
-      makeMow({ id: 'leaf', job: 'leaf_cleanup' }),
-      makeMow({ id: 'm', startedAt: THIS_WEEK - 3_600_000 }),
-    ]);
-    const t = await renderHome();
-    expect(text(t)).toContain('LAST LEAF CLEANUP');
-    expect(text(t)).toContain('Mowed this week');
-    expect(text(t)).not.toContain('Leaves cleared this week');
+  it('the After photo is the picture (452 tall); none is plain (200 tall)', async () => {
+    listMows.mockResolvedValue([makeMow({ afterPhotoUri: 'file:///after.jpg' })]);
+    let t = await renderHome();
+    expect(t.root.findByProps({ testID: 'hero-photo' }).props.source).toEqual({ uri: 'file:///after.jpg' });
+    listMows.mockResolvedValue([makeMow({})]);
+    t = await renderHome();
+    expect(t.root.findAllByProps({ testID: 'hero-photo' })).toHaveLength(0);
+    expect(text(t)).toContain('home-wordmark');
   });
 
-  it('the label follows the state and drops the area with no lawn', async () => {
-    getProperty.mockResolvedValue(NO_LAWN);
-    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+  it('a photo that fails to load falls back to plain, never an error', async () => {
+    listMows.mockResolvedValue([makeMow({ afterPhotoUri: 'file:///gone.jpg' })]);
     const t = await renderHome();
-    const d = new Date(LONG_AGO);
-    const month = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
-    expect(
-      t.root.findByProps({ accessibilityHint: 'Opens mow detail', accessibilityRole: 'button' }).props
-        .accessibilityLabel,
-    ).toBe(`Last mow 42:18, ${month} ${d.getDate()}. Start a new streak. 0 week streak`);
+    await act(async () => t.root.findByProps({ testID: 'hero-photo' }).props.onError());
+    expect(t.root.findAllByProps({ testID: 'hero-photo' })).toHaveLength(0);
+    expect(text(t)).toContain('42:18');
   });
 
   it('pads the scroll content by 110, plus the banner (62) while a mow is in progress', async () => {
@@ -316,7 +315,7 @@ describe('HomeScreen - hero', () => {
 
   it('a whole-lawn mow (no zone selection) shows the whole lawn area', async () => {
     listMows.mockResolvedValue([makeMow({})]);
-    expect(text(await renderHome())).toContain(' - 10,000 sq ft');
+    expect(text(await renderHome())).toContain('"10,000"');
   });
 
   it('reads H:MM:SS for a mow of an hour or more', async () => {
@@ -324,29 +323,29 @@ describe('HomeScreen - hero', () => {
     expect(text(await renderHome())).toContain('1:02:18');
   });
 
-  it('the whole card opens Mow detail for the NEWEST mow', async () => {
+  it('the hero opens Mow detail for the NEWEST mow', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'newest' }),
       makeMow({ id: 'older', startedAt: LAST_WEEK }),
     ]);
     const t = await renderHome();
-    await pressText(t, 'LAST MOW');
+    await pressText(t, 'Mowed yesterday');
     expect(text(t)).toContain('MOW_DETAIL newest');
   });
 });
 
 describe('HomeScreen - state table', () => {
-  it('mowed this week: full ring, positive "Mowed this week" pill, Share last mow', async () => {
+  it('mowed this week: full ring, no status line, Share last mow', async () => {
     listMows.mockResolvedValue([
       makeMow({ id: 'a' }),
       makeMow({ id: 'b', startedAt: LAST_WEEK }),
     ]);
     const t = await renderHome();
-
-    expect(ring(t)).toMatchObject({ value: 2, full: true, size: 68 });
-    expect(t.root.findAllByType(LinearGradient)).toHaveLength(1); // gradient ring
-    expect(text(t)).toContain('Mowed this week');
-    expect(textStyle(t, 'Mowed this week').color).toBe(colors.primary);
+    expect(ring(t)).toMatchObject({ value: 2, full: true });
+    expect(t.root.findAllByType(LinearGradient).length).toBeGreaterThan(0); // gradient ring
+    for (const line of ['Mowing now', 'Mow to keep your streak', 'Start a new streak', 'Streak on hold for winter']) {
+      expect(text(t)).not.toContain(line);
+    }
     expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
   });
 
@@ -361,7 +360,7 @@ describe('HomeScreen - state table', () => {
     expect(text(t)).toContain('SHARE_MODAL 30:05');
   });
 
-  it('streak at risk: empty ring with the streak number, neutral pill, Start mow', async () => {
+  it('streak at risk: empty ring with the streak number, the status line, Start mow', async () => {
     // In season: a December week is dormant (D-110) and reads "on hold" instead.
     const OCT = new Date(2026, 9, 14, 12).getTime(); // Wednesday
     jest.spyOn(Date, 'now').mockImplementation(() => OCT);
@@ -370,11 +369,9 @@ describe('HomeScreen - state table', () => {
       makeMow({ id: 'b', startedAt: OCT - 13 * DAY }),
     ]);
     const t = await renderHome();
-
     expect(ring(t)).toMatchObject({ value: 2, full: false });
-    expect(t.root.findAllByType(LinearGradient)).toHaveLength(0);
     expect(text(t)).toContain('Mow to keep your streak');
-    expect(textStyle(t, 'Mow to keep your streak').color).toBe(colors.ink);
+    expect(textStyle(t, 'Mow to keep your streak').color).toBe(colors.textSecondary);
     expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
   });
 
@@ -387,16 +384,13 @@ describe('HomeScreen - state table', () => {
     expect(ring(t)).toMatchObject({ value: 2, full: false });
     expect(text(t)).toContain('Streak on hold for winter');
     expect(text(t)).not.toContain('Mow to keep your streak');
-    expect(textStyle(t, 'Streak on hold for winter').color).toBe(colors.ink);
   });
 
-  it('streak lapsed: empty ring reading 0, neutral "Start a new streak" pill, Start mow', async () => {
+  it('streak lapsed: empty ring reading 0, Start a new streak, Start mow', async () => {
     listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
     const t = await renderHome();
-
     expect(ring(t)).toMatchObject({ value: 0, full: false });
     expect(text(t)).toContain('Start a new streak');
-    expect(textStyle(t, 'Start a new streak').color).toBe(colors.ink);
     expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
   });
 
@@ -411,15 +405,12 @@ describe('HomeScreen - state table', () => {
   it.each([
     ['running', start(NOW - 60_000)],
     ['paused', pause(start(NOW - 60_000), NOW - 30_000)],
-  ])('mow in progress (%s): positive "Mowing now" pill, empty ring, NO primary button', async (_n, state) => {
+  ])('mow in progress (%s): Mowing now, empty ring, NO buttons', async (_n, state) => {
     setTimer(state);
-    // Even with a mow already logged this week, the in-progress row wins.
+    // Even with a mow already logged this week, the in-progress state wins.
     listMows.mockResolvedValue([makeMow({})]);
     const t = await renderHome();
-
     expect(text(t)).toContain('Mowing now');
-    expect(textStyle(t, 'Mowing now').color).toBe(colors.primary);
-    expect(text(t)).not.toContain('Mowed this week');
     expect(ring(t)).toMatchObject({ value: 1, full: false });
     expect(buttons(t)).toEqual([]);
   });
@@ -430,19 +421,15 @@ describe('HomeScreen - state table', () => {
     expect(buttons(await renderHome())).toEqual(['Start mow', 'Log a past mow']);
   });
 
-  it('no lawn drawn: meta drops the area, and an unlock link takes the old ALL TIME slot', async () => {
+  it('no lawn drawn: no sq ft stat, and an unlock link takes the old ALL TIME slot', async () => {
     getProperty.mockResolvedValue(NO_LAWN);
     listMows.mockResolvedValue([makeMow({})]);
     const t = await renderHome();
-
-    expect(text(t)).toContain('"Dec 1"'); // date only, no area segment
-    expect(text(t)).not.toContain('Dec 1 - ');
+    expect(text(t)).not.toContain('"sq ft"');
     expect(text(t)).not.toContain('"null"'); // never a bare null
+    expect(text(t)).not.toContain('"--"'); // never a dash
     expect(textStyle(t, 'Draw your lawn to unlock sq ft').color).toBe(colors.primary);
-    // The rest of the state is "as above": this log mowed this week.
-    expect(text(t)).toContain('Mowed this week');
     expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
-
     await pressText(t, 'Draw your lawn to unlock sq ft');
     expect(text(t)).toContain('LAWN_DRAW p1 create');
   });
@@ -454,34 +441,34 @@ describe('HomeScreen - state table', () => {
     expect(text(t)).not.toContain('Draw your lawn to unlock sq ft');
   });
 
-  it('empty (no mows): first-mow hero, empty ring 0, Start mow, no pill, no ALL TIME', async () => {
+  it('empty with no lawn: the plain Lawn hero, 0 mows, Draw your lawn, Start mow', async () => {
     getProperty.mockResolvedValue(NO_LAWN);
     listMows.mockResolvedValue([]);
     const t = await renderHome();
-
-    expect(text(t)).toContain('NO MOWS YET');
-    expect(text(t)).toContain('Log your first mow');
-    expect(text(t)).toContain(
-      'Start the timer when the mower starts. Your streak starts at one.',
-    );
-    expect(ring(t)).toMatchObject({ value: 0, full: false });
-    // One VoiceOver element that reads the whole card.
+    expect(text(t)).toContain('Your season');
+    expect(text(t)).toContain('0 mows');
+    expect(text(t)).toContain('Log your first mow to start your season.');
     expect(
       t.root.findAll(
         (n) =>
           typeof n.type === 'string' &&
           n.props.accessible === true &&
-          n.props.accessibilityLabel ===
-            'No mows yet. Log your first mow. Start the timer when the mower starts. Your streak starts at one. 0 week streak',
+          n.props.accessibilityLabel === 'Your season. 0 mows. Log your first mow to start your season.',
       ),
     ).toHaveLength(1);
     expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
     expect(text(t)).not.toContain('ALL TIME');
-    expect(text(t)).not.toContain('LAST MOW');
-    for (const pill of ['Mowed this week', 'Mow to keep your streak', 'Start a new streak']) {
-      expect(text(t)).not.toContain(pill);
-    }
+    expect(t.root.findAllByType(StreakRing)).toHaveLength(0);
+    await pressText(t, 'Draw your lawn');
+    expect(text(t)).toContain('LAWN_DRAW p1 create');
+  });
 
+  it('empty with a lawn: Your lawn and its size over the lawn picture', async () => {
+    listMows.mockResolvedValue([]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Your lawn');
+    expect(text(t)).toContain('10,000 sq ft');
+    expect(text(t)).not.toContain('Draw your lawn');
     await pressText(t, 'Start mow');
     expect(text(t)).toContain('MOW_TAB_SCREEN');
   });
@@ -490,7 +477,7 @@ describe('HomeScreen - state table', () => {
     setTimer(start(NOW - 60_000));
     listMows.mockResolvedValue([]);
     const t = await renderHome();
-    expect(text(t)).toContain('NO MOWS YET');
+    expect(text(t)).toContain('Your lawn');
     expect(buttons(t)).toEqual([]);
   });
 
@@ -606,9 +593,9 @@ describe('HomeScreen - season recap row (D-103)', () => {
 
   it('is not shown on the empty state or when the read fails', async () => {
     listMows.mockResolvedValue([]);
-    expect(text(await renderHome())).not.toContain('season');
+    expect(text(await renderHome())).not.toContain('2026 season');
     listMows.mockRejectedValue(new Error('read failed'));
-    expect(text(await renderHome())).not.toContain('season');
+    expect(text(await renderHome())).not.toContain('2026 season');
   });
 });
 

@@ -1,0 +1,72 @@
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import DisplayText from '../components/DisplayText';
+import type { LawnArtZone } from '../lawn/lawnArtGeometry';
+import { colors, spacing, typography } from '../theme';
+import HeroPicture from './HeroPicture';
+
+export const LAWN_HERO_HEIGHT = 560;
+export const LAWN_HERO_PLAIN_HEIGHT = 380;
+export const FIRST_MOW_LINE = 'Log your first mow to start your season.';
+
+type Props = {
+  /** The lawn's zones; none gives the plain 380 version with `Draw your lawn`. */
+  zones: LawnArtZone[];
+  /** `6,200` when the lawn is drawn. */
+  areaText: string | null;
+  onDrawLawn: () => void;
+};
+
+/**
+ * The Lawn hero (bold-home.md): Home before any session. With zones, the
+ * lawn's picture (the map from PR 3; until then and whenever it cannot load,
+ * `LawnArt` on `deepGreen`), `Your lawn` and its size. With none, plain:
+ * `Your season`, `0 mows` and the link to draw the lawn. Reads as one
+ * element; the link is its own.
+ */
+export default function LawnHero({ zones, areaText, onDrawLawn }: Props) {
+  const drawn = zones.length > 0 && areaText !== null;
+  const label = drawn ? 'Your lawn' : 'Your season';
+  const value = drawn ? `${areaText} sq ft` : '0 mows';
+  return (
+    <View testID="lawn-hero">
+      <View accessible accessibilityLabel={`${label}. ${value}. ${FIRST_MOW_LINE}`}>
+        <HeroPicture
+          photoUri={null}
+          photoHeight={LAWN_HERO_HEIGHT}
+          plainHeight={drawn ? LAWN_HERO_HEIGHT : LAWN_HERO_PLAIN_HEIGHT}
+          scrim={[]}
+          lawn={drawn ? zones : undefined}
+        >
+          <View style={styles.bottom}>
+            <Text style={styles.label}>{label}</Text>
+            <DisplayText size={typography.heroLawn} color={colors.onPhoto}>
+              {value}
+            </DisplayText>
+            <Text style={styles.line}>{FIRST_MOW_LINE}</Text>
+          </View>
+        </HeroPicture>
+      </View>
+      {!drawn && (
+        <View style={styles.linkRow}>
+          <Pressable
+            onPress={onDrawLawn}
+            accessibilityRole="link"
+            hitSlop={8}
+            style={({ pressed }) => pressed && styles.pressed}
+          >
+            <Text style={styles.link}>Draw your lawn</Text>
+          </Pressable>
+        </View>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  bottom: { position: 'absolute', left: 20, right: 20, bottom: 24 },
+  label: { fontSize: 16, fontWeight: '600', color: colors.onPhoto },
+  line: { marginTop: spacing.xs, fontSize: typography.bodySmall, color: colors.onPhotoSecondary },
+  linkRow: { backgroundColor: colors.deepGreen, paddingHorizontal: 20, paddingBottom: 24 },
+  link: { fontSize: typography.body, fontWeight: '600', color: colors.greenLight },
+  pressed: { opacity: 0.7 },
+});

@@ -114,10 +114,10 @@ describe('RootTabs - floating tab bar', () => {
     expect(json()).not.toContain('Stats');
   });
 
-  it('opens on Home, whose header is the wordmark artwork', async () => {
+  it('opens on Home, with no title bar: the wordmark sits in the hero (D-131)', async () => {
     await renderTabs();
     expect(selected()).toEqual(['Home']);
-    expect(json()).toContain('NO MOWS YET'); // Home's empty state (empty storage)
+    expect(json()).toContain('Your season'); // Home's Lawn hero (empty storage)
     const wordmark = host('home-wordmark')[0];
     expect(wordmark.props.accessibilityLabel).toBe('Klippa');
     expect(wordmark.props.height).toBe(22);
@@ -319,7 +319,7 @@ describe('RootTabs - in-progress banner', () => {
     expect(bannerShown()).toBe(true);
     expect(json()).toContain('MOWING');
     // Home reads the same store: its Start mow button yields to the banner.
-    expect(json()).toContain('NO MOWS YET');
+    expect(json()).toContain('Your season');
     expect(json()).not.toContain('"Start mow"');
 
     await pressTab('Log');

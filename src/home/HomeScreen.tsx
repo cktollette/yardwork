@@ -1,12 +1,21 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import {
+  Alert,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  type NativeScrollEvent,
+  type NativeSyntheticEvent,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Button from '../components/Button';
+import { useIsFocused } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
 import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
-import Eyebrow from '../components/Eyebrow';
 import ListRow from '../components/ListRow';
-import Pill, { type PillTone } from '../components/Pill';
-import StreakRing from '../components/StreakRing';
 import { useAsyncResource } from '../components/useAsyncResource';
 import GrassGrowthCard from '../growth/GrassGrowthCard';
 import { lawnGrassClass } from '../growth/growth';
@@ -14,9 +23,9 @@ import { growthCardModel } from '../growth/growthCardModel';
 import { useGrassGrowth } from '../growth/useGrassGrowth';
 import { coveredAreaSqFt, totalAreaSqFt } from '../lawn/zones';
 import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
-import { formatDuration, formatMowDay } from '../mow/format';
+import { formatDuration } from '../mow/format';
 import { isIdle } from '../mow/mowSegments';
-import { isLeafCleanup, isMowJob, jobNoun, sessionJob } from '../mow/job';
+import { isMowJob, jobNoun, sessionJob } from '../mow/job';
 import { newPastMowDraft } from '../mow/pastMow';
 import { isSeasonOpener, seasonOpener } from '../mow/seasonOpener';
 import type { RootTabScreenProps } from '../mow/navigation';
@@ -35,6 +44,9 @@ import { readDismissedMonth, writeDismissedMonth } from '../report/dismissedStor
 import { syncReport } from '../report/syncReport';
 import YardReportCard from '../report/YardReportCard';
 import SeasonCard from './SeasonCard';
+import LawnHero from './LawnHero';
+import SessionHero, { SESSION_PHOTO_HEIGHT, SESSION_PLAIN_HEIGHT } from './SessionHero';
+import { heroStatusLine, sessionHeroLabel, sessionHeroStats, type HeroStatus } from './heroModel';
 import PreEmergentCard from './PreEmergentCard';
 import { preEmergentCardModel } from './preEmergentCard';
 import { seasonCardModel } from './seasonCard';
@@ -76,32 +88,12 @@ async function readReminderState(): Promise<{
   return { permission, askedYear };
 }
 
-const RING_SIZE = 68;
-const RING_BAND = 6;
-
 /** The four hero states of a Home that has at least one mow. */
 type HomeStatus = 'inProgress' | 'mowedThisWeek' | 'streakAtRisk' | 'streakLapsed';
 
-const STATUS_PILL: Record<HomeStatus, { label: string; tone: PillTone }> = {
-  inProgress: { label: 'Mowing now', tone: 'positive' },
-  mowedThisWeek: { label: 'Mowed this week', tone: 'positive' },
-  streakAtRisk: { label: 'Mow to keep your streak', tone: 'neutral' },
-  streakLapsed: { label: 'Start a new streak', tone: 'neutral' },
-};
-
-/** The streak ring with its label, pinned to the right of the hero card. */
-function HeroRing({ value, full }: { value: number; full: boolean }) {
-  return (
-    <View style={styles.ringColumn}>
-      <StreakRing value={value} size={RING_SIZE} band={RING_BAND} full={full} />
-      <Text style={styles.ringLabel}>wk streak</Text>
-    </View>
-  );
-}
-
 /**
- * The Home tab: one hero (the last mow and the streak), one action, and the
- * all-time totals on the ground. All data comes through the repository
+ * The Home tab (bold-home.md, D-131): a hero edge to edge under the status bar
+ * (the Lawn hero before any session, else the Session hero), then quiet cards. All data comes through the repository
  * interfaces; the derived numbers come from the shared deriveStats module.
  * Refreshes on focus so a just-saved mow shows up on return.
  */
@@ -136,6 +128,10 @@ export default function HomeScreen({ navigation }: Props) {
   const timer = useInProgressTimer();
   const tabBarClearance = useTabBarClearance();
   const [shareModel, setShareModel] = useState<ShareCardModel | null>(null);
+  // Light status bar text over the hero; dark once the hero has scrolled past it.
+  const insets = useSafeAreaInsets();
+  const focused = useIsFocused();
+  const [pastHero, setPastHero] = useState(false);
   // Grass growth (D-115): only when the card can show growth (a mow logged, a
   // classed grass type, no mow running), so no weather request is sent for a
   // card that cannot use it.
@@ -162,6 +158,12 @@ export default function HomeScreen({ navigation }: Props) {
 
   const mowInProgress = timer.loaded && !isIdle(timer.state);
   const contentStyle = [styles.content, { paddingBottom: tabBarClearance }];
+  const statusBar = focused ? <StatusBar style={pastHero ? 'dark' : 'light'} /> : null;
+  // The hero's picture height, so the status bar turns dark as it scrolls away.
+  const watchScroll = (pictureHeight: number) => (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const past = e.nativeEvent.contentOffset.y > pictureHeight - insets.top;
+    if (past !== pastHero) setPastHero(past);
+  };
   const startMow = () => navigation.navigate('Mow');
   // A session mowed without the timer: Save mow with the date, start time, and
   // duration editable. Hidden while a mow is running (that one is finished,
@@ -172,34 +174,34 @@ export default function HomeScreen({ navigation }: Props) {
     <Button label="Log a past mow" variant="text" fullWidth onPress={logPastMow} />
   );
 
-  // Empty: no mow ever logged.
+  // Empty: no session ever logged. The Lawn hero, then Start mow and Log a past mow.
   if (mows.length === 0) {
+    const area = totalAreaSqFt(property.zones);
     return (
-      <ScrollView style={styles.container} contentContainerStyle={contentStyle}>
-        {/* One VoiceOver element that reads the card's content. */}
-        <View
-          accessible
-          accessibilityLabel="No mows yet. Log your first mow. Start the timer when the mower starts. Your streak starts at one. 0 week streak"
+      <>
+        {statusBar}
+        <ScrollView
+          style={styles.container}
+          contentContainerStyle={{ paddingBottom: tabBarClearance }}
+          onScroll={watchScroll(property.zones.length > 0 ? 560 : 380)}
+          scrollEventThrottle={64}
         >
-          <Card style={styles.hero}>
-            <View style={styles.heroMain}>
-              <Eyebrow>NO MOWS YET</Eyebrow>
-              <Text style={styles.emptyTitle}>Log your first mow</Text>
-              <Text style={styles.emptyBody}>
-                Start the timer when the mower starts. Your streak starts at one.
-              </Text>
+          <LawnHero
+            zones={property.zones}
+            areaText={area > 0 ? Math.round(area).toLocaleString('en-US') : null}
+            onDrawLawn={() =>
+              navigation.navigate('LawnDraw', { propertyId: property.id, mode: 'create' })
+            }
+          />
+          {/* While the first mow is running the banner carries Finish instead. */}
+          {!mowInProgress && (
+            <View style={[styles.content, styles.actions]}>
+              <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+              {pastMowButton}
             </View>
-            <HeroRing value={0} full={false} />
-          </Card>
-        </View>
-        {/* While the first mow is running the banner carries Finish instead. */}
-        {!mowInProgress && (
-          <View style={styles.actions}>
-            <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
-            {pastMowButton}
-          </View>
-        )}
-      </ScrollView>
+          )}
+        </ScrollView>
+      </>
     );
   }
 
@@ -225,44 +227,19 @@ export default function HomeScreen({ navigation }: Props) {
       : streak > 0
         ? 'streakAtRisk'
         : 'streakLapsed';
-  // A week kept alive by a leaf cleanup or a pre-emergent alone has a full
-  // ring but was not mowed: the pill says what was logged (leaves first).
-  const notMowedThisWeek =
-    homeStatus === 'mowedThisWeek' &&
-    !hasMowInCurrentWeek(
-      mows.filter((m) => isMowJob(m)),
-      now,
-    );
   // In the dormant season (D-110) an empty week cannot break the streak, so
-  // the at-risk pill would nag about nothing: it says the streak is on hold.
-  const onHold = homeStatus === 'streakAtRisk' && isDormantNow(now);
-  const pill = onHold
-    ? { label: 'Streak on hold for winter', tone: 'neutral' as const }
-    : !notMowedThisWeek
-      ? STATUS_PILL[homeStatus]
-      : hasMowInCurrentWeek(
-            mows.filter((m) => isLeafCleanup(m)),
-            now,
-          )
-        ? { label: 'Leaves cleared this week', tone: 'positive' as const }
-        : { label: 'Pre-emergent down this week', tone: 'positive' as const };
-
-  // The area THAT mow covered; the segment is dropped with no lawn drawn (or
-  // when every zone it covered has since been deleted).
-  const lastMowArea = areaSqFt !== null ? coveredAreaSqFt(lastMow.zoneIds, property.zones) : 0;
-  const meta =
-    lastMowArea > 0
-      ? `${formatMowDay(lastMow.startedAt)} - ${Math.round(lastMowArea).toLocaleString('en-US')} sq ft`
-      : formatMowDay(lastMow.startedAt);
-
-  const duration = formatDuration(lastMow.durationSeconds);
-  // The card is one button, so its label must carry the content (a bare
-  // "open" label would hide the numbers from VoiceOver); the action is the hint.
-  // The hero shows the newest session, which may be a leaf cleanup or a
-  // pre-emergent.
+  // the status line says the streak is on hold rather than nag. A week kept by
+  // a leaf cleanup or a pre-emergent is the good state too: the label says what.
+  const heroStatus: HeroStatus =
+    homeStatus === 'streakAtRisk' && isDormantNow(now) ? 'onHold' : homeStatus;
   const lastJob = sessionJob(lastMow);
   const lastNoun = jobNoun(lastJob);
-  const heroLabel = `Last ${lastNoun} ${duration}, ${meta}. ${pill.label}. ${streak} week streak`;
+  // The area THAT session covered; dropped with no lawn drawn.
+  const lastMowArea = areaSqFt !== null ? coveredAreaSqFt(lastMow.zoneIds, property.zones) : 0;
+  const lastAfter =
+    typeof lastMow.afterPhotoUri === 'string' && lastMow.afterPhotoUri.length > 0
+      ? lastMow.afterPhotoUri
+      : null;
 
   // The season row (spec pre-emergent.md section 3): the pre-emergent reminder
   // and window rows first, then the Season Recap (D-103, Dec 1 to the end of
@@ -328,53 +305,53 @@ export default function HomeScreen({ navigation }: Props) {
       });
   const showRecapRow = recap !== null && seasonRow?.kind !== 'noZone';
 
+  const heroPicture = lastAfter !== null ? SESSION_PHOTO_HEIGHT : SESSION_PLAIN_HEIGHT;
   return (
     <>
-      <ScrollView style={styles.container} contentContainerStyle={contentStyle}>
-        <Pressable
-          onPress={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
-          accessibilityRole="button"
-          accessibilityLabel={heroLabel}
-          accessibilityHint="Opens mow detail"
-          style={({ pressed }) => pressed && styles.pressed}
-        >
-          <Card style={styles.hero}>
-            <View style={styles.heroMain}>
-              <Eyebrow>{`LAST ${lastNoun.toUpperCase()}`}</Eyebrow>
-              <Text style={styles.heroValue} numberOfLines={1} adjustsFontSizeToFit>
-                {duration}
-              </Text>
-              <Text style={styles.heroMeta}>{meta}</Text>
-              <Pill label={pill.label} tone={pill.tone} style={styles.heroPill} />
-            </View>
-            {/* Binary ring: full only when this week has a mow. A mow in
-                progress is not logged yet, so its ring stays empty. */}
-            <HeroRing value={streak} full={homeStatus === 'mowedThisWeek'} />
-          </Card>
-        </Pressable>
+      {statusBar}
+      <ScrollView
+        style={styles.container}
+        contentContainerStyle={contentStyle}
+        onScroll={watchScroll(heroPicture)}
+        scrollEventThrottle={64}
+      >
+        <View style={styles.hero}>
+          <SessionHero
+            photoUri={lastAfter}
+            label={sessionHeroLabel(lastJob, lastMow.startedAt, now)}
+            duration={formatDuration(lastMow.durationSeconds)}
+            streak={streak}
+            // Binary ring: full only when this week has a session. A mow in
+            // progress is not logged yet, so its ring stays empty.
+            ringFull={homeStatus === 'mowedThisWeek'}
+            status={heroStatusLine(heroStatus)}
+            stats={sessionHeroStats({
+              coveredSqFt: lastMowArea,
+              hocInches: lastMow.hocInches,
+              clippingBags: lastMow.clippingBags,
+              activity: lastMow.activity,
+            })}
+            action={
+              homeStatus === 'inProgress'
+                ? null
+                : homeStatus === 'mowedThisWeek'
+                  ? {
+                      label: lastJob === 'mow' ? 'Share last mow' : `Share ${lastNoun}`,
+                      onPress: () =>
+                        setShareModel(
+                          buildShareCardModel(lastMow, property.zones, {
+                            seasonOpener: isSeasonOpener(lastMow, mows, Date.now()),
+                          }),
+                        ),
+                    }
+                  : { label: 'Start mow', onPress: startMow }
+            }
+            onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
+          />
+        </View>
 
-        {/* One filled action, with the hand entry under it as a text button. */}
-        {homeStatus !== 'inProgress' && (
-          <View style={styles.actions}>
-            {homeStatus === 'mowedThisWeek' ? (
-              <Button
-                label={lastJob === 'mow' ? 'Share last mow' : `Share ${lastNoun}`}
-                variant="primary"
-                fullWidth
-                onPress={() =>
-                  setShareModel(
-                    buildShareCardModel(lastMow, property.zones, {
-                      seasonOpener: isSeasonOpener(lastMow, mows, Date.now()),
-                    }),
-                  )
-                }
-              />
-            ) : (
-              <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
-            )}
-            {pastMowButton}
-          </View>
-        )}
+        {/* Under a Session hero only the hand entry shows, as a text button. */}
+        {pastMowButton}
 
         {report !== null && (
           <YardReportCard
@@ -461,49 +438,8 @@ const styles = StyleSheet.create({
   // The text button's own padding is the gap to the filled one above it.
   actions: { gap: spacing.xs },
   seasonCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
-  hero: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.lg,
-  },
-  heroMain: {
-    flex: 1,
-  },
-  heroValue: {
-    fontSize: typography.heroValue,
-    fontWeight: '700',
-    color: colors.ink,
-    fontVariant: ['tabular-nums'],
-    marginTop: spacing.xs,
-  },
-  heroMeta: {
-    fontSize: typography.bodySmall,
-    color: colors.textSecondary,
-    marginTop: 2,
-  },
-  heroPill: {
-    marginTop: spacing.md,
-  },
-  ringColumn: {
-    alignItems: 'center',
-    gap: spacing.xs + 2,
-  },
-  ringLabel: {
-    fontSize: typography.footnote,
-    color: colors.textSecondary,
-  },
-  emptyTitle: {
-    fontSize: typography.heading,
-    fontWeight: '700',
-    color: colors.ink,
-    marginTop: spacing.sm,
-  },
-  emptyBody: {
-    fontSize: typography.bodySmall,
-    lineHeight: 21,
-    color: colors.textSecondary,
-    marginTop: spacing.xs,
-  },
+  // The hero runs edge to edge: it takes back the content padding.
+  hero: { marginTop: -spacing.lg, marginHorizontal: -spacing.lg },
   unlock: {
     alignSelf: 'center',
     marginTop: spacing.md,
