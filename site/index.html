@@ -35,7 +35,7 @@
       --green-dark: #254B36; /* derived hover/active shade of --green (rebrand primaryPressed) */
       --border: #E2E1E2;   /* dividers and borders ONLY (hairlineOnSurface; no warm neutrals) */
       --text-on-dark: #FFFFFF; /* light text on the green/dark bands (split out of --cream) */
-      --muted: #6d6873;    /* secondary text on light backgrounds (warm gray from --dark) */
+      --muted: #6d6873;    /* secondary text on light backgrounds (cool gray from --dark) */
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; }
@@ -86,12 +86,13 @@
       display: block;
       margin: 0 auto;
       width: 100%;
-      max-width: 240px;
+      max-width: 260px;
       height: auto;
     }
     .hero-title { font-size: 1.45rem; line-height: 1.2; margin: 16px 0 8px; }
     .pitch { margin: 0 auto 18px; max-width: 460px; color: rgba(255, 255, 255, 0.85); }
     .hero .expect { color: rgba(255, 255, 255, 0.85); }
+    @media (max-width: 359px) { .hero .btn { min-width: 0; padding: 16px 20px; font-size: 1.05rem; } }
     .phones { position: relative; height: 340px; max-width: 340px; width: 100%; margin: 0 auto; }
     .phones img {
       position: absolute;
@@ -99,7 +100,7 @@
       height: auto;
       border-radius: 22px 22px 0 0;
     }
-    .phones .back { left: 0; top: 0; }
+    .phones .back { left: 0; top: 0; min-height: 100%; object-fit: cover; object-position: top; }
     .phones .front { right: 0; top: 56px; }
     @media (min-width: 900px) {
       .hero-grid {
@@ -133,6 +134,7 @@
       border-radius: 10px;
       min-width: 280px;
       max-width: 100%;
+      border: 0;
       transition: background 0.15s ease, transform 0.05s ease;
     }
     .btn:hover { background: var(--green-dark); }
@@ -245,7 +247,7 @@
 
   <section class="band-white hero-signup" id="early">
     <div class="inner">
-      <p class="signup-lead">TestFlight says the beta is full, or not on iPhone yet? Leave your email and we will send you an invite.</p>
+      <p class="signup-lead">Beta full, or not on iPhone? Leave your email and we will send you an invite.</p>
       <form class="signup" action="/api/subscribe" method="POST">
         <input type="hidden" name="source" value="getklippa-hero">
         <!-- Honeypot: hidden from humans (see .hp), left in the DOM to catch bots. -->
@@ -330,7 +332,7 @@
   <footer class="band-dark">
     <div class="inner">
       <a href="/">Home</a> | <a href="/support">Support</a> | <a href="/trust">Your data</a> | <a href="/privacy">Privacy Policy</a> | <a href="/pre-emergent-north-texas">Pre-emergent in North Texas</a> | contact: <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>
-      <span class="appname">&ldquo;Klippa Lawn Society&rdquo; on TestFlight (shown as Klippa).</span>
+      <span class="appname">"Klippa Lawn Society" on TestFlight (shown as Klippa).</span>
     </div>
   </footer>
 
