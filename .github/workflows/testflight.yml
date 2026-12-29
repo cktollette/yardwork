@@ -101,12 +101,16 @@ jobs:
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
-          if ! vars=$(npx --yes eas-cli@latest env:list production 2>/dev/null); then
-            echo "::warning::Could not list EAS variables; app.config.js still checks on the worker."
-          elif grep -qiE 'EXPO_PUBLIC_[A-Z_]*OPEN_?METEO' <<< "$vars"; then
-            echo "::error::Delete EXPO_PUBLIC_OPEN_METEO_API_KEY from the EAS production environment first (docs/now.md, Blocked on Kent)."
-            exit 1
-          fi
+          for scope in project account; do
+            if ! vars=$(npx --yes eas-cli@latest env:list production --scope "$scope" 2>/dev/null); then
+              echo "::error::Could not list the $scope EAS variables, so the key check did not run."
+              exit 1
+            fi
+            if grep -qiE 'EXPO_PUBLIC_[A-Z0-9_]*OPEN_?METEO' <<< "$vars"; then
+              echo "::error::Delete EXPO_PUBLIC_OPEN_METEO_API_KEY from the EAS production environment first (docs/now.md, Blocked on Kent)."
+              exit 1
+            fi
+          done
 
       - name: Check the live weather endpoint
         if: steps.gate.outputs.build == 'true'

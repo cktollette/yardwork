@@ -137,7 +137,7 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
 17. Launch blocker, iPhone only: SHIPPED 2026-12-24 (`ios.supportsTablet` is false; native, rides
    the next Saturday build, which is a full native build anyway).
 18. Launch blocker, weather and privacy. (a) Move Open-Meteo to its commercial endpoint
-   (`customer-api.open-meteo.com` with an `apikey`); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
+   (`customer-api.open-meteo.com` with an `apikey`); the free endpoint for development was dropped by D-134. (b) and (c) SHIPPED 2026-12-24: Profile now
    has `Privacy policy` beside `What we collect`, and a credit line under them, `Weather data
    by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) was
    SHIPPED 2026-12-28 with the key in the app (PR 202), which would have put it in every
@@ -146,8 +146,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    (`functions/api/weather/daily.js`, D-134), which holds the key. OPEN until all three are true:
    Kent has done the Cloudflare and Expo steps (Blocked on Kent), `node
    scripts/check-weather-endpoint.mjs` passes on the live route, and the Grass growth card and
-   the Yard Report load on a phone. The TestFlight workflow refuses to build before the first
-   two, so the 2027-01-02 build waits on them.
+   the Yard Report load on a phone. The TestFlight workflow refuses to build while the old
+   Expo variable exists or the live route fails, so the 2027-01-02 build waits on those. It cannot
+   see the rate limiting rule or Bot Fight Mode: a session confirms the rule with one short burst
+   of more than 20 requests (expect 429, then normal answers after 10 seconds).
    Follow-up, not started: `EXPO_PUBLIC_OPENWEATHER_API_KEY` (weather at mow save) ships in the
    app the same way. It is a free-plan key by `.env.example`, so the cost of a leak is lost weather
    stamps, not money. Review it, and probably move it behind the same kind of route, before
@@ -1046,24 +1048,25 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
 - Weather key, before the Saturday 2027-01-02 TestFlight run (Kent asked 2026-12-29, so handed over
-  then, in the thread). Until steps 1 to 4 are done that run stops and no build goes out. About 10
-  minutes. Never paste the key into a chat, an issue or this repo.
-  1. Cloudflare dashboard > Workers & Pages > yardwork > Settings > Variables and Secrets. Choose the
-     Production environment (not Preview) > Add. Type: Secret (encrypted). Name:
-     `OPEN_METEO_API_KEY`. Value: the Open-Meteo key from your Open-Meteo account or welcome
-     email. Save.
-  2. Same project > Deployments > newest Production deployment > the three dots > Retry deployment.
-     A secret only reaches a new deployment.
-  3. Account home > getklippa.com > Security > Security rules > Create rule > Rate limiting rules.
-     Name `Weather API`; Field URI Path, Operator equals, Value `/api/weather/daily`; same
-     characteristics: IP; 20 requests per 10 seconds; action Block (not a challenge); duration 10
-     seconds; Deploy. The Free plan allows one such rule: if one exists already, stop and say so.
-     Then Security > Settings, filter by Bot traffic: Bot Fight Mode must be off, because it can
-     challenge the app and cannot be skipped for one path. The signup form keeps Turnstile.
-  4. After a session says the live route passed: expo.dev > the Klippa project > Environment variables >
-     Production > delete `EXPO_PUBLIC_OPEN_METEO_API_KEY`. No key rotation is needed: no build ever
-     carried it.
-  Cannot be seen from here, so check while in there: Workers & Pages > yardwork > no log export is on.
+  then, in the thread). Until steps 2 to 4 are done that run stops and no build goes out; step 1 is
+  not checked by the workflow, so do not skip it. About 10 minutes. Never paste the key into a
+  chat, an issue or this repo.
+  1. Throttle first, so the paid route is never open without it. Cloudflare dashboard > getklippa.com >
+     Security > Security rules > Create rule > Rate limiting rules. Name `Weather API`; Field URI
+     Path, Operator equals, Value `/api/weather/daily`; same characteristics: IP; 20 requests per 10
+     seconds; action Block (not a challenge); duration 10 seconds; Deploy. The Free plan allows one
+     such rule: if one exists already, stop and say so. Then Security > Settings, filter by Bot
+     traffic: Bot Fight Mode must be off, because it can challenge the app and cannot be skipped
+     for one path. The signup form keeps Turnstile.
+  2. Workers & Pages > yardwork > Settings > Variables and Secrets. Choose the Production environment
+     (not Preview) > Add. Type: Secret (encrypted). Name: `OPEN_METEO_API_KEY`. Value: the
+     Open-Meteo key from your Open-Meteo account or welcome email. Save.
+  3. Same project > Deployments > newest Production deployment > the three dots > Retry deployment.
+     A secret only reaches a new deployment. Then tell a session, which tests the live route.
+  4. After the session says it passed: expo.dev > the Klippa project > Environment variables >
+     Production > delete `EXPO_PUBLIC_OPEN_METEO_API_KEY`. While there, look at Builds: the newest
+     production build should be 24 (2026-12-26). If so no key rotation is needed; if there is a
+     newer one, say so before anything else.
 
 - Kent asked 2026-12-29 (site review feedback), so these go to him now, not in the digest:
   1. TestFlight public link says "This beta isn't accepting any new testers right now" (checked

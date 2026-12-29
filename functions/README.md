@@ -13,4 +13,5 @@ Daily highs, lows and rain for the app, from Open-Meteo's paid host, so the paid
 - Cache: one hour in Cloudflare's cache, per data center, keyed by rounded coordinate and range. `x-klippa-cache` says `HIT` or `MISS`.
 - Errors: 502 (Open-Meteo refused or answered badly), 503 (no secret), 504 (over 4 s), always `{"error":"weather_unavailable"}`. The reason is in the live function log as a status only, never the key or coordinate.
 - Rate limit: a zone rule in the Cloudflare dashboard, not code. Path equals `/api/weather/daily`, by IP, 20 requests per 10 seconds, Block. The function refuses every other hostname and spelling of the path, because the rule would not see them.
+- Known limit: Open-Meteo counts a request over 14 days as several calls (108 days is about 7.7), so one address holding the full rate with new coordinates could use the plan's 1M monthly calls in about a day. Open-Meteo emails at 80, 90 and 100 percent and says it has no hard cutoff today. If that email comes, lower the rule's number first.
 - Check the live route: `node scripts/check-weather-endpoint.mjs` (the TestFlight workflow runs it before a build).

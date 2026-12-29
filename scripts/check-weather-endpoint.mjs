@@ -12,9 +12,7 @@ const checks = [
   ['an unknown parameter is refused', `${PLACE}&past_days=7&forecast_days=16&hourly=rain`, 400],
 ];
 
-let failed = 0;
-for (const [name, query, status, days] of checks) {
-  let result;
+async function check(name, query, status, days) {
   try {
     const res = await fetch(`${BASE}?${query}`, { signal: AbortSignal.timeout(5000) });
     const daily = days && res.ok ? (await res.json()).daily : null;
@@ -24,14 +22,25 @@ for (const [name, query, status, days] of checks) {
         Number.isFinite(daily.temperature_2m_min?.[i]),
     ).length;
     // A day or two can lack a reading at the edges; the app drops those itself.
-    const ok = res.status === status && (!days || (daily?.time?.length === days && usable >= days - 2));
-    if (!ok) failed += 1;
+    const ok =
+      res.status === status && (!days || (daily?.time?.length === days && usable >= days - 2));
     const cache = res.headers.get('x-klippa-cache') ?? '-';
-    result = `${ok ? 'ok  ' : 'FAIL'} ${name}: status ${res.status}, usable days ${usable}, cache ${cache}`;
+    return { ok, line: `${name}: status ${res.status}, usable days ${usable}, cache ${cache}` };
   } catch (error) {
-    failed += 1;
-    result = `FAIL ${name}: ${error?.name ?? 'Error'}`;
+    return { ok: false, line: `${name}: ${error?.name ?? 'Error'}` };
   }
-  console.log(result);
 }
-process.exit(failed ? 1 : 0);
+
+let failed = false;
+for (const args of checks) {
+  let result = await check(...args);
+  if (!result.ok) {
+    // One slow answer should not cost the weekly build.
+    console.log(`retrying ${result.line}`);
+    await new Promise((resolve) => setTimeout(resolve, 5000));
+    result = await check(...args);
+  }
+  if (!result.ok) failed = true;
+  console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${result.line}`);
+}
+process.exitCode = failed ? 1 : 0;

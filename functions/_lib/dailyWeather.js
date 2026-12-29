@@ -122,6 +122,7 @@ async function askUpstream(query, key) {
     });
     if (res.status !== 200) {
       log(`upstream status ${res.status}`);
+      void res.body?.cancel().catch(() => {});
       return { error: fail(502, 'weather_unavailable') };
     }
     const picked = pickDaily(await res.json());
