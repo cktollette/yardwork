@@ -209,7 +209,8 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    day, your usual and the curve; `Dormant`; other states keep their strings; `2+ weeks` when the
    15-day forecast never reaches the usual). PR 2 split too: 2a SHIPPED 2026-12-28 (Session hero
    and Lawn hero, no title bar, wordmark in the hero, status bar light over it; the map slot shows
-   plain until PR 3). Next: 2b, the Season hero (replaces the season recap row), then PR 3 (map).
+   plain until PR 3). 2b SHIPPED 2026-12-29 (Season hero in place of the recap row when the
+   recap is on offer and nothing is logged this week; Last session card under it). Next: PR 3 (map).
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
@@ -251,6 +252,14 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Bold Home, part 2b (D-131, item 26). RISKY UI CHANGE, check on a phone: from December to
+  February, with no session logged this week, the top of Home is the Season hero: the newest
+  After photo of a mow this season (or the plain band with the lawn art), `Your 2026 season`,
+  `14 mows` in the slanted face, hours, sq ft and the longest streak, and a white
+  `See your season` button that opens the recap card. Under it `Start mow`, `Log a past mow`,
+  and a Last session card (lawn art at the left, `Last mow`, the duration, `Dec 6 - 2,503 sq ft`)
+  that opens the mow. The old `Your 2026 season` row is gone. Check: the bottom text reads on a
+  bright photo, nothing overlaps the lawn art on the plain band. Unit tests only.
 - Bold Home, part 2a (D-131, item 26). RISKIEST UI CHANGE so far, look at it first: Home has no
   title bar now. The top is a picture edge to edge under the status bar with the white wordmark:
   the last session's After photo (452 tall) or a plain dark green band (200 tall). Under it, on
