@@ -1027,6 +1027,25 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
+- URGENT, sent mid-week 2026-12-29 because new visitors hit dead ends:
+  1. TestFlight public link says "This beta isn't accepting any new testers right now" (checked
+     2026-12-29). App Store Connect > Apps > Klippa > TestFlight > the external group under
+     External Testing (the one with the public link). Check three things there:
+     a. Public Link: if it says the link is off, click Enable Public Link.
+     b. Tester limit: if testers equal the limit, click Edit beside the limit and set 10000.
+     c. Builds: the group needs at least one build whose status is Testing (green). If the list is
+        empty or every build shows Ready to Submit / Waiting for Review, click the + beside Builds,
+        pick the newest build, and submit it for Beta App Review (about a day). Expired builds also
+        count as none.
+     Then open https://testflight.apple.com/join/QvBmZysn on a phone not signed in as you; it
+     should offer Accept. Meanwhile the site sends anyone who sees "full" to the email form.
+  2. www.getklippa.com returns Cloudflare error 522 (checked 2026-12-29). Cloudflare dashboard:
+     a. Workers & Pages > yardwork > Custom domains > Set up a custom domain > type
+        `www.getklippa.com` > Continue > Activate domain. Wait for Active (a few minutes).
+     b. Websites > getklippa.com > Rules > Overview > Create rule > Redirect Rule > use the template
+        "Redirect from WWW to root" > Deploy. Then https://www.getklippa.com/support should land on
+        https://getklippa.com/support.
+
 - Launch countries: United States only (Kent said yes 2026-12-29, D-133). In App Store Connect >
   Klippa > Pricing and Availability > Countries or Regions, deselect all, select United States,
   Save. Before the 2027-01-26 submission. Move to Done by Kent once saved. Shown 2026-12-29.

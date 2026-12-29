@@ -16,6 +16,9 @@ Production branch: `main`.
 
 Referenced by the pages, kept alongside them in `site/`:
 
+- `wordmark-white.svg` - the wordmark in white for the green hero (same paths as
+  `wordmark-gradient.svg`, fills set to white). The hero shows `shot-1.png` and `shot-2.png` as
+  overlapping phones, like `og.png`.
 - `favicon.png` — square app icon (favicon + apple-touch-icon), 1024×1024.
 - `og.png` - Open Graph / Twitter social share card (1200x630): the white
   wordmark on primary green with two phone screens.
