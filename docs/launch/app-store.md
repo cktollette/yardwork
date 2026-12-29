@@ -156,9 +156,9 @@ keeps sampled request records for up to 31 days, which can hold the IP and the r
 
 ## Where it launches (2026-12-28)
 
-The seller is Kent's own legal name (App Store Connect > Business). Availability is still the
-default, 175 countries. Decided 2026-12-29 (Kent, D-133): United States only for v1; Kent changes
-it in App Store Connect (Blocked on Kent in `docs/now.md` until done).
+The seller is Kent's own legal name (App Store Connect > Business). Decided 2026-12-29 (Kent,
+D-133): United States only for v1. Kent set availability to the United States only in App Store
+Connect on 2026-12-29 (it was the default, 175 countries).
 The app speaks US lawn care (USDA zones, F, US grass types). EU distribution needs a trader status
 declaration under the Digital Services Act; an app that sells a subscription (Pro, after the free
 launch) is a trader, and a

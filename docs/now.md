@@ -1087,10 +1087,6 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
         yardwork > Custom domains > Set up a custom domain > `www.getklippa.com` > Activate domain,
         and test again.
 
-- Launch countries: United States only (Kent said yes 2026-12-29, D-133). In App Store Connect >
-  Klippa > Pricing and Availability > Countries or Regions, deselect all, select United States,
-  Save. Before the 2027-01-26 submission. Move to Done by Kent once saved. Shown 2026-12-29.
-
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
   take a few days to process it. Shown 2026-12-07, shown 2026-12-13, shown 2026-12-20.
@@ -1106,6 +1102,8 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 Done by Kent: seller name, 2026-12-28. App Store Connect > Business shows Kent's own legal name
 (not a family member's), so the listing's seller is Kent. Availability there is the default, 175
 countries; see Needs your call on where to launch.
+
+Done by Kent: launch countries set to United States only in App Store Connect, 2026-12-29 (D-133).
 
 Done by Kent: Search Console verified and `sitemap.xml` submitted, 2026-12-28.
 
