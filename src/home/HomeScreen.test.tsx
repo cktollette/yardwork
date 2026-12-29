@@ -639,6 +639,34 @@ describe('HomeScreen - Season hero (D-131, replaces the recap row)', () => {
     expect(t.root.findByProps({ testID: 'hero-photo' }).props.source).toEqual({ uri: 'file:///mow.jpg' });
   });
 
+  it('a leaf cleanup as the newest session: the card names it, the photo still comes from a mow', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'leaf', job: 'leaf_cleanup', startedAt: LAST_WEEK, afterPhotoUri: 'file:///leaves.jpg' }),
+      makeMow({ id: 'a', startedAt: TWO_WEEKS_AGO, afterPhotoUri: 'file:///mow.jpg' }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Last leaf cleanup');
+    expect(t.root.findByProps({ testID: 'hero-photo' }).props.source).toEqual({ uri: 'file:///mow.jpg' });
+  });
+
+  it('no lawn drawn: no sq ft stat, the card shows the date alone and no art; 1 mow', async () => {
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([makeMow({ id: 'a', startedAt: LAST_WEEK })]);
+    const t = await renderHome();
+    expect(text(t)).toContain('1 mow');
+    expect(text(t)).not.toContain('"sq ft"');
+    expect(text(t)).toContain(`"Nov ${new Date(LAST_WEEK).getDate()}"`);
+    expect(t.root.findAllByProps({ testID: 'last-session-art' })).toHaveLength(0);
+  });
+
+  it('the card art draws only the zones the session covered', async () => {
+    listMows.mockResolvedValue([makeMow({ id: 'a', startedAt: LAST_WEEK, zoneIds: ['front'] })]);
+    const t = await renderHome();
+    const art = t.root.findByProps({ testID: 'last-session-art' });
+    const zones = art.findAll((n) => Array.isArray(n.props.zones))[0].props.zones;
+    expect(zones.map((z: { id: string }) => z.id)).toEqual(['front']);
+  });
+
   it('the Last session card opens Mow detail for the newest session', async () => {
     listMows.mockResolvedValue([makeMow({ id: 'newest', startedAt: LAST_WEEK })]);
     const t = await renderHome();

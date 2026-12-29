@@ -8,10 +8,19 @@ import type { HeroStat } from './heroModel';
 export const SEASON_HERO_HEIGHT = 560;
 export const SEASON_SCRIM: readonly ScrimStop[] = [
   { at: 0, opacity: 0.42 },
-  { at: 0.24, opacity: 0 },
-  { at: 0.4, opacity: 0 },
-  { at: 0.88, opacity: 0.86 },
+  { at: 0.22, opacity: 0 },
+  { at: 0.32, opacity: 0 },
+  { at: 0.62, opacity: 0.8 },
+  { at: 0.88, opacity: 0.9 },
 ];
+/**
+ * Where the top of the bottom block (`Your 2026 season`) sits, as a fraction
+ * of the hero's height, with a margin. The scrim must give white text 4.5:1
+ * there over a pure white photo (bold-home.md); the test checks it.
+ */
+export const SEASON_LABEL_AT = 0.55;
+/** Text in the block is capped so it cannot grow up into the lawn art. */
+const MAX_SCALE = 1.2;
 /** Room under the lawn art for the bottom block (label, count, stats, button). */
 const BOTTOM_BLOCK = 250;
 
@@ -59,7 +68,7 @@ export default function SeasonHero({
       >
         <View style={styles.bottom}>
           <View accessible accessibilityLabel={a11y}>
-            <Text style={styles.label}>{`Your ${year} season`}</Text>
+            <Text style={styles.label} maxFontSizeMultiplier={MAX_SCALE}>{`Your ${year} season`}</Text>
             <DisplayText size={typography.heroSeason} color={colors.onPhoto}>
               {count}
             </DisplayText>
@@ -67,8 +76,8 @@ export default function SeasonHero({
               <View style={styles.stats}>
                 {stats.map((s, i) => (
                   <View key={s.label} style={[styles.stat, i > 0 && styles.statRule]}>
-                    <Text style={styles.statValue}>{s.value}</Text>
-                    <Text style={styles.statLabel}>{s.label}</Text>
+                    <Text style={styles.statValue} maxFontSizeMultiplier={MAX_SCALE}>{s.value}</Text>
+                    <Text style={styles.statLabel} maxFontSizeMultiplier={MAX_SCALE}>{s.label}</Text>
                   </View>
                 ))}
               </View>
@@ -81,7 +90,7 @@ export default function SeasonHero({
             accessibilityHint="Opens your season recap to share"
             style={({ pressed }) => [styles.button, pressed && styles.pressed]}
           >
-            <Text style={styles.buttonText}>See your season</Text>
+            <Text style={styles.buttonText} maxFontSizeMultiplier={MAX_SCALE}>See your season</Text>
           </Pressable>
         </View>
       </HeroPicture>

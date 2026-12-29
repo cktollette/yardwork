@@ -40,9 +40,9 @@ export default function LastSessionCard({ label, duration, meta, zones, onOpen }
         </View>
       )}
       <View style={styles.text}>
-        <Text style={styles.label}>{label}</Text>
+        <Text style={styles.label} maxFontSizeMultiplier={1.3}>{label}</Text>
         <DisplayText size={typography.cardWordSmall}>{duration}</DisplayText>
-        <Text style={styles.meta}>{meta}</Text>
+        <Text style={styles.meta} maxFontSizeMultiplier={1.3}>{meta}</Text>
       </View>
     </Pressable>
   );
@@ -51,7 +51,7 @@ export default function LastSessionCard({ label, duration, meta, zones, onOpen }
 const styles = StyleSheet.create({
   card: {
     flexDirection: 'row',
-    height: LAST_SESSION_HEIGHT,
+    minHeight: LAST_SESSION_HEIGHT,
     borderRadius: HOME_CARD_RADIUS,
     overflow: 'hidden',
     backgroundColor: colors.surface,

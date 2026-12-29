@@ -308,7 +308,7 @@ export default function HomeScreen({ navigation }: Props) {
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const season = seasonCardModel(mows, now);
   // The Pre-emergent card replaces the season row's set, ask and open states
-  // (D-131); the no-zone row stays a row, and the recap row shows beside the card.
+  // (D-131); the no-zone row stays a row; the Season hero, when on offer, sits above it.
   const preEmergent = mowInProgress
     ? null
     : preEmergentCardModel({
@@ -331,9 +331,10 @@ export default function HomeScreen({ navigation }: Props) {
             typeof m.afterPhotoUri === 'string' &&
             m.afterPhotoUri.length > 0,
         )?.afterPhotoUri ?? null);
+  const lastLines = lastSessionLines(lastJob, lastMow.startedAt, lastMowArea);
   // The zones the last session covered, for the Last session card's art.
   const lastZones =
-    lastMow.zoneIds === undefined
+    lastMow.zoneIds == null
       ? property.zones
       : property.zones.filter((z) => lastMow.zoneIds!.includes(z.id));
 
@@ -451,9 +452,9 @@ export default function HomeScreen({ navigation }: Props) {
 
         {seasonHero !== null && (
           <LastSessionCard
-            label={lastSessionLines(lastJob, lastMow.startedAt, lastMowArea).label}
+            label={lastLines.label}
             duration={formatDuration(lastMow.durationSeconds)}
-            meta={lastSessionLines(lastJob, lastMow.startedAt, lastMowArea).meta}
+            meta={lastLines.meta}
             zones={lastZones}
             onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
           />
