@@ -290,3 +290,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   than the old count-and-bar layout. The spec only covers a known due date. Alternatives rejected:
   keeping the old layout for this one state (two looks for one card), and drawing a 15-day curve
   that never meets the usual (a long dotted line that says less than the words). Reversible: cheap.
+- **D-133** (2026-12-29, Kent): v1 launches in the United States only. The app is built for US lawns
+  (USDA zones, F, US grass types), and EU distribution needs trader status, which puts the
+  seller's address on the EU listing (Kent's home address on an individual account). Alternatives
+  rejected: all 175 countries, US plus the EU. Canada and the UK can follow after launch; the EU
+  waits for a business address. Reversible: cheap.
