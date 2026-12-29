@@ -15,3 +15,4 @@ Daily highs, lows and rain for the app, from Open-Meteo's paid host, so the paid
 - Rate limit: a zone rule in the Cloudflare dashboard, not code. Path equals `/api/weather/daily`, by IP, 20 requests per 10 seconds, Block. The function refuses every other hostname and spelling of the path, because the rule would not see them.
 - Known limit: Open-Meteo counts a request over 14 days as several calls (108 days is about 7.7), so one address holding the full rate with new coordinates could use the plan's 1M monthly calls in about a day. Open-Meteo emails at 80, 90 and 100 percent and says it has no hard cutoff today. If that email comes, lower the rule's number first.
 - Check the live route: `node scripts/check-weather-endpoint.mjs` (the TestFlight workflow runs it before a build).
+- Coverage: on 2026-12-29 the paid host returned nulls before about 55 days back; the free host did not. The nulls are passed on and the app drops those days.
