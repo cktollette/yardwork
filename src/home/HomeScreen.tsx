@@ -332,7 +332,7 @@ export default function HomeScreen({ navigation }: Props) {
             m.afterPhotoUri.length > 0,
         )?.afterPhotoUri ?? null);
   const lastLines = lastSessionLines(lastJob, lastMow.startedAt, lastMowArea);
-  // The zones the last session covered, for the Last session card's art.
+  // The zones the last session covered: the Session hero's map, the Last session card's art.
   const lastZones =
     lastMow.zoneIds == null
       ? property.zones
@@ -403,6 +403,7 @@ export default function HomeScreen({ navigation }: Props) {
                       : { label: 'Start mow', onPress: startMow }
                 }
                 onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
+                mapZones={lastZones}
                 onPictureHeight={setHeroHeight}
               />
             </View>

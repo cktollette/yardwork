@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
@@ -6,6 +6,8 @@ import LawnArt from '../lawn/LawnArt';
 import type { LawnArtZone } from '../lawn/lawnArtGeometry';
 import Wordmark from '../share/Wordmark';
 import { colors } from '../theme';
+import HeroMap from './HeroMap';
+import { mapAvailable, mapZones } from './heroMap';
 
 /** One scrim stop: where (0 to 1, top to bottom) and how dark `heroScrim` is there. */
 export type ScrimStop = { at: number; opacity: number };
@@ -21,8 +23,16 @@ type Props = {
   plainHeight: number;
   /** Scrim over a photo. The plain ground needs none (white on `deepGreen` passes). */
   scrim: readonly ScrimStop[];
-  /** Zones for `LawnArt` on the plain ground (the map's stand-in), if any. */
+  /** Zones for `LawnArt` on the plain ground, if any. Defaults to `map`. */
   lawn?: LawnArtZone[];
+  /**
+   * Zones for the map picture (PR 3), used when there is no photo. It takes
+   * `photoHeight`. While it loads, offline, or with no token, the plain
+   * ground with `LawnArt` stands in: a map failure is never an error screen.
+   */
+  map?: LawnArtZone[];
+  /** Scrim over the map, when it differs from the photo's. Defaults to `scrim`. */
+  mapScrim?: readonly ScrimStop[];
   /** Height kept clear for the text at the bottom, under the art. */
   artReserve?: number;
   /** Text laid over the bottom of the picture (Season and Lawn heroes). */
@@ -45,6 +55,8 @@ export default function HeroPicture({
   plainHeight,
   scrim,
   lawn,
+  map,
+  mapScrim,
   artReserve = 200,
   children,
   testID,
@@ -52,9 +64,21 @@ export default function HeroPicture({
 }: Props) {
   const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState<string | null>(null);
+  const [mapReady, setMapReady] = useState(false);
+  const [mapFailed, setMapFailed] = useState(false);
   const uri = photoUri !== null && photoUri !== failed ? photoUri : null;
-  const height = uri !== null ? photoHeight : plainHeight;
+  // Keyed on content, not identity: callers build `map` each render, and the
+  // map's shape should only be re-sent to the native source when it changes.
+  const mapKey = map === undefined ? '' : JSON.stringify(map.map((z) => [z.id, z.vertices]));
+  const drawable = useMemo(() => (map === undefined ? [] : mapZones(map)), [mapKey]);
+  // The map keeps its height when it fails, so the layout does not jump.
+  const wantsMap = uri === null && drawable.length > 0 && mapAvailable();
+  const showMap = wantsMap && !mapFailed;
+  const height = uri !== null || wantsMap ? photoHeight : plainHeight;
   const top = insets.top + WORDMARK_GAP;
+  const artZones = lawn ?? drawable;
+  // Text over the picture sits in the bottom `artReserve`; keep the lawn above it.
+  const reserve = children !== undefined ? artReserve : 0;
   return (
     <View
       style={[styles.picture, { height }]}
@@ -82,15 +106,41 @@ export default function HeroPicture({
             <Scrim stops={scrim} />
           </>
         ) : (
-          lawn !== undefined &&
-          lawn.length > 0 && (
-            <View style={[styles.art, { top: top + WORDMARK_HEIGHT + 16 }]} testID="hero-lawn-art">
-              <LawnArt
-                zones={lawn}
-                height={Math.max(0, Math.min(200, height - top - WORDMARK_HEIGHT - 16 - artReserve))}
+          <>
+            {showMap && (
+              <HeroMap
+                zones={drawable}
+                padTop={top + WORDMARK_HEIGHT + 24}
+                padBottom={reserve + 24}
+                ornamentTop={top + WORDMARK_HEIGHT + 8}
+                onLoaded={() => setMapReady(true)}
+                onFailed={() => {
+                  if (__DEV__) console.warn('[home] hero map failed to load; plain instead');
+                  setMapFailed(true);
+                }}
               />
-            </View>
-          )
+            )}
+            {showMap && mapReady ? (
+              <Scrim stops={mapScrim ?? scrim} />
+            ) : (
+              artZones.length > 0 && (
+                <View style={styles.plain} pointerEvents="none">
+                  <View
+                    style={[styles.art, { top: top + WORDMARK_HEIGHT + 16 }]}
+                    testID="hero-lawn-art"
+                  >
+                    <LawnArt
+                      zones={artZones}
+                      height={Math.max(
+                        0,
+                        Math.min(200, height - top - WORDMARK_HEIGHT - 16 - artReserve),
+                      )}
+                    />
+                  </View>
+                </View>
+              )
+            )}
+          </>
         )}
         <View style={[styles.wordmark, { top }]}>
           <Wordmark
@@ -125,5 +175,13 @@ function Scrim({ stops }: { stops: readonly ScrimStop[] }) {
 const styles = StyleSheet.create({
   picture: { backgroundColor: colors.deepGreen, overflow: 'hidden' },
   wordmark: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
+  plain: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: colors.deepGreen,
+  },
   art: { position: 'absolute', left: 32, right: 32, alignItems: 'stretch', opacity: 0.9 },
 });

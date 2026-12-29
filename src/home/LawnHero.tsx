@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import DisplayText from '../components/DisplayText';
 import type { LawnArtZone } from '../lawn/lawnArtGeometry';
 import { colors, spacing, typography } from '../theme';
-import HeroPicture from './HeroPicture';
+import HeroPicture, { type ScrimStop } from './HeroPicture';
 
 export const LAWN_HERO_HEIGHT = 560;
 export const LAWN_HERO_PLAIN_HEIGHT = 380;
@@ -18,9 +18,17 @@ type Props = {
   onHeight?: (height: number) => void;
 };
 
+/** Over the map only: the plain ground needs none. */
+export const LAWN_SCRIM: readonly ScrimStop[] = [
+  { at: 0, opacity: 0.6 },
+  { at: 0.24, opacity: 0 },
+  { at: 0.38, opacity: 0 },
+  { at: 0.78, opacity: 0.92 },
+];
+
 /**
  * The Lawn hero (bold-home.md): Home before any session. With zones, the
- * lawn's picture (the map from PR 3; until then and whenever it cannot load,
+ * lawn's picture (the map; while it loads or whenever it cannot,
  * `LawnArt` on `deepGreen`), `Your lawn` and its size. With none, plain:
  * `Your season`, `0 mows` and the link to draw the lawn. Reads as one
  * element; the link is its own.
@@ -41,6 +49,8 @@ export default function LawnHero({ zones, areaText, onDrawLawn, onHeight }: Prop
           plainHeight={drawn ? LAWN_HERO_HEIGHT : LAWN_HERO_PLAIN_HEIGHT}
           scrim={[]}
           lawn={drawn ? zones : undefined}
+          map={drawn ? zones : undefined}
+          mapScrim={LAWN_SCRIM}
         >
           <View style={styles.bottom}>
             <Text style={styles.label}>{label}</Text>

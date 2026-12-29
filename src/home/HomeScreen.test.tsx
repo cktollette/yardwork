@@ -8,7 +8,7 @@ import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { LinearGradient } from 'react-native-svg';
 import StreakRing from '../components/StreakRing';
 import { IDLE_TIMER, pause, start, type TimerState } from '../mow/mowSegments';
-import type { Mow, Property } from '../mow/models';
+import type { Mow, Position, Property } from '../mow/models';
 import type { RootStackParamList, RootTabParamList } from '../mow/navigation';
 import { colors } from '../theme';
 import HomeScreen from './HomeScreen';
@@ -592,6 +592,101 @@ describe('HomeScreen - ALL TIME', () => {
         for (const s of strings) expect(s).toMatch(/^[\x00-\x7F]*$/);
       }
     }
+  });
+});
+
+describe('HomeScreen - the hero map (D-131, part 3)', () => {
+  const RING = (lng: number): Position[] => [
+    [lng, 32.9],
+    [lng + 0.001, 32.9],
+    [lng + 0.001, 32.901],
+  ];
+  const MAPPED: Property = {
+    ...PROPERTY,
+    zones: [
+      { id: 'front', name: 'Front', vertices: RING(-97.1), areaSqFt: 6200 },
+      { id: 'back', name: 'Back', vertices: RING(-97.2), areaSqFt: 3800 },
+    ],
+  };
+  const saved = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN = 'pk.test';
+    getProperty.mockResolvedValue(MAPPED);
+  });
+  afterEach(() => {
+    process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN = saved;
+  });
+  const host = (t: ReactTestRenderer, type: string) =>
+    t.root.findAll((n) => n.type === type);
+  const pictureHeight = (t: ReactTestRenderer, id: string) => {
+    const node = t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === id)[0];
+    return StyleSheet.flatten(node.props.style).height;
+  };
+
+  it('Session hero with no photo: the map of the covered zones, 452 tall, art until it loads', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK, zoneIds: ['front'] })]);
+    const t = await renderHome();
+    expect(host(t, 'MapView')).toHaveLength(1);
+    expect(pictureHeight(t, 'session-hero-picture')).toBe(452);
+    const source = host(t, 'ShapeSource')[0];
+    expect(source.props.id).toBe('hero-zones');
+    expect(source.props.shape.features.map((f: { id: string }) => f.id)).toEqual(['front']);
+    // Every gesture off; the logo and attribution stay on, under the wordmark.
+    const map = host(t, 'MapView')[0].props;
+    expect(map).toMatchObject({
+      scrollEnabled: false,
+      zoomEnabled: false,
+      pitchEnabled: false,
+      rotateEnabled: false,
+      logoEnabled: true,
+      attributionEnabled: true,
+    });
+    expect(map.logoPosition.top).toBe(map.attributionPosition.top);
+    // Loading: the lawn art stands in.
+    expect(t.root.findAllByProps({ testID: 'hero-lawn-art' }).length).toBeGreaterThan(0);
+    await act(async () => map.onDidFinishLoadingMap());
+    expect(t.root.findAllByProps({ testID: 'hero-lawn-art' })).toHaveLength(0);
+  });
+
+  it('a map that fails stays plain with the art, at the same height, never an error', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
+    const t = await renderHome();
+    await act(async () => host(t, 'MapView')[0].props.onDidFailLoadingMap());
+    expect(host(t, 'MapView')).toHaveLength(0);
+    expect(t.root.findAllByProps({ testID: 'hero-lawn-art' }).length).toBeGreaterThan(0);
+    expect(pictureHeight(t, 'session-hero-picture')).toBe(452);
+    expect(text(t)).not.toContain('Something went wrong');
+  });
+
+  it('a photo wins over the map', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ startedAt: THIS_WEEK, afterPhotoUri: 'file:///after.jpg' }),
+    ]);
+    const t = await renderHome();
+    expect(host(t, 'MapView')).toHaveLength(0);
+  });
+
+  it('no token, or no drawable zone: plain at 200, no map', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
+    process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN = '';
+    let t = await renderHome();
+    expect(host(t, 'MapView')).toHaveLength(0);
+    expect(pictureHeight(t, 'session-hero-picture')).toBe(200);
+    process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN = 'pk.test';
+    getProperty.mockResolvedValue(PROPERTY); // zones with no vertices
+    t = await renderHome();
+    expect(host(t, 'MapView')).toHaveLength(0);
+  });
+
+  it('the Lawn hero and the Season hero show the whole lawn', async () => {
+    listMows.mockResolvedValue([]);
+    let t = await renderHome();
+    expect(host(t, 'ShapeSource')[0].props.shape.features).toHaveLength(2);
+    listMows.mockResolvedValue([makeMow({ startedAt: LAST_WEEK, zoneIds: ['front'] })]);
+    t = await renderHome();
+    expect(t.root.findAllByProps({ testID: 'season-hero' }).length).toBeGreaterThan(0);
+    expect(host(t, 'MapView')).toHaveLength(1);
+    expect(host(t, 'ShapeSource')[0].props.shape.features).toHaveLength(2);
   });
 });
 
