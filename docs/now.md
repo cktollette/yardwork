@@ -207,7 +207,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    Home card style, Season card, Yard Report card restyle, `ALL TIME` off Home). 1b SHIPPED
    2026-12-27 (the Pre-emergent card). 1c SHIPPED 2026-12-28 (Grass growth card: `Next mow`, the
    day, your usual and the curve; `Dormant`; other states keep their strings; `2+ weeks` when the
-   15-day forecast never reaches the usual). Next: PR 2 (photo and plain heroes), then PR 3 (map).
+   15-day forecast never reaches the usual). PR 2 split too: 2a SHIPPED 2026-12-28 (Session hero
+   and Lawn hero, no title bar, wordmark in the hero, status bar light over it; the map slot shows
+   plain until PR 3). Next: 2b, the Season hero (replaces the season recap row), then PR 3 (map).
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
@@ -249,6 +251,15 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Bold Home, part 2a (D-131, item 26). RISKIEST UI CHANGE so far, look at it first: Home has no
+  title bar now. The top is a picture edge to edge under the status bar with the white wordmark:
+  the last session's After photo (452 tall) or a plain dark green band (200 tall). Under it, on
+  white: `Mowed yesterday` / `Mowed Thu` / `Last mow - Dec 6`, the duration in the slanted face,
+  the streak ring (bigger), a status line only when the week is not done, up to three stats
+  (sq ft, height, bags, steps) and the filled button. `Log a past mow` sits under it. Before any
+  session: `Your lawn` and its size over the lawn art, or `Your season` / `0 mows` and
+  `Draw your lawn`. Check: the status bar text is white over the picture and dark once scrolled
+  past it, the wordmark clears the notch, a photo fills without stretching. Unit tests only.
 - Paid weather (item 18a). The Grass growth card and the Yard Report now get daily temperatures
   from Open-Meteo's paid host with Kent's key. If the card in this build says `Could not load the
   weather.` where it loaded before, the key is wrong or not in the build. Never fetched from here

@@ -7,18 +7,12 @@ import MowListScreen from '../mow/MowListScreen';
 import MowTimerScreen from '../mow/MowTimerScreen';
 import type { RootTabParamList } from '../mow/navigation';
 import ProfileScreen from '../profile/ProfileScreen';
-import Wordmark from '../share/Wordmark';
 import { colors } from '../theme';
 import FloatingTabBar from './FloatingTabBar';
 
 export { TAB_BAR_CLEARANCE, useTabBarClearance } from './tabBarMetrics';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
-
-/** Home's header artwork: the mark-only wordmark, flat `primary`, 22 tall. */
-function HomeHeaderTitle() {
-  return <Wordmark variant="mark" color={colors.primary} height={22} testID="home-wordmark" />;
-}
 
 /**
  * The five tabs, in order: Home, Profile, Mow, Log, Lawn. Mow is a real tab
@@ -42,12 +36,9 @@ export default function RootTabs() {
         <Tab.Screen
           name="Home"
           component={HomeScreen}
-          options={{
-            title: 'Klippa',
-            tabBarLabel: 'Home',
-            headerTitle: HomeHeaderTitle,
-            headerTitleAlign: 'center',
-          }}
+          // No title bar: the hero runs under the status bar with its own
+          // wordmark (bold-home.md, D-131).
+          options={{ title: 'Klippa', tabBarLabel: 'Home', headerShown: false }}
         />
         <Tab.Screen
           name="Profile"
