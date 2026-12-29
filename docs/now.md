@@ -1065,14 +1065,6 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- Kent asked 2026-12-29 (site review feedback). TestFlight public link: fixed by Kent, it offers
-  to join again (checked 2026-12-29); the hero strip's "Beta full" line is gone. www.getklippa.com:
-  Kent deployed the "Redirect from WWW to root" rule 2026-12-29. Not verifiable from agent sessions
-  (the proxy blocks that host); Kent confirms on his phone that https://www.getklippa.com/support
-  lands on https://getklippa.com/support. If it still errors: DNS > Records, delete the `www`
-  record, then Workers & Pages > yardwork > Custom domains > Set up a custom domain >
-  `www.getklippa.com` > Activate domain.
-
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
   take a few days to process it. Shown 2026-12-07, shown 2026-12-13, shown 2026-12-20.
@@ -1084,6 +1076,10 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 
 - Watch five people who have never used Klippa open it for the first time, before 2027-01-23. Say
   nothing, note the first place each one stops, and send the notes. Shown 2026-12-26, shown 2026-12-27.
+
+Done by Kent: site dead ends, 2026-12-29. TestFlight public link turned back on (join page
+offers to join); www.getklippa.com redirects to the root via a Cloudflare Redirect Rule (Kent
+confirmed /support on his phone).
 
 Done by Kent: seller name, 2026-12-28. App Store Connect > Business shows Kent's own legal name
 (not a family member's), so the listing's seller is Kent. Availability there is the default, 175
