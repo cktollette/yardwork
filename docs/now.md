@@ -1065,27 +1065,13 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- Kent asked 2026-12-29 (site review feedback), so these go to him now, not in the digest:
-  1. TestFlight public link says "This beta isn't accepting any new testers right now" (checked
-     2026-12-29). App Store Connect > Apps > Klippa > TestFlight > the external group under
-     External Testing (the one with the public link). Check three things there:
-     a. Public Link: if it says the link is off, click Enable Public Link.
-     b. Tester limit: if testers equal the limit, click Edit beside the limit and set 10000.
-     c. Builds: the group needs at least one build whose status is Testing (green). If the list is
-        empty or every build shows Ready to Submit / Waiting for Review, click the + beside Builds,
-        pick the newest build, and submit it for Beta App Review (about a day). Expired builds also
-        count as none. If a build shows Rejected, the reason is on that build's page.
-     Then open https://testflight.apple.com/join/QvBmZysn on a phone not signed in as you; it
-     should offer Accept. Meanwhile the hero strip on `index.html` says "Beta full, or not on
-     iPhone? Leave your email": once the link works, the site track drops "Beta full, or" from it.
-  2. www.getklippa.com returns Cloudflare error 522 (checked 2026-12-29). Cloudflare dashboard:
-     a. Open the getklippa.com zone (account home > getklippa.com) > Rules > Overview > Create rule >
-        Redirect Rule > template "Redirect from WWW to root" > Deploy. Test: https://www.getklippa.com/support
-        should land on https://getklippa.com/support. That alone usually fixes it, because a 522 means
-        a proxied www DNS record already exists and the rule answers before the origin is tried.
-     b. Only if www still errors: DNS > Records, delete the `www` record, then Workers & Pages >
-        yardwork > Custom domains > Set up a custom domain > `www.getklippa.com` > Activate domain,
-        and test again.
+- Kent asked 2026-12-29 (site review feedback). TestFlight public link: fixed by Kent, it offers
+  to join again (checked 2026-12-29); the hero strip's "Beta full" line is gone. www.getklippa.com:
+  Kent deployed the "Redirect from WWW to root" rule 2026-12-29. Not verifiable from agent sessions
+  (the proxy blocks that host); Kent confirms on his phone that https://www.getklippa.com/support
+  lands on https://getklippa.com/support. If it still errors: DNS > Records, delete the `www`
+  record, then Workers & Pages > yardwork > Custom domains > Set up a custom domain >
+  `www.getklippa.com` > Activate domain.
 
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
