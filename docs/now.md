@@ -226,6 +226,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    - No goal, or the goal's data missing (no zone, no lawn, zone 11+): today's header.
    Count nothing new (`first_run_finished` already carries the goal). Copy ASCII, no claims we
    cannot back.
+29. Pre-emergent page drift test (chore, S, no native change). `site/pre-emergent-north-texas.html`
+   prints every zone's window from `src/reminder/window.ts` (2027 dates, plus a leap-year note for
+   8b). Add one Jest test that reads the page's table rows and checks each against
+   `preEmergentWindow(zone, 2027)`, so a change to the window table fails CI until the page matches.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -956,11 +960,12 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
       title `Klippa - Lawn Mowing Log for iPhone` with the listing's words. Kent's Search Console tag
       is in `index.html` and verified by Kent 2026-12-28 (property https://getklippa.com); never
       remove it. Kent submitted `sitemap.xml` in Search Console 2026-12-28.
-   b. First use-case page, live by 2027-01-15 so Google has time to index it before the app's
-      North Texas window opens (Feb 22 in zone 8b, Mar 1 in 8a): when to put down pre-emergent in North Texas, with the window for
-      every hardiness zone below it. Use the dates in `src/reminder/window.ts` so the page and
-      the app agree, cite extension sources, and say it is a calendar estimate, not a soil reading.
-      One page, one promise: Klippa reminds you when your window opens.
+   b. Done 2026-12-28: `site/pre-emergent-north-texas.html` (/pre-emergent-north-texas), in the
+      sitemap and linked from the home footer. Dates come from `src/reminder/window.ts` (App track
+      item 29 adds a test that keeps them in step). No top image yet: per 6d it takes the first
+      screenshot of the App Store page it leads to, so add it with the Custom Product Page (6e). On
+      launch day swap its TestFlight button for the App Store link with the home page's. After
+      2027-01-15, check in Search Console that it is indexed.
    c. Later pages, one at a time, only where the app does the job: how big is my lawn, how often to
       mow Bermuda, a mowing log. Write the next one once Search Console shows what people search.
    d. Each page's top image is the first screenshot of the App Store page it leads to.
