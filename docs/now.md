@@ -1013,13 +1013,6 @@ listening stats are v2.
 
 ## Needs your call
 
-- Where Klippa launches (for the 2027-01-26 submission). App Store Connect is set to all 175
-  countries. Recommend: United States only for v1. The app is built for US lawns (USDA zones,
-  Fahrenheit, US grass types), and EU distribution needs Apple's EU trader status: an app that
-  sells Pro (planned after the free launch) is a trader, and a trader's address, phone and email are shown on the EU listing. For
-  an individual account that is Kent's home address. Revisit Canada and the UK after launch; the
-  EU waits for a business address (a mailbox service would do). Change: App Store Connect >
-  Klippa > Pricing and Availability > Countries or Regions. Added 2026-12-28.
 
 Nothing open. Answered 2026-12-27: Kent said yes to adding Coarse Location to the privacy label
 (the step is under Blocked on Kent).
@@ -1033,6 +1026,10 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 `$exception` from any build yet.
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
+
+- Launch countries: United States only (Kent said yes 2026-12-29, D-133). In App Store Connect >
+  Klippa > Pricing and Availability > Countries or Regions, deselect all, select United States,
+  Save. Before the 2027-01-26 submission. Move to Done by Kent once saved. Shown 2026-12-29.
 
 - Paid Apps Agreement (bank account and tax forms in App Store Connect > Business). Not needed
   yet. Needed before Pro is built, since in-app purchases do not load without it, and Apple can
