@@ -975,6 +975,17 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
       app version.
    f. Apple Ads on the same phrases: not before installs are turning into logged mows, and only
       with Kent's yes to the spend.
+   g. Search review (Kent, 2026-12-28): every two weeks from 2027-02-15, read the Search Console
+      queries that found getklippa.com, then improve one page or propose one new one (this is how
+      6c picks its next page). One useful page beats ten thin ones; no translations (US-only
+      launch); Search Console only, no paid SEO tool. Before 2027-02-01, work out the simplest
+      read-only access path (leading option: a Google Cloud service account that Kent adds as a
+      Restricted user on the property) and hand Kent exact steps once, in the digest. Access touches
+      credentials, so nothing is set up without him.
+   h. Backlink drafts (Kent, 2026-12-28): once Klippa is live on the App Store, about five good fits
+      a month (Texas lawn blogs, garden clubs, local news), each with a drafted email. Kent sends
+      every email himself; sessions never send outreach. The pre-emergent page (6b) is what they
+      link to.
 
 ## Recommended adds (for the digest)
 
