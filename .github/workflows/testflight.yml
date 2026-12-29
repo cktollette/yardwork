@@ -58,6 +58,11 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
+      # Config plugins (Mapbox, HealthKit) are resolved from node_modules when
+      # eas-cli evaluates app.config.js, so dependencies come before any eas-cli
+      # call: build:list and env:list read the project from that config too.
+      - run: npm ci
+
       # Manual runs always build. The scheduled run asks EAS which commit the
       # latest production iOS build came from and builds only if something
       # that ships in the binary changed since. Any doubt (no prior build,
@@ -92,22 +97,19 @@ jobs:
             echo "App changes since the last build ($last): building."
           fi
 
-      # Config plugins (Mapbox, HealthKit) are resolved from node_modules when
-      # eas-cli evaluates app.config.js, so dependencies must be installed.
-      - run: npm ci
-        if: steps.gate.outputs.build == 'true' && !inputs.check_only
-
       # Item 18a: never ship a build that could carry the paid weather key, or
       # one whose weather endpoint does not answer. app.config.js refuses the key
       # on the EAS worker too; checking here first saves an included build. Only
-      # the variable's name is looked for, and nothing from the list is printed.
+      # the variable's name is looked for, and nothing from the list is printed
+      # (on a failure, only eas-cli's own error).
       - name: Check the paid weather key is not in the app's environment
         if: steps.gate.outputs.build == 'true'
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           for scope in project account; do
-            if ! vars=$(npx --yes eas-cli@latest env:list production --scope "$scope" 2>/dev/null); then
+            if ! vars=$(npx --yes eas-cli@latest env:list production --scope "$scope" 2>"$RUNNER_TEMP/env-list.err"); then
+              tail -n 15 "$RUNNER_TEMP/env-list.err"
               echo "::error::Could not list the $scope EAS variables, so the key check did not run."
               exit 1
             fi
