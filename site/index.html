@@ -33,11 +33,9 @@
       --dark: #2D2A32;     /* body text; footer band */
       --green: #2E5E43;    /* buttons, headings, links, closing band (rebrand primary) */
       --green-dark: #254B36; /* derived hover/active shade of --green (rebrand primaryPressed) */
-      --border: #E2DDD5;   /* dividers and borders ONLY (was --khaki) */
+      --border: #E2E1E2;   /* dividers and borders ONLY (hairlineOnSurface; no warm neutrals) */
       --text-on-dark: #FFFFFF; /* light text on the green/dark bands (split out of --cream) */
-      --muted: #6d6873;    /* secondary text on light backgrounds (warm gray from --dark) */
-      --shadow: 0 2px 8px rgba(45, 42, 50, 0.12);
-      --shadow-hover: 0 4px 14px rgba(45, 42, 50, 0.18);
+      --muted: #6d6873;    /* secondary text on light backgrounds (cool gray from --dark) */
     }
     * { box-sizing: border-box; }
     html, body { margin: 0; }
@@ -71,29 +69,57 @@
       border-bottom: 2px solid var(--border);
     }
 
-    /* Hero - fills the first mobile screen without scrolling. */
-    .hero {
-      background: var(--bg);
-      min-height: 100svh;
-      display: flex;
-      align-items: center;
+    /* Hero (green band, the share card's layout): the mark, one line of pitch,
+       the TestFlight tap, and the app itself, all on the first screen. The
+       phones bleed off the bottom edge of the band. */
+    .hero { background: var(--green); color: var(--text-on-dark); overflow: hidden; }
+    .hero-grid {
+      max-width: 1080px;
+      margin: 0 auto;
+      padding: 28px 20px 0;
+      display: grid;
+      gap: 28px;
+      text-align: center;
     }
-    .hero .inner { text-align: center; }
-    .hero-title { margin: 0 0 6px; }
     .wordmark {
-      /* Gradient brand wordmark (transparent SVG, 1080x258). Sized by width so
-         the baked "EVERY MOW COUNTS" tagline stays legible; height derives from
-         the aspect ratio. */
+      /* White brand wordmark (transparent SVG, 1080x258), the share card's mark. */
       display: block;
       margin: 0 auto;
       width: 100%;
-      max-width: 360px;
+      max-width: 260px;
       height: auto;
     }
-    @media (min-width: 600px) {
-      .wordmark { max-width: 440px; }
+    .hero-title { font-size: 1.45rem; line-height: 1.2; margin: 16px 0 8px; }
+    .pitch { margin: 0 auto 18px; max-width: 460px; color: rgba(255, 255, 255, 0.85); }
+    .hero .expect { color: rgba(255, 255, 255, 0.85); }
+    @media (max-width: 359px) { .hero .btn { min-width: 0; padding: 16px 20px; font-size: 1.05rem; } }
+    .phones { position: relative; height: 340px; max-width: 340px; width: 100%; margin: 0 auto; }
+    .phones img {
+      position: absolute;
+      width: 58%;
+      height: auto;
+      border-radius: 22px 22px 0 0;
     }
-    .pitch { margin: 24px auto; max-width: 520px; }
+    .phones .back { left: 0; top: 0; min-height: 100%; object-fit: cover; object-position: top; }
+    .phones .front { right: 0; top: 56px; }
+    @media (min-width: 900px) {
+      .hero-grid {
+        grid-template-columns: 1fr 1fr;
+        align-items: center;
+        text-align: left;
+        padding-top: 56px;
+        gap: 40px;
+      }
+      .hero-copy { padding-bottom: 56px; }
+      .wordmark { margin: 0; max-width: 420px; }
+      .hero-title { font-size: 2.1rem; }
+      .pitch { margin-left: 0; }
+      .hero .cta { text-align: left; }
+      .hero .expect { text-align: left; }
+      .phones { height: 520px; max-width: 480px; align-self: end; }
+      .phones img { border-radius: 30px 30px 0 0; }
+      .phones .front { top: 90px; }
+    }
 
     /* Call-to-action buttons */
     .cta { text-align: center; margin: 8px 0; }
@@ -108,11 +134,11 @@
       border-radius: 10px;
       min-width: 280px;
       max-width: 100%;
-      box-shadow: var(--shadow);
-      transition: background 0.15s ease, box-shadow 0.15s ease, transform 0.05s ease;
+      border: 0;
+      transition: background 0.15s ease, transform 0.05s ease;
     }
-    .btn:hover { background: var(--green-dark); box-shadow: var(--shadow-hover); }
-    .btn:active { transform: translateY(1px); box-shadow: var(--shadow); }
+    .btn:hover { background: var(--green-dark); }
+    .btn:active { transform: translateY(1px); }
     /* Inverse variant for the green closing band (a green button would vanish there). */
     .btn--inverse { background: #ffffff; color: var(--green); }
     .btn--inverse:hover { background: #ffffff; }
@@ -175,10 +201,9 @@
       height: auto;
       border: 1px solid var(--border);
       border-radius: 14px;
-      box-shadow: var(--shadow);
     }
     @media (min-width: 600px) {
-      .shots { grid-template-columns: repeat(4, 1fr); }
+      .shots { max-width: 440px; margin: 0 auto; }
     }
 
     /* Closing block (in the green band, above the CTA). Light text - the default
@@ -202,22 +227,27 @@
   </style>
 </head>
 <body>
-  <section class="hero band-cream">
-    <div class="inner">
-      <h1 class="hero-title"><img class="wordmark" src="wordmark-gradient.svg" alt="Klippa - Every mow counts" width="1080" height="258"></h1>
-
-      <p class="pitch">You mow your own lawn, and you do it right. Klippa is the lawn mowing log for people who treat the yard as a craft. Log every mow and your height of cut, map your yard on satellite, build your streak, and watch the work add up to something you can point at.</p>
-
-      <div class="cta">
-        <a class="btn" href="https://testflight.apple.com/join/QvBmZysn">Get Klippa on TestFlight&nbsp;&rarr;</a>
-        <p class="expect">iPhone only &middot; free during the beta &middot; opens in the TestFlight app</p>
+  <section class="hero">
+    <div class="hero-grid">
+      <div class="hero-copy">
+        <img class="wordmark" src="wordmark-white.svg" alt="Klippa - Every mow counts" width="1080" height="258">
+        <h1 class="hero-title">The lawn mowing log for iPhone</h1>
+        <p class="pitch">Log every mow and your height of cut, map your lawn on satellite, and keep your streak going all season.</p>
+        <div class="cta">
+          <a class="btn btn--inverse" href="https://testflight.apple.com/join/QvBmZysn">Get Klippa on TestFlight&nbsp;&rarr;</a>
+          <p class="expect">iPhone only - free during the beta - opens in the TestFlight app</p>
+        </div>
+      </div>
+      <div class="phones">
+        <img class="back" src="shot-1.png" alt="Statistics: a 6 week streak over twelve weeks of bars, with lifetime mows, hours, and sq ft mowed" width="1206" height="2622">
+        <img class="front" src="shot-2.png" alt="A mow's detail: 43:33 mow time, sq ft, pace, height of cut, steps, miles, and the weather" width="1206" height="2622">
       </div>
     </div>
   </section>
 
   <section class="band-white hero-signup" id="early">
     <div class="inner">
-      <p class="signup-lead">Not on iPhone yet? Get in early.</p>
+      <p class="signup-lead">Beta full, or not on iPhone? Leave your email and we will send you an invite.</p>
       <form class="signup" action="/api/subscribe" method="POST">
         <input type="hidden" name="source" value="getklippa-hero">
         <!-- Honeypot: hidden from humans (see .hp), left in the DOM to catch bots. -->
@@ -241,6 +271,7 @@
   <section class="band-white">
     <div class="inner">
       <h2>What you get</h2>
+      <p>You mow your own lawn, and you do it right. Klippa is the lawn mowing log for people who treat the yard as a craft: every mow on the record, adding up to something you can point at.</p>
       <ul class="features">
         <li><strong>The mow log.</strong> Every mow on the record: date, duration, conditions, what you did. Pause for the phone call, pick it back up, finish the job.</li>
         <li><strong>Your yard, mapped.</strong> Trace it once on satellite, split it into zones. Front, back, side. Log exactly what you mowed, and your stats stay honest even when you only hit the front.</li>
@@ -256,8 +287,6 @@
     <div class="inner">
       <div class="shots">
         <img src="shot-4.png" alt="The Lawn tab: a two-zone lawn drawn with mowing stripes, 25,254 sq ft in total" width="1206" height="2622" loading="lazy">
-        <img src="shot-1.png" alt="Statistics: a 6 week streak over twelve weeks of bars, with lifetime mows, hours, and sq ft mowed" width="1206" height="2622" loading="lazy">
-        <img src="shot-2.png" alt="A mow's detail: 43:33 mow time, sq ft, pace, height of cut, steps, miles, and the weather" width="1206" height="2622" loading="lazy">
         <img src="shot-3.png" alt="The Log: mows and a leaf cleanup grouped by month, each with its time and stats" width="1206" height="2622" loading="lazy">
       </div>
     </div>
@@ -295,7 +324,7 @@
       </div>
       <div class="cta">
         <a class="btn btn--inverse" href="https://testflight.apple.com/join/QvBmZysn">Join the beta&nbsp;&rarr;</a>
-        <p class="expect">iPhone only &middot; free during the beta &middot; opens in the TestFlight app</p>
+        <p class="expect">iPhone only - free during the beta - opens in the TestFlight app</p>
       </div>
     </div>
   </section>
@@ -303,7 +332,7 @@
   <footer class="band-dark">
     <div class="inner">
       <a href="/">Home</a> | <a href="/support">Support</a> | <a href="/trust">Your data</a> | <a href="/privacy">Privacy Policy</a> | <a href="/pre-emergent-north-texas">Pre-emergent in North Texas</a> | contact: <a href="mailto:klippaapp@gmail.com">klippaapp@gmail.com</a>
-      <span class="appname">&ldquo;Klippa Lawn Society&rdquo; on TestFlight (shown as Klippa).</span>
+      <span class="appname">"Klippa Lawn Society" on TestFlight (shown as Klippa).</span>
     </div>
   </footer>
 
