@@ -1058,6 +1058,8 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
      such rule: if one exists already, stop and say so. Then Security > Settings, filter by Bot
      traffic: Bot Fight Mode must be off, because it can challenge the app and cannot be skipped
      for one path. The signup form keeps Turnstile.
+     DONE, tested live 2026-12-29 from a browser: 21 requests passed, the rest got a plain 429
+     (no challenge page), and requests worked again within 13 seconds.
   2. Workers & Pages > yardwork > Settings > Variables and Secrets. Choose the Production environment
      (not Preview) > Add. Type: Secret (encrypted). Name: `OPEN_METEO_API_KEY`. Value: the
      Open-Meteo key from your Open-Meteo account or welcome email. Save.
