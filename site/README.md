@@ -2,7 +2,8 @@
 
 Static tester-recruitment funnel, privacy policy (`privacy.html`), and its
 plain-language summary (`trust.html`, "Your data"), and a support page
-(`support.html`, the App Store listing's support URL) for getklippa.com.
+(`support.html`, the App Store listing's support URL), and use-case pages
+(`pre-emergent-north-texas.html`; its zone dates must match `src/reminder/window.ts`) for getklippa.com.
 Search: `robots.txt` and `sitemap.xml` sit beside the pages; every page has a canonical link
 without `.html` (Cloudflare Pages serves `/support.html` at `/support`). Add each new page to
 the sitemap. Kent's Search Console tag, once added, is never removed. The
