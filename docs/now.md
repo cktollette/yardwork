@@ -277,7 +277,8 @@ Merged since build 24:
   offline, the plain green band with the lawn drawing stands in. A Session hero with a map is the
   full 452 tall (it was 200 plain). Check: no stutter while Home scrolls, the map frames the lawn
   under the wordmark, the Mapbox logo and the (i) button show at the top under the wordmark and
-  the (i) opens Mapbox's attribution sheet rather than Mow detail. Unit tests only.
+  the (i) opens Mapbox's attribution sheet while a tap anywhere lower opens Mow detail. Known gap:
+  VoiceOver cannot reach the (i) on Home (it can on the Lawn tab). Unit tests only.
 - Bold Home, part 2b (D-131, item 26). RISKY UI CHANGE, check on a phone: from December to
   February, with no session logged this week, the top of Home is the Season hero: the newest
   After photo of a mow this season (or the plain band with the lawn art), `Your 2026 season`,

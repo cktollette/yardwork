@@ -1,5 +1,5 @@
 import Mapbox, { Camera, FillLayer, LineLayer, MapView, ShapeSource } from '@rnmapbox/maps';
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { StyleSheet } from 'react-native';
 import type { LawnArtZone } from '../lawn/lawnArtGeometry';
 import { colors } from '../theme';
@@ -7,6 +7,8 @@ import { zonesBounds, zonesShape } from './heroMap';
 
 const EDGE = 24;
 const MAX_ZOOM = 19;
+const FILL = { fillColor: colors.greenLight, fillOpacity: 0.16 };
+const OUTLINE = { lineColor: colors.mapChrome, lineWidth: 2.5 };
 
 type Props = {
   /** Drawable zones (from `mapZones`): the lawn, or only the ones a session covered. */
@@ -26,7 +28,7 @@ type Props = {
  * `ShapeSource` with one id for all zones, never swapped (CLAUDE.md). The
  * logo and attribution stay visible and tappable (Mapbox's terms).
  */
-export default function HeroMap({
+function HeroMap({
   zones,
   padTop,
   padBottom,
@@ -35,7 +37,20 @@ export default function HeroMap({
   onFailed,
 }: Props) {
   const shape = useMemo(() => zonesShape(zones), [zones]);
-  const bounds = useMemo(() => zonesBounds(zones), [zones]);
+  const bounds = useMemo(() => {
+    const b = zonesBounds(zones);
+    return b === null
+      ? null
+      : {
+          ...b,
+          paddingTop: padTop,
+          paddingBottom: padBottom,
+          paddingLeft: EDGE,
+          paddingRight: EDGE,
+        };
+  }, [zones, padTop, padBottom]);
+  const logo = useMemo(() => ({ top: ornamentTop, left: 8 }), [ornamentTop]);
+  const attribution = useMemo(() => ({ top: ornamentTop, right: 8 }), [ornamentTop]);
   if (bounds === null) return null;
   return (
     <MapView
@@ -48,34 +63,32 @@ export default function HeroMap({
       compassEnabled={false}
       scaleBarEnabled={false}
       logoEnabled
-      logoPosition={{ top: ornamentTop, left: 8 }}
+      logoPosition={logo}
       attributionEnabled
-      attributionPosition={{ top: ornamentTop, right: 8 }}
+      attributionPosition={attribution}
       onDidFinishLoadingMap={onLoaded}
-      onDidFailLoadingMap={onFailed}
+      // v10: fires for any load error, also a single tile after the first
+      // load; the caller only counts it before `onDidFinishLoadingMap`.
+      onMapLoadingError={onFailed}
       testID="hero-map"
     >
       <Camera
-        bounds={{
-          ...bounds,
-          paddingTop: padTop,
-          paddingBottom: padBottom,
-          paddingLeft: EDGE,
-          paddingRight: EDGE,
-        }}
+        bounds={bounds}
         maxZoomLevel={MAX_ZOOM}
         animationDuration={0}
       />
       <ShapeSource id="hero-zones" shape={shape}>
         <FillLayer
           id="hero-zones-fill"
-          style={{ fillColor: colors.greenLight, fillOpacity: 0.16 }}
+          style={FILL}
         />
         <LineLayer
           id="hero-zones-outline"
-          style={{ lineColor: colors.mapChrome, lineWidth: 2.5 }}
+          style={OUTLINE}
         />
       </ShapeSource>
     </MapView>
   );
 }
+
+export default memo(HeroMap);

@@ -2,7 +2,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { StyleSheet, Text } from 'react-native';
+import { AppState, StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import { LinearGradient } from 'react-native-svg';
@@ -646,12 +646,70 @@ describe('HomeScreen - the hero map (D-131, part 3)', () => {
     expect(t.root.findAllByProps({ testID: 'hero-lawn-art' }).length).toBeGreaterThan(0);
     await act(async () => map.onDidFinishLoadingMap());
     expect(t.root.findAllByProps({ testID: 'hero-lawn-art' })).toHaveLength(0);
+    // The scrim over the map never takes the logo's and (i)'s taps.
+    const scrimWrap = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.pointerEvents === 'none' &&
+        n.findAll((c) => c.props.id === 'heroScrim').length > 0,
+    );
+    expect(scrimWrap.length).toBeGreaterThan(0);
+    // Below the ornament row, a plain view takes taps for the hero.
+    const catcher = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.testID === 'hero-map-tap-catcher',
+    )[0];
+    expect(StyleSheet.flatten(catcher.props.style).top).toBeGreaterThan(map.logoPosition.top);
+    // A tile error after the first load leaves the map up.
+    await act(async () => host(t, 'MapView')[0].props.onMapLoadingError());
+    expect(host(t, 'MapView')).toHaveLength(1);
+  });
+
+  it('a failed map is tried again when the app comes back to the foreground', async () => {
+    const listeners: ((s: string) => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_e, fn) => {
+      listeners.push(fn as (s: string) => void);
+      return { remove: jest.fn() } as never;
+    });
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
+    const t = await renderHome();
+    await act(async () => host(t, 'MapView')[0].props.onMapLoadingError());
+    expect(host(t, 'MapView')).toHaveLength(0);
+    await act(async () => listeners.forEach((fn) => fn('active')));
+    expect(host(t, 'MapView')).toHaveLength(1);
+  });
+
+  it('the map shape keeps its reference across a re-render, and its source id never changes', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK, zoneIds: ['front'] })]);
+    const t = await renderHome();
+    const before = host(t, 'ShapeSource')[0].props.shape;
+    await act(async () => host(t, 'MapView')[0].props.onDidFinishLoadingMap());
+    const after = host(t, 'ShapeSource')[0];
+    expect(after.props.shape).toBe(before);
+    expect(after.props.id).toBe('hero-zones');
+  });
+
+  it('camera padding keeps the text clear: Session 24 at the bottom, Lawn the reserve plus 24', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
+    let t = await renderHome();
+    expect(host(t, 'Camera')[0].props.bounds.paddingBottom).toBe(24);
+    listMows.mockResolvedValue([]);
+    t = await renderHome();
+    expect(host(t, 'Camera')[0].props.bounds.paddingBottom).toBe(224);
+  });
+
+  it('a photo that fails with a lawn drawn: the map takes its place at 452', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ startedAt: THIS_WEEK, afterPhotoUri: 'file:///after.jpg' }),
+    ]);
+    const t = await renderHome();
+    expect(host(t, 'MapView')).toHaveLength(0);
+    await act(async () => t.root.findByProps({ testID: 'hero-photo' }).props.onError());
+    expect(host(t, 'MapView')).toHaveLength(1);
+    expect(pictureHeight(t, 'session-hero-picture')).toBe(452);
   });
 
   it('a map that fails stays plain with the art, at the same height, never an error', async () => {
     listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
     const t = await renderHome();
-    await act(async () => host(t, 'MapView')[0].props.onDidFailLoadingMap());
+    await act(async () => host(t, 'MapView')[0].props.onMapLoadingError());
     expect(host(t, 'MapView')).toHaveLength(0);
     expect(t.root.findAllByProps({ testID: 'hero-lawn-art' }).length).toBeGreaterThan(0);
     expect(pictureHeight(t, 'session-hero-picture')).toBe(452);

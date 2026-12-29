@@ -1,5 +1,5 @@
-import { useMemo, useState, type ReactNode } from 'react';
-import { Image, StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { AppState, Image, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import LawnArt from '../lawn/LawnArt';
@@ -64,16 +64,14 @@ export default function HeroPicture({
 }: Props) {
   const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState<string | null>(null);
-  const [mapReady, setMapReady] = useState(false);
-  const [mapFailed, setMapFailed] = useState(false);
   const uri = photoUri !== null && photoUri !== failed ? photoUri : null;
   // Keyed on content, not identity: callers build `map` each render, and the
   // map's shape should only be re-sent to the native source when it changes.
   const mapKey = map === undefined ? '' : JSON.stringify(map.map((z) => [z.id, z.vertices]));
+  // `map` is read through `mapKey` on purpose (content, not identity).
   const drawable = useMemo(() => (map === undefined ? [] : mapZones(map)), [mapKey]);
   // The map keeps its height when it fails, so the layout does not jump.
   const wantsMap = uri === null && drawable.length > 0 && mapAvailable();
-  const showMap = wantsMap && !mapFailed;
   const height = uri !== null || wantsMap ? photoHeight : plainHeight;
   const top = insets.top + WORDMARK_GAP;
   const artZones = lawn ?? drawable;
@@ -106,41 +104,18 @@ export default function HeroPicture({
             <Scrim stops={scrim} />
           </>
         ) : (
-          <>
-            {showMap && (
-              <HeroMap
-                zones={drawable}
-                padTop={top + WORDMARK_HEIGHT + 24}
-                padBottom={reserve + 24}
-                ornamentTop={top + WORDMARK_HEIGHT + 8}
-                onLoaded={() => setMapReady(true)}
-                onFailed={() => {
-                  if (__DEV__) console.warn('[home] hero map failed to load; plain instead');
-                  setMapFailed(true);
-                }}
-              />
-            )}
-            {showMap && mapReady ? (
-              <Scrim stops={mapScrim ?? scrim} />
-            ) : (
-              artZones.length > 0 && (
-                <View style={styles.plain} pointerEvents="none">
-                  <View
-                    style={[styles.art, { top: top + WORDMARK_HEIGHT + 16 }]}
-                    testID="hero-lawn-art"
-                  >
-                    <LawnArt
-                      zones={artZones}
-                      height={Math.max(
-                        0,
-                        Math.min(200, height - top - WORDMARK_HEIGHT - 16 - artReserve),
-                      )}
-                    />
-                  </View>
-                </View>
-              )
-            )}
-          </>
+          <MapPicture
+            // A new map (or a remount after a photo fails) starts from loading.
+            key={mapKey}
+            zones={wantsMap ? drawable : null}
+            artZones={artZones}
+            artTop={top + WORDMARK_HEIGHT + 16}
+            artHeight={Math.min(200, height - top - WORDMARK_HEIGHT - 16 - reserve - 16)}
+            padTop={top + WORDMARK_HEIGHT + 24}
+            padBottom={reserve + 24}
+            ornamentTop={top + WORDMARK_HEIGHT + 8}
+            scrim={mapScrim ?? scrim}
+          />
         )}
         <View style={[styles.wordmark, { top }]}>
           <Wordmark
@@ -153,6 +128,95 @@ export default function HeroPicture({
       </View>
       {children}
     </View>
+  );
+}
+
+type MapPictureProps = {
+  /** Drawable zones for the map, or null for plain. */
+  zones: LawnArtZone[] | null;
+  artZones: LawnArtZone[];
+  artTop: number;
+  artHeight: number;
+  padTop: number;
+  padBottom: number;
+  ornamentTop: number;
+  scrim: readonly ScrimStop[];
+};
+
+/** Room for Mapbox's logo and (i) button, which keep their own taps. */
+const ORNAMENT_ROW = 36;
+
+/**
+ * The map, or the plain ground with `LawnArt`. The art covers the map until
+ * it has loaded, and stays when the map fails before that; a failed map is
+ * tried again when the app comes back to the foreground (offline then back).
+ * A tile error after the first load is left to Mapbox: the map stays.
+ */
+function MapPicture({
+  zones,
+  artZones,
+  artTop,
+  artHeight,
+  padTop,
+  padBottom,
+  ornamentTop,
+  scrim,
+}: MapPictureProps) {
+  const [ready, setReady] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const readyRef = useRef(false);
+  useEffect(() => {
+    if (!failed) return;
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setFailed(false);
+    });
+    return () => sub.remove();
+  }, [failed]);
+  const onLoaded = useCallback(() => {
+    readyRef.current = true;
+    setReady(true);
+  }, []);
+  const onFailed = useCallback(() => {
+    if (readyRef.current) return;
+    if (__DEV__) console.warn('[home] hero map failed to load; plain instead');
+    setFailed(true);
+  }, []);
+  const showMap = zones !== null && !failed;
+  return (
+    <>
+      {showMap && (
+        <HeroMap
+          zones={zones}
+          padTop={padTop}
+          padBottom={padBottom}
+          ornamentTop={ornamentTop}
+          onLoaded={onLoaded}
+          onFailed={onFailed}
+        />
+      )}
+      {showMap && ready && (
+        // The scrim must not take taps meant for the logo and (i) button.
+        <View style={StyleSheet.absoluteFill} pointerEvents="none">
+          <Scrim stops={scrim} />
+        </View>
+      )}
+      {showMap && (
+        // Below the ornament row, taps go to the hero (Mow detail), not the map.
+        <View
+          style={[styles.tapCatcher, { top: ornamentTop + ORNAMENT_ROW }]}
+          testID="hero-map-tap-catcher"
+        />
+      )}
+      {!(showMap && ready) && artZones.length > 0 && (
+        <View style={styles.plain} pointerEvents="none">
+          {artHeight > 0 && (
+            <View style={[styles.art, { top: artTop }]} testID="hero-lawn-art">
+              <LawnArt zones={artZones} height={artHeight} />
+            </View>
+          )}
+        </View>
+      )}
+    </>
   );
 }
 
@@ -183,5 +247,6 @@ const styles = StyleSheet.create({
     left: 0,
     backgroundColor: colors.deepGreen,
   },
+  tapCatcher: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   art: { position: 'absolute', left: 32, right: 32, alignItems: 'stretch', opacity: 0.9 },
 });
