@@ -27,6 +27,8 @@ type Props = {
   /** The filled button in the block, or null (none while a mow runs). */
   action: { label: string; onPress: () => void } | null;
   onOpen: () => void;
+  /** The picture's drawn height, for the status bar. */
+  onPictureHeight?: (height: number) => void;
 };
 
 /**
@@ -46,6 +48,7 @@ export default function SessionHero({
   stats,
   action,
   onOpen,
+  onPictureHeight,
 }: Props) {
   const statText = stats.map((s) => `${s.value} ${s.label}`).join(', ');
   const a11y = [label, duration, status, statText, `${streak} week streak`]
@@ -65,6 +68,8 @@ export default function SessionHero({
           photoHeight={SESSION_PHOTO_HEIGHT}
           plainHeight={SESSION_PLAIN_HEIGHT}
           scrim={SESSION_SCRIM}
+          onHeight={onPictureHeight}
+          testID="session-hero-picture"
         />
         <View style={[styles.block, action === null && styles.blockEnd]}>
           <View style={styles.top}>

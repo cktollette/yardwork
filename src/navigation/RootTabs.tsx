@@ -14,7 +14,6 @@ export { TAB_BAR_CLEARANCE, useTabBarClearance } from './tabBarMetrics';
 
 const Tab = createBottomTabNavigator<RootTabParamList>();
 
-/** Home's header artwork: the mark-only wordmark, flat `primary`, 22 tall. */
 /**
  * The five tabs, in order: Home, Profile, Mow, Log, Lawn. Mow is a real tab
  * (the record screen, with the tab bar visible), not a pushed flow. The bar is

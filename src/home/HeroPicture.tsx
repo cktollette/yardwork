@@ -26,6 +26,8 @@ type Props = {
   /** Text laid over the bottom of the picture (Season and Lawn heroes). */
   children?: ReactNode;
   testID?: string;
+  /** The drawn height (it changes when a photo fails), for the status bar. */
+  onHeight?: (height: number) => void;
 };
 
 /**
@@ -43,6 +45,7 @@ export default function HeroPicture({
   lawn,
   children,
   testID,
+  onHeight,
 }: Props) {
   const insets = useSafeAreaInsets();
   const [failed, setFailed] = useState<string | null>(null);
@@ -53,6 +56,7 @@ export default function HeroPicture({
     <View
       style={[styles.picture, { height }]}
       testID={testID}
+      onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >

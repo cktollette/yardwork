@@ -9,11 +9,13 @@ export const LAWN_HERO_PLAIN_HEIGHT = 380;
 export const FIRST_MOW_LINE = 'Log your first mow to start your season.';
 
 type Props = {
-  /** The lawn's zones; none gives the plain 380 version with `Draw your lawn`. */
+  /** The lawn's zones (drawn on the picture). */
   zones: LawnArtZone[];
-  /** `6,200` when the lawn is drawn. */
+  /** `6,200` when the lawn has a size; null gives the plain 380 version with `Draw your lawn`. */
   areaText: string | null;
   onDrawLawn: () => void;
+  /** The whole dark band's height (picture and link row), for the status bar. */
+  onHeight?: (height: number) => void;
 };
 
 /**
@@ -23,12 +25,15 @@ type Props = {
  * `Your season`, `0 mows` and the link to draw the lawn. Reads as one
  * element; the link is its own.
  */
-export default function LawnHero({ zones, areaText, onDrawLawn }: Props) {
-  const drawn = zones.length > 0 && areaText !== null;
+export default function LawnHero({ zones, areaText, onDrawLawn, onHeight }: Props) {
+  const drawn = areaText !== null;
   const label = drawn ? 'Your lawn' : 'Your season';
   const value = drawn ? `${areaText} sq ft` : '0 mows';
   return (
-    <View testID="lawn-hero">
+    <View
+      testID="lawn-hero"
+      onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined}
+    >
       <View accessible accessibilityLabel={`${label}. ${value}. ${FIRST_MOW_LINE}`}>
         <HeroPicture
           photoUri={null}

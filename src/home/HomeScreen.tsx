@@ -45,7 +45,7 @@ import { syncReport } from '../report/syncReport';
 import YardReportCard from '../report/YardReportCard';
 import SeasonCard from './SeasonCard';
 import LawnHero from './LawnHero';
-import SessionHero, { SESSION_PHOTO_HEIGHT, SESSION_PLAIN_HEIGHT } from './SessionHero';
+import SessionHero from './SessionHero';
 import { heroStatusLine, sessionHeroLabel, sessionHeroStats, type HeroStatus } from './heroModel';
 import PreEmergentCard from './PreEmergentCard';
 import { preEmergentCardModel } from './preEmergentCard';
@@ -132,6 +132,8 @@ export default function HomeScreen({ navigation }: Props) {
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const [pastHero, setPastHero] = useState(false);
+  // The dark band's drawn height (picture, and the Lawn hero's link row).
+  const [heroHeight, setHeroHeight] = useState(0);
   // Grass growth (D-115): only when the card can show growth (a mow logged, a
   // classed grass type, no mow running), so no weather request is sent for a
   // card that cannot use it.
@@ -159,11 +161,13 @@ export default function HomeScreen({ navigation }: Props) {
   const mowInProgress = timer.loaded && !isIdle(timer.state);
   const contentStyle = [styles.content, { paddingBottom: tabBarClearance }];
   const statusBar = focused ? <StatusBar style={pastHero ? 'dark' : 'light'} /> : null;
-  // The hero's picture height, so the status bar turns dark as it scrolls away.
-  const watchScroll = (pictureHeight: number) => (e: NativeSyntheticEvent<NativeScrollEvent>) => {
-    const past = e.nativeEvent.contentOffset.y > pictureHeight - insets.top;
+  // The status bar turns dark once the dark band has scrolled past it.
+  const onScroll = (e: NativeSyntheticEvent<NativeScrollEvent>) => {
+    const past = heroHeight > 0 && e.nativeEvent.contentOffset.y > heroHeight - insets.top;
     if (past !== pastHero) setPastHero(past);
   };
+  // Pulling down past the top shows more dark ground, not the light one.
+  const overscroll = <View style={styles.overscroll} />;
   const startMow = () => navigation.navigate('Mow');
   // A session mowed without the timer: Save mow with the date, start time, and
   // duration editable. Hidden while a mow is running (that one is finished,
@@ -183,10 +187,12 @@ export default function HomeScreen({ navigation }: Props) {
         <ScrollView
           style={styles.container}
           contentContainerStyle={{ paddingBottom: tabBarClearance }}
-          onScroll={watchScroll(property.zones.length > 0 ? 560 : 380)}
+          onScroll={onScroll}
           scrollEventThrottle={64}
         >
+          {overscroll}
           <LawnHero
+            onHeight={setHeroHeight}
             zones={property.zones}
             areaText={area > 0 ? Math.round(area).toLocaleString('en-US') : null}
             onDrawLawn={() =>
@@ -305,16 +311,16 @@ export default function HomeScreen({ navigation }: Props) {
       });
   const showRecapRow = recap !== null && seasonRow?.kind !== 'noZone';
 
-  const heroPicture = lastAfter !== null ? SESSION_PHOTO_HEIGHT : SESSION_PLAIN_HEIGHT;
   return (
     <>
       {statusBar}
       <ScrollView
         style={styles.container}
         contentContainerStyle={contentStyle}
-        onScroll={watchScroll(heroPicture)}
+        onScroll={onScroll}
         scrollEventThrottle={64}
       >
+        {overscroll}
         <View style={styles.hero}>
           <SessionHero
             photoUri={lastAfter}
@@ -347,6 +353,7 @@ export default function HomeScreen({ navigation }: Props) {
                   : { label: 'Start mow', onPress: startMow }
             }
             onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
+            onPictureHeight={setHeroHeight}
           />
         </View>
 
@@ -440,6 +447,14 @@ const styles = StyleSheet.create({
   seasonCard: { paddingVertical: spacing.xs, paddingHorizontal: CARD_PADDING },
   // The hero runs edge to edge: it takes back the content padding.
   hero: { marginTop: -spacing.lg, marginHorizontal: -spacing.lg },
+  overscroll: {
+    position: 'absolute',
+    top: -1000,
+    height: 1000,
+    left: 0,
+    right: 0,
+    backgroundColor: colors.deepGreen,
+  },
   unlock: {
     alignSelf: 'center',
     marginTop: spacing.md,

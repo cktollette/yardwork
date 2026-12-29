@@ -1,5 +1,6 @@
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { NavigationContainer } from '@react-navigation/native';
+import { StatusBar } from 'expo-status-bar';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { StyleSheet, Text } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -300,6 +301,37 @@ describe('HomeScreen - Session hero (D-131)', () => {
     expect(text(t)).toContain('42:18');
   });
 
+  it('the status bar is light over the picture and dark once it scrolls past, even after a photo fails', async () => {
+    listMows.mockResolvedValue([makeMow({ afterPhotoUri: 'file:///after.jpg' })]);
+    const t = await renderHome();
+    const style = () => t.root.findByType(StatusBar).props.style;
+    const scrollTo = async (y: number) =>
+      act(async () =>
+        t.root
+          .findAll((n) => typeof n.type === 'string' && typeof n.props.onScroll === 'function')[0]
+          .props.onScroll({ nativeEvent: { contentOffset: { x: 0, y } } }),
+      );
+    const layout = async (height: number) =>
+      act(async () =>
+        t.root
+          .findAll((n) => typeof n.type === 'string' && n.props.testID === 'session-hero-picture')[0]
+          .props.onLayout({ nativeEvent: { layout: { x: 0, y: 0, width: 390, height } } }),
+      );
+    await layout(452);
+    expect(style()).toBe('light');
+    await scrollTo(300);
+    expect(style()).toBe('light'); // 452 - 47 inset = 405
+    await scrollTo(410);
+    expect(style()).toBe('dark');
+    // The photo fails: the plain band is 200 tall, so 300 is already past it.
+    await act(async () => t.root.findByProps({ testID: 'hero-photo' }).props.onError());
+    await layout(200);
+    await scrollTo(300);
+    expect(style()).toBe('dark');
+    await scrollTo(100);
+    expect(style()).toBe('light');
+  });
+
   it('pads the scroll content by 110, plus the banner (62) while a mow is in progress', async () => {
     const padding = (t: ReactTestRenderer) =>
       StyleSheet.flatten(
@@ -468,6 +500,7 @@ describe('HomeScreen - state table', () => {
     const t = await renderHome();
     expect(text(t)).toContain('Your lawn');
     expect(text(t)).toContain('10,000 sq ft');
+    expect(t.root.findAllByProps({ testID: 'hero-lawn-art' }).length).toBeGreaterThan(0);
     expect(text(t)).not.toContain('Draw your lawn');
     await pressText(t, 'Start mow');
     expect(text(t)).toContain('MOW_TAB_SCREEN');
