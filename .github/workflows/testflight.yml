@@ -92,6 +92,26 @@ jobs:
       - run: npm ci
         if: steps.gate.outputs.build == 'true'
 
+      # Item 18a: never ship a build that could carry the paid weather key, or
+      # one whose weather endpoint does not answer. app.config.js refuses the key
+      # on the EAS worker too; checking here first saves an included build. Only
+      # the variable's name is looked for, and nothing from the list is printed.
+      - name: Check the paid weather key is not in the app's environment
+        if: steps.gate.outputs.build == 'true'
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if ! vars=$(npx --yes eas-cli@latest env:list production 2>/dev/null); then
+            echo "::warning::Could not list EAS variables; app.config.js still checks on the worker."
+          elif grep -qiE 'EXPO_PUBLIC_[A-Z_]*OPEN_?METEO' <<< "$vars"; then
+            echo "::error::Delete EXPO_PUBLIC_OPEN_METEO_API_KEY from the EAS production environment first (docs/now.md, Blocked on Kent)."
+            exit 1
+          fi
+
+      - name: Check the live weather endpoint
+        if: steps.gate.outputs.build == 'true'
+        run: node scripts/check-weather-endpoint.mjs
+
       # eas-cli is not a project dependency (CLAUDE.md): use npx.
       - name: Build on EAS and auto-submit to TestFlight
         if: steps.gate.outputs.build == 'true'

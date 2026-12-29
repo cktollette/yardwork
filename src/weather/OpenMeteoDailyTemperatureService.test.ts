@@ -1,8 +1,8 @@
 import {
+  DAILY_WEATHER_ENDPOINT,
   MAX_FORECAST_DAYS,
   MAX_PAST_DAYS,
   OpenMeteoDailyTemperatureService,
-  openMeteoEndpoint,
   parseDailyTemperatures,
 } from './OpenMeteoDailyTemperatureService';
 
@@ -21,8 +21,6 @@ function okBody(daily: Record<string, unknown> = {}) {
 }
 
 const originalFetch = globalThis.fetch;
-const KEY_VAR = 'EXPO_PUBLIC_OPEN_METEO_API_KEY';
-const originalKey = process.env[KEY_VAR];
 
 function mockFetch(response: unknown) {
   globalThis.fetch = jest.fn().mockResolvedValue(response) as unknown as typeof fetch;
@@ -30,13 +28,10 @@ function mockFetch(response: unknown) {
 }
 
 beforeEach(() => {
-  delete process.env[KEY_VAR];
   jest.spyOn(console, 'warn').mockImplementation(() => {});
 });
 
 afterEach(() => {
-  if (originalKey === undefined) delete process.env[KEY_VAR];
-  else process.env[KEY_VAR] = originalKey;
   globalThis.fetch = originalFetch;
   jest.useRealTimers();
   jest.restoreAllMocks();
@@ -57,26 +52,18 @@ describe('OpenMeteoDailyTemperatureService', () => {
     ]);
   });
 
-  it('asks for local days in F, and sends only a coordinate rounded to about 1 km', async () => {
+  it("asks only Klippa's endpoint, for a coordinate rounded to about 1 km", async () => {
     const fetchMock = mockFetch({ ok: true, json: async () => okBody() });
     await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33.104871, -96.795512, {
       pastDays: 10,
       forecastDays: 3,
     });
-    const url = fetchMock.mock.calls[0][0] as string;
-    expect(url.startsWith('https://api.open-meteo.com/v1/forecast?')).toBe(true);
-    expect(url).toContain('latitude=33.10&');
-    expect(url).toContain('longitude=-96.80&');
-    expect(url).not.toContain('33.104871');
-    expect(url).not.toContain('96.795512');
-    expect(url).toContain('daily=temperature_2m_max,temperature_2m_min,precipitation_sum');
-    expect(url).toContain('precipitation_unit=inch');
-    expect(url).toContain('temperature_unit=fahrenheit');
-    expect(url).toContain('timezone=auto');
-    expect(url).toContain('past_days=10');
-    expect(url).toContain('forecast_days=3');
-    // No key, no account: nothing else identifying goes along.
-    expect(url).not.toMatch(/appid|apikey|key=/i);
+    // The whole URL: nothing else, identifying or secret, goes along.
+    expect(fetchMock.mock.calls[0][0]).toBe(
+      'https://getklippa.com/api/weather/daily' +
+        '?latitude=33.10&longitude=-96.80&past_days=10&forecast_days=3',
+    );
+    expect(Object.keys(fetchMock.mock.calls[0][1])).toEqual(['signal']);
   });
 
   it('clamps the range to the provider limits and to whole days', async () => {
@@ -118,14 +105,40 @@ describe('OpenMeteoDailyTemperatureService', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it('returns null and dev-logs on a non-200 response', async () => {
-    mockFetch({ ok: false, status: 429, json: async () => ({}) });
-    const days = await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33, -96, {
-      pastDays: 1,
-      forecastDays: 1,
+  it.each([401, 429, 502, 503, 504])(
+    'returns null and dev-logs on a %i, with no second request anywhere',
+    async (status) => {
+      const fetchMock = mockFetch({ ok: false, status, json: async () => ({}) });
+      const days = await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33, -96, {
+        pastDays: 1,
+        forecastDays: 1,
+      });
+      expect(days).toBeNull();
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(String(status)));
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    },
+  );
+
+  it('reads the full 92-day Yard Report range', async () => {
+    const time = Array.from({ length: 108 }, (_, i) =>
+      new Date(Date.UTC(2026, 8, 28 + i)).toISOString().slice(0, 10),
+    );
+    mockFetch({
+      ok: true,
+      json: async () => ({
+        daily: {
+          time,
+          temperature_2m_max: time.map(() => 70),
+          temperature_2m_min: time.map(() => 50),
+          precipitation_sum: time.map(() => 0),
+        },
+      }),
     });
-    expect(days).toBeNull();
-    expect(console.warn).toHaveBeenCalledWith(expect.stringContaining('429'));
+    const days = await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33, -96, {
+      pastDays: MAX_PAST_DAYS,
+      forecastDays: MAX_FORECAST_DAYS,
+    });
+    expect(days).toHaveLength(108);
   });
 
   it('returns null on a network rejection or a non-JSON body', async () => {
@@ -180,36 +193,8 @@ describe('OpenMeteoDailyTemperatureService', () => {
   });
 });
 
-describe('the commercial plan (item 18a)', () => {
-  it('with the key set, asks the paid host and sends the key, and never logs it', async () => {
-    process.env[KEY_VAR] = 'test-key-123';
-    const fetchMock = mockFetch({ ok: false, status: 401, json: async () => ({}) });
-    const days = await new OpenMeteoDailyTemperatureService().getDailyTemperatures(33.1, -96.8, {
-      pastDays: 3,
-      forecastDays: 3,
-    });
-    const url = fetchMock.mock.calls[0][0] as string;
-    expect(url.startsWith('https://customer-api.open-meteo.com/v1/forecast?')).toBe(true);
-    expect(url.endsWith('&apikey=test-key-123')).toBe(true);
-    expect(url).toContain('latitude=33.10&');
-    // A bad key is a failed read (the card offers Try again), and the log names the host, not the key.
-    expect(days).toBeNull();
-    const logged = (console.warn as jest.Mock).mock.calls.flat().join(' ');
-    expect(logged).toContain('401');
-    expect(logged).not.toContain('test-key-123');
-  });
-
-  it('picks the endpoint from the key; a blank key is none', () => {
-    expect(openMeteoEndpoint(undefined)).toEqual({
-      base: 'https://api.open-meteo.com/v1/forecast',
-      keyParam: '',
-    });
-    expect(openMeteoEndpoint('  ')).toEqual(openMeteoEndpoint(undefined));
-    expect(openMeteoEndpoint(' a b&c ')).toEqual({
-      base: 'https://customer-api.open-meteo.com/v1/forecast',
-      keyParam: '&apikey=a%20b%26c',
-    });
-  });
+it('the endpoint is the production one', () => {
+  expect(DAILY_WEATHER_ENDPOINT).toBe('https://getklippa.com/api/weather/daily');
 });
 
 describe('parseDailyTemperatures', () => {

@@ -153,6 +153,9 @@ is no key and no account, and the request includes nothing about you or your mow
 is kept on your device. See the <a href="https://open-meteo.com/en/terms">Open-Meteo terms and
 privacy policy</a>.`
 
+Superseded 2026-12-29 (item 18a): daily weather now goes through our own endpoint, so the live text
+in `site/privacy.html` and `site/trust.html` differs from the drafts here. Edit those, not these.
+
 Bump the effective date to the day it merges.
 
 `site/trust.html`, "What leaves your device": change `Only in these five cases.` to `Only in

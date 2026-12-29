@@ -295,3 +295,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   seller's address on the EU listing (Kent's home address on an individual account). Alternatives
   rejected: all 175 countries, US plus the EU. Canada and the UK can follow after launch; the EU
   waits for a business address. Reversible: cheap.
+- **D-134** (2026-12-29, Kent): The paid Open-Meteo key lives only in Cloudflare. The app asks
+  `getklippa.com/api/weather/daily`, which validates four values, asks Open-Meteo, and caches the
+  answer for an hour. No fallback to the free host in any build. Cost: Klippa's own server now receives
+  the rounded coordinate and the IP address, and the privacy pages say so. Alternatives rejected:
+  the key in the app as an `EXPO_PUBLIC_` variable (anyone can read it out of the build), user accounts
+  or a fixed token in the app (a token that ships is as public as the key). Reversible: cheap.

@@ -138,7 +138,8 @@ app sends today, against it:
 | Device model, OS, app version, language, time zone | PostHog | Covered by the above |
 | Steps, distance, active energy | Nowhere (read from Health, kept on device) | Not needed |
 | Photos, notes, lawn boundary, log | Nowhere | Not needed |
-| Rounded lawn coordinate (about half a mile) | OpenWeather and Open-Meteo, direct from the phone | **No** |
+| Rounded lawn coordinate (about half a mile), at mow save | OpenWeather, direct from the phone | Yes, Coarse Location (since 2026-12-28) |
+| Rounded lawn coordinate and day range, for daily weather | Our endpoint on Cloudflare (with the IP address), which asks Open-Meteo without the IP | Yes, Coarse Location (since 2026-12-28) |
 | Map area viewed, address search text | Mapbox, direct from the phone (telemetry off) | **No** |
 
 Apple counts data as collected when it leaves the device and the developer or its third-party
@@ -147,6 +148,11 @@ location from the phone for each request and their own policies allow logging. T
 reading is to add **Coarse Location**: not linked to the user, not used for tracking, purpose
 App Functionality. Kent said yes on 2026-12-27 and published it on 2026-12-28. The label now reads
 Coarse Location, Device ID, Product Interaction, Crash Data. Search History stays off.
+
+Checked again 2026-12-29, when daily weather moved behind our own endpoint: no label change.
+Coarse Location, not linked, not tracking, App Functionality still describes it (two decimals is
+coarse by Apple's definition). It is now also collected by us, not only by a partner: Cloudflare
+keeps sampled request records for up to 31 days, which can hold the IP and the rounded coordinate.
 
 ## Where it launches (2026-12-28)
 

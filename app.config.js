@@ -28,22 +28,31 @@ function withSourceMapUpload(env = process.env) {
   return enabled ? [['posthog-react-native/expo', { skipOnConflict: true }]] : [];
 }
 
-// PAID WEATHER KEY (item 18a): a store build without EXPO_PUBLIC_OPEN_METEO_API_KEY
-// would quietly use Open-Meteo's free, non-commercial host. Fail that build on
-// the EAS worker (EAS_BUILD is set there, with the environment's variables), not
-// at runtime: preview, development and smoke builds never have the key.
-function assertOpenMeteoKey(env = process.env) {
-  const storeBuild = env.EAS_BUILD === 'true' && env.EAS_BUILD_PROFILE === 'production';
-  if (storeBuild && !(env.EXPO_PUBLIC_OPEN_METEO_API_KEY ?? '').trim()) {
+// WEATHER GUARD (item 18a): Expo inlines every EXPO_PUBLIC_ variable the code
+// reads into the shipped app, so the paid Open-Meteo key must never sit in one.
+// It lives only in Cloudflare (functions/api/weather/daily.js). A production
+// build fails if such a variable is set again, or if the app's weather endpoint
+// is anything but the production one.
+const WEATHER_ENDPOINT = 'https://getklippa.com/api/weather/daily';
+
+function assertWeatherConfig(env = process.env, url = require('./src/weather/dailyEndpoint.json').url) {
+  if (env.EAS_BUILD_PROFILE !== 'production') return;
+  const leaked = Object.keys(env).filter(
+    (name) => /^EXPO_PUBLIC_.*OPEN_?METEO/i.test(name) && (env[name] ?? '').trim(),
+  );
+  if (leaked.length > 0) {
     throw new Error(
-      'EXPO_PUBLIC_OPEN_METEO_API_KEY is not set for this production build. ' +
-        'Add it in expo.dev > Environment variables (production).',
+      `${leaked.join(', ')} is set for this production build and could ship in the app. ` +
+        'Delete it in expo.dev > Environment variables. The key belongs in Cloudflare only.',
     );
+  }
+  if (url !== WEATHER_ENDPOINT) {
+    throw new Error(`src/weather/dailyEndpoint.json must be ${WEATHER_ENDPOINT} for a production build.`);
   }
 }
 
 module.exports = ({ config }) => {
-  assertOpenMeteoKey();
+  assertWeatherConfig();
   return {
     ...config,
     // expo-location is added WITHOUT a config object on purpose: with no message
@@ -59,4 +68,4 @@ module.exports = ({ config }) => {
   };
 };
 module.exports.withSourceMapUpload = withSourceMapUpload;
-module.exports.assertOpenMeteoKey = assertOpenMeteoKey;
+module.exports.assertWeatherConfig = assertWeatherConfig;
