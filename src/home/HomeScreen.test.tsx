@@ -251,14 +251,15 @@ describe('HomeScreen - Session hero (D-131)', () => {
   });
 
   it('labels by day: a weekday within 6 days, else Last mow and the date', async () => {
-    listMows.mockResolvedValue([makeMow({ startedAt: LAST_WEEK })]); // Thu Nov 26
+    // In season, so no Season hero takes the top.
+    const OCT = new Date(2026, 9, 14, 12).getTime(); // Wednesday
+    jest.spyOn(Date, 'now').mockImplementation(() => OCT);
+    listMows.mockResolvedValue([makeMow({ startedAt: new Date(2026, 9, 8, 9).getTime() })]); // Thu
     expect(text(await renderHome())).toContain('Mowed Thu');
     getProperty.mockResolvedValue(NO_LAWN);
-    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
-    const d = new Date(LONG_AGO);
-    const month = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()];
+    listMows.mockResolvedValue([makeMow({ startedAt: new Date(2026, 8, 1, 9).getTime() })]);
     const t = await renderHome();
-    expect(heroLabel(t)).toBe(`Last mow - ${month} ${d.getDate()}. 42:18. Start a new streak. 0 week streak`);
+    expect(heroLabel(t)).toBe('Last mow - Sep 1. 42:18. Start a new streak. 0 week streak');
   });
 
   it('a leaf cleanup as the newest session: named in the hero, ring full, its own share button', async () => {
@@ -408,9 +409,12 @@ describe('HomeScreen - state table', () => {
   });
 
   it('dormant season: a live streak with nothing this week is on hold, not at risk', async () => {
+    // February with no mow last year: no Season Recap, so the Session hero stays.
+    const FEB = new Date(2027, 1, 17, 12).getTime(); // Wednesday
+    jest.spyOn(Date, 'now').mockImplementation(() => FEB);
     listMows.mockResolvedValue([
-      makeMow({ id: 'a', startedAt: LAST_WEEK }),
-      makeMow({ id: 'b', startedAt: TWO_WEEKS_AGO }),
+      makeMow({ id: 'a', startedAt: FEB - 7 * DAY }),
+      makeMow({ id: 'b', startedAt: FEB - 14 * DAY }),
     ]);
     const t = await renderHome();
     expect(ring(t)).toMatchObject({ value: 2, full: false });
@@ -419,7 +423,9 @@ describe('HomeScreen - state table', () => {
   });
 
   it('streak lapsed: empty ring reading 0, Start a new streak, Start mow', async () => {
-    listMows.mockResolvedValue([makeMow({ startedAt: LONG_AGO })]);
+    const OCT = new Date(2026, 9, 14, 12).getTime();
+    jest.spyOn(Date, 'now').mockImplementation(() => OCT);
+    listMows.mockResolvedValue([makeMow({ startedAt: OCT - 40 * DAY })]);
     const t = await renderHome();
     expect(ring(t)).toMatchObject({ value: 0, full: false });
     expect(text(t)).toContain('Start a new streak');
@@ -589,38 +595,105 @@ describe('HomeScreen - ALL TIME', () => {
   });
 });
 
-describe('HomeScreen - season recap row (D-103)', () => {
-  const seasonRow = (t: ReactTestRenderer) =>
-    t.root.findAll((n) => n.props.accessibilityLabel === 'Your 2026 season' && n.props.onPress);
+describe('HomeScreen - Season hero (D-131, replaces the recap row)', () => {
+  const seasonHero = (t: ReactTestRenderer) => t.root.findAllByProps({ testID: 'season-hero' });
 
-  it('in December, a row opens the season card', async () => {
+  it('in December with no session this week: the season, its stats, See your season', async () => {
     listMows.mockResolvedValue([
-      makeMow({ id: 'a', startedAt: THIS_WEEK }),
-      makeMow({ id: 'b', startedAt: LAST_WEEK }),
+      makeMow({ id: 'a', startedAt: LAST_WEEK, zoneIds: ['front'] }),
+      makeMow({ id: 'b', startedAt: TWO_WEEKS_AGO, durationSeconds: 3600 }),
     ]);
     const t = await renderHome();
+    expect(seasonHero(t).length).toBeGreaterThan(0);
+    expect(t.root.findAllByProps({ testID: 'session-hero' })).toHaveLength(0);
     expect(text(t)).toContain('Your 2026 season');
-    expect(seasonRow(t)).toHaveLength(1);
-    // The share button for the last mow is still the only filled button.
-    expect(buttons(t)).toEqual(['Share last mow', 'Log a past mow']);
-    await act(async () => {
-      seasonRow(t)[0].props.onPress();
-    });
+    expect(text(t)).toContain('2 mows');
+    expect(text(t)).toContain('"hours"');
+    expect(text(t)).toContain('"16,200"'); // 6,200 + 10,000
+    expect(text(t)).toContain('"week streak"');
+    // One element for the facts; the button is its own.
+    expect(
+      t.root.findAll(
+        (n) =>
+          typeof n.type === 'string' &&
+          n.props.accessible === true &&
+          typeof n.props.accessibilityLabel === 'string' &&
+          n.props.accessibilityLabel.startsWith('Your 2026 season. 2 mows. '),
+      ),
+    ).toHaveLength(1);
+    // Under it: Start mow and the hand entry, then the Last session card.
+    expect(buttons(t)).toEqual(['Start mow', 'Log a past mow']);
+    expect(text(t)).toContain('Last mow');
+    expect(text(t)).toContain(`Nov ${new Date(LAST_WEEK).getDate()} - 6,200 sq ft`);
+    await pressText(t, 'See your season');
     expect(text(t)).toContain('SHARE_MODAL 2');
+  });
+
+  it('the newest After photo of a mow in the recap year is the picture', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'leaf', job: 'leaf_cleanup', startedAt: LAST_WEEK, afterPhotoUri: 'file:///leaves.jpg' }),
+      makeMow({ id: 'a', startedAt: TWO_WEEKS_AGO, afterPhotoUri: 'file:///mow.jpg' }),
+      makeMow({ id: 'b', startedAt: LONG_AGO, afterPhotoUri: 'file:///older.jpg' }),
+    ]);
+    const t = await renderHome();
+    expect(t.root.findByProps({ testID: 'hero-photo' }).props.source).toEqual({ uri: 'file:///mow.jpg' });
+  });
+
+  it('a leaf cleanup as the newest session: the card names it, the photo still comes from a mow', async () => {
+    listMows.mockResolvedValue([
+      makeMow({ id: 'leaf', job: 'leaf_cleanup', startedAt: LAST_WEEK, afterPhotoUri: 'file:///leaves.jpg' }),
+      makeMow({ id: 'a', startedAt: TWO_WEEKS_AGO, afterPhotoUri: 'file:///mow.jpg' }),
+    ]);
+    const t = await renderHome();
+    expect(text(t)).toContain('Last leaf cleanup');
+    expect(t.root.findByProps({ testID: 'hero-photo' }).props.source).toEqual({ uri: 'file:///mow.jpg' });
+  });
+
+  it('no lawn drawn: no sq ft stat, the card shows the date alone and no art; 1 mow', async () => {
+    getProperty.mockResolvedValue(NO_LAWN);
+    listMows.mockResolvedValue([makeMow({ id: 'a', startedAt: LAST_WEEK })]);
+    const t = await renderHome();
+    expect(text(t)).toContain('1 mow');
+    expect(text(t)).not.toContain('"sq ft"');
+    expect(text(t)).toContain(`"Nov ${new Date(LAST_WEEK).getDate()}"`);
+    expect(t.root.findAllByProps({ testID: 'last-session-art' })).toHaveLength(0);
+  });
+
+  it('the card art draws only the zones the session covered', async () => {
+    listMows.mockResolvedValue([makeMow({ id: 'a', startedAt: LAST_WEEK, zoneIds: ['front'] })]);
+    const t = await renderHome();
+    const art = t.root.findByProps({ testID: 'last-session-art' });
+    const zones = art.findAll((n) => Array.isArray(n.props.zones))[0].props.zones;
+    expect(zones.map((z: { id: string }) => z.id)).toEqual(['front']);
+  });
+
+  it('the Last session card opens Mow detail for the newest session', async () => {
+    listMows.mockResolvedValue([makeMow({ id: 'newest', startedAt: LAST_WEEK })]);
+    const t = await renderHome();
+    await act(async () => t.root.findByProps({ testID: 'last-session-card' }).props.onPress());
+    expect(text(t)).toContain('MOW_DETAIL newest');
+  });
+
+  it('a session this week keeps the Session hero (no Season hero, no Last session card)', async () => {
+    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK }), makeMow({ id: 'b', startedAt: LAST_WEEK })]);
+    const t = await renderHome();
+    expect(seasonHero(t)).toHaveLength(0);
+    expect(t.root.findAllByProps({ testID: 'last-session-card' })).toHaveLength(0);
+    expect(text(t)).not.toContain('Your 2026 season');
   });
 
   it('is not shown while a mow is in progress', async () => {
     setTimer(start(NOW - 60_000));
-    listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
-    expect(seasonRow(await renderHome())).toHaveLength(0);
+    listMows.mockResolvedValue([makeMow({ startedAt: LAST_WEEK })]);
+    expect(seasonHero(await renderHome())).toHaveLength(0);
   });
 
   it('is not shown in season (Mar 1 to Nov 30)', async () => {
     const JULY = Date.UTC(2026, 6, 15, 12);
     jest.spyOn(Date, 'now').mockImplementation(() => JULY);
-    listMows.mockResolvedValue([makeMow({ startedAt: JULY - DAY })]);
+    listMows.mockResolvedValue([makeMow({ startedAt: JULY - 10 * DAY })]);
     const t = await renderHome();
-    expect(seasonRow(t)).toHaveLength(0);
+    expect(seasonHero(t)).toHaveLength(0);
     expect(text(t)).not.toContain('Your 2026 season');
   });
 
@@ -743,16 +816,16 @@ describe('HomeScreen - pre-emergent reminder row (pre-emergent.md section 3)', (
     expect(text(t)).not.toContain('Pre-emergent reminder');
   });
 
-  it('in December: next year\'s card and the recap row, both', async () => {
+  it('in December with a session this week: next year\'s card under the Session hero', async () => {
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: THIS_WEEK })]);
     const t = await renderHome();
-    expect(text(t)).toContain('Your 2026 season');
+    expect(text(t)).not.toContain('Your 2026 season'); // the recap row is gone (D-131)
     expect(card(t)).toHaveLength(1);
     expect(text(t)).toContain('Opens Mar 1');
   });
 
-  it('in January with a zone, the recap row shows beside the card', async () => {
+  it('in January with a zone, the Season hero sits above the card', async () => {
     at(JAN_15);
     getProperty.mockResolvedValue(ZONED);
     listMows.mockResolvedValue([makeMow({ startedAt: new Date(2026, 9, 1).getTime() })]);

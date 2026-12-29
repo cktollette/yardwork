@@ -45,8 +45,17 @@ import { syncReport } from '../report/syncReport';
 import YardReportCard from '../report/YardReportCard';
 import SeasonCard from './SeasonCard';
 import LawnHero from './LawnHero';
+import LastSessionCard from './LastSessionCard';
+import SeasonHero from './SeasonHero';
 import SessionHero from './SessionHero';
-import { heroStatusLine, sessionHeroLabel, sessionHeroStats, type HeroStatus } from './heroModel';
+import {
+  heroStatusLine,
+  lastSessionLines,
+  seasonHeroStats,
+  sessionHeroLabel,
+  sessionHeroStats,
+  type HeroStatus,
+} from './heroModel';
 import PreEmergentCard from './PreEmergentCard';
 import { preEmergentCardModel } from './preEmergentCard';
 import { seasonCardModel } from './seasonCard';
@@ -67,7 +76,7 @@ import {
   hasMowInCurrentWeek,
   isDormantNow,
 } from '../stats/deriveStats';
-import { deriveSeasonRecap, recapSummary } from '../stats/seasonRecap';
+import { deriveSeasonRecap } from '../stats/seasonRecap';
 import { colors, spacing, typography } from '../theme';
 
 type Props = RootTabScreenProps<'Home'>;
@@ -299,7 +308,7 @@ export default function HomeScreen({ navigation }: Props) {
   const areaLocked = stats.lifetimeAreaSqFt === null;
   const season = seasonCardModel(mows, now);
   // The Pre-emergent card replaces the season row's set, ask and open states
-  // (D-131); the no-zone row stays a row, and the recap row shows beside the card.
+  // (D-131); the no-zone row stays a row; the Season hero, when on offer, sits above it.
   const preEmergent = mowInProgress
     ? null
     : preEmergentCardModel({
@@ -309,7 +318,25 @@ export default function HomeScreen({ navigation }: Props) {
         permission: reminder.permission,
         askedYear: reminder.askedYear,
       });
-  const showRecapRow = recap !== null && seasonRow?.kind !== 'noZone';
+  // The Season hero (D-131): a recap on offer, no session this week, no mow
+  // running (recap is null then). It replaces the old recap row.
+  const seasonHero = recap !== null && !mowedThisWeek ? recap : null;
+  const seasonPhoto =
+    seasonHero === null
+      ? null
+      : (mows.find(
+          (m) =>
+            isMowJob(m) &&
+            new Date(m.startedAt).getFullYear() === seasonHero.year &&
+            typeof m.afterPhotoUri === 'string' &&
+            m.afterPhotoUri.length > 0,
+        )?.afterPhotoUri ?? null);
+  const lastLines = lastSessionLines(lastJob, lastMow.startedAt, lastMowArea);
+  // The zones the last session covered, for the Last session card's art.
+  const lastZones =
+    lastMow.zoneIds == null
+      ? property.zones
+      : property.zones.filter((z) => lastMow.zoneIds!.includes(z.id));
 
   return (
     <>
@@ -321,44 +348,69 @@ export default function HomeScreen({ navigation }: Props) {
         scrollEventThrottle={64}
       >
         {overscroll}
-        <View style={styles.hero}>
-          <SessionHero
-            photoUri={lastAfter}
-            label={sessionHeroLabel(lastJob, lastMow.startedAt, now)}
-            duration={formatDuration(lastMow.durationSeconds)}
-            streak={streak}
-            // Binary ring: full only when this week has a session. A mow in
-            // progress is not logged yet, so its ring stays empty.
-            ringFull={homeStatus === 'mowedThisWeek'}
-            status={heroStatusLine(heroStatus)}
-            stats={sessionHeroStats({
-              coveredSqFt: lastMowArea,
-              hocInches: lastMow.hocInches,
-              clippingBags: lastMow.clippingBags,
-              activity: lastMow.activity,
-            })}
-            action={
-              homeStatus === 'inProgress'
-                ? null
-                : homeStatus === 'mowedThisWeek'
-                  ? {
-                      label: lastJob === 'mow' ? 'Share last mow' : `Share ${lastNoun}`,
-                      onPress: () =>
-                        setShareModel(
-                          buildShareCardModel(lastMow, property.zones, {
-                            seasonOpener: isSeasonOpener(lastMow, mows, Date.now()),
-                          }),
-                        ),
-                    }
-                  : { label: 'Start mow', onPress: startMow }
-            }
-            onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
-            onPictureHeight={setHeroHeight}
-          />
-        </View>
+        {seasonHero !== null ? (
+          <>
+            <View style={styles.hero}>
+              <SeasonHero
+                photoUri={seasonPhoto}
+                zones={property.zones}
+                year={seasonHero.year}
+                mows={seasonHero.mows}
+                stats={seasonHeroStats(seasonHero)}
+                onSeeSeason={() =>
+                  setShareModel(buildSeasonRecapModel(seasonHero, property.zones))
+                }
+                onHeight={setHeroHeight}
+              />
+            </View>
+            {/* Under a Season hero: Start mow, then the hand entry. */}
+            <View style={styles.actions}>
+              <Button label="Start mow" variant="primary" fullWidth onPress={startMow} />
+              {pastMowButton}
+            </View>
+          </>
+        ) : (
+          <>
+            <View style={styles.hero}>
+              <SessionHero
+                photoUri={lastAfter}
+                label={sessionHeroLabel(lastJob, lastMow.startedAt, now)}
+                duration={formatDuration(lastMow.durationSeconds)}
+                streak={streak}
+                // Binary ring: full only when this week has a session. A mow in
+                // progress is not logged yet, so its ring stays empty.
+                ringFull={homeStatus === 'mowedThisWeek'}
+                status={heroStatusLine(heroStatus)}
+                stats={sessionHeroStats({
+                  coveredSqFt: lastMowArea,
+                  hocInches: lastMow.hocInches,
+                  clippingBags: lastMow.clippingBags,
+                  activity: lastMow.activity,
+                })}
+                action={
+                  homeStatus === 'inProgress'
+                    ? null
+                    : homeStatus === 'mowedThisWeek'
+                      ? {
+                          label: lastJob === 'mow' ? 'Share last mow' : `Share ${lastNoun}`,
+                          onPress: () =>
+                            setShareModel(
+                              buildShareCardModel(lastMow, property.zones, {
+                                seasonOpener: isSeasonOpener(lastMow, mows, Date.now()),
+                              }),
+                            ),
+                        }
+                      : { label: 'Start mow', onPress: startMow }
+                }
+                onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
+                onPictureHeight={setHeroHeight}
+              />
+            </View>
 
-        {/* Under a Session hero only the hand entry shows, as a text button. */}
-        {pastMowButton}
+            {/* Under a Session hero only the hand entry shows, as a text button. */}
+            {pastMowButton}
+          </>
+        )}
 
         {report !== null && (
           <YardReportCard
@@ -398,6 +450,16 @@ export default function HomeScreen({ navigation }: Props) {
           <SeasonCard model={season} onOpen={() => navigation.navigate('Statistics')} />
         )}
 
+        {seasonHero !== null && (
+          <LastSessionCard
+            label={lastLines.label}
+            duration={formatDuration(lastMow.durationSeconds)}
+            meta={lastLines.meta}
+            zones={lastZones}
+            onOpen={() => navigation.navigate('MowDetail', { mowId: lastMow.id })}
+          />
+        )}
+
         {/* ALL TIME left Home (D-131): Statistics shows the same under LIFETIME.
             With no lawn drawn, the slot keeps the way to unlock sq ft. */}
         {areaLocked && (
@@ -413,15 +475,6 @@ export default function HomeScreen({ navigation }: Props) {
           </Pressable>
         )}
 
-        {showRecapRow && recap !== null && (
-          <Card style={styles.seasonCard}>
-            <ListRow
-              title={`Your ${recap.year} season`}
-              subtitle={recapSummary(recap)}
-              onPress={() => setShareModel(buildSeasonRecapModel(recap, property.zones))}
-            />
-          </Card>
-        )}
         {seasonRow?.kind === 'noZone' && (
           <Card style={styles.seasonCard}>
             <ListRow title={seasonRow.title} subtitle={seasonRow.subtitle} onPress={onSeasonRow} />

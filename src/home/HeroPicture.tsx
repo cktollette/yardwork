@@ -23,6 +23,8 @@ type Props = {
   scrim: readonly ScrimStop[];
   /** Zones for `LawnArt` on the plain ground (the map's stand-in), if any. */
   lawn?: LawnArtZone[];
+  /** Height kept clear for the text at the bottom, under the art. */
+  artReserve?: number;
   /** Text laid over the bottom of the picture (Season and Lawn heroes). */
   children?: ReactNode;
   testID?: string;
@@ -43,6 +45,7 @@ export default function HeroPicture({
   plainHeight,
   scrim,
   lawn,
+  artReserve = 200,
   children,
   testID,
   onHeight,
@@ -57,33 +60,46 @@ export default function HeroPicture({
       style={[styles.picture, { height }]}
       testID={testID}
       onLayout={onHeight ? (e) => onHeight(e.nativeEvent.layout.height) : undefined}
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
     >
-      {uri !== null ? (
-        <>
-          <Image
-            source={{ uri }}
-            style={StyleSheet.absoluteFill}
-            resizeMode="cover"
-            onError={() => {
-              if (__DEV__) console.warn('[home] hero photo failed to load; plain instead');
-              setFailed(uri);
-            }}
-            testID="hero-photo"
+      {/* The picture itself is decoration: its content is in the text. */}
+      <View
+        style={StyleSheet.absoluteFill}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        {uri !== null ? (
+          <>
+            <Image
+              source={{ uri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+              onError={() => {
+                if (__DEV__) console.warn('[home] hero photo failed to load; plain instead');
+                setFailed(uri);
+              }}
+              testID="hero-photo"
+            />
+            <Scrim stops={scrim} />
+          </>
+        ) : (
+          lawn !== undefined &&
+          lawn.length > 0 && (
+            <View style={[styles.art, { top: top + WORDMARK_HEIGHT + 16 }]} testID="hero-lawn-art">
+              <LawnArt
+                zones={lawn}
+                height={Math.max(0, Math.min(200, height - top - WORDMARK_HEIGHT - 16 - artReserve))}
+              />
+            </View>
+          )
+        )}
+        <View style={[styles.wordmark, { top }]}>
+          <Wordmark
+            variant="mark"
+            color={colors.onPhoto}
+            height={WORDMARK_HEIGHT}
+            testID="home-wordmark"
           />
-          <Scrim stops={scrim} />
-        </>
-      ) : (
-        lawn !== undefined &&
-        lawn.length > 0 && (
-          <View style={[styles.art, { top: top + WORDMARK_HEIGHT + 16 }]} testID="hero-lawn-art">
-            <LawnArt zones={lawn} height={Math.max(0, Math.min(200, height - top - 200))} />
-          </View>
-        )
-      )}
-      <View style={[styles.wordmark, { top }]}>
-        <Wordmark variant="mark" color={colors.onPhoto} height={WORDMARK_HEIGHT} testID="home-wordmark" />
+        </View>
       </View>
       {children}
     </View>
