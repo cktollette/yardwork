@@ -18,6 +18,11 @@ name: TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: Run the checks and stop before building (costs no build)
+        type: boolean
+        default: false
   schedule:
     - cron: '17 13 * * 6'
 
@@ -90,7 +95,7 @@ jobs:
       # Config plugins (Mapbox, HealthKit) are resolved from node_modules when
       # eas-cli evaluates app.config.js, so dependencies must be installed.
       - run: npm ci
-        if: steps.gate.outputs.build == 'true'
+        if: steps.gate.outputs.build == 'true' && !inputs.check_only
 
       # Item 18a: never ship a build that could carry the paid weather key, or
       # one whose weather endpoint does not answer. app.config.js refuses the key
@@ -118,7 +123,7 @@ jobs:
 
       # eas-cli is not a project dependency (CLAUDE.md): use npx.
       - name: Build on EAS and auto-submit to TestFlight
-        if: steps.gate.outputs.build == 'true'
+        if: steps.gate.outputs.build == 'true' && !inputs.check_only
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: >
