@@ -81,6 +81,9 @@ On 2026-12-19 both fired about 4 hours late (TestFlight 17:36, smoke 18:51 UTC),
 TestFlight queued build 23 at `6aa7ba7` (its `build:list` step again returned nothing, so it
 built without comparing commits; right this time, app files had changed), and the smoke
 screenshots are on the `smoke-screenshots` branch (run 50526041712). Keep checking Saturdays.
+Likely cause of the empty `build:list` (2026-12-29): it ran before `npm ci`, and eas-cli needs the
+dependencies to read the project. `env:list` failed the same way and works now that `npm ci` runs
+first. Confirm in the 2027-01-02 log that the change gate names a commit.
 
 10. Before you mow card: SHIPPED 2026-12-14 (D-113, backlog row "Add prompt to take before pic
    and put in HOC before too", Prove, v1, S; see Merged since build 21). RISKY UI CHANGE: flag
@@ -143,19 +146,17 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    SHIPPED 2026-12-28 with the key in the app (PR 202), which would have put it in every
    install; replaced 2026-12-29 before any build carried it (builds stop at 24, `7fe1c85`,
    2026-12-26). The app now asks `https://getklippa.com/api/weather/daily`
-   (`functions/api/weather/daily.js`, D-134), which holds the key. OPEN until all three are true:
-   Kent has done the Cloudflare and Expo steps (Blocked on Kent), `node
-   scripts/check-weather-endpoint.mjs` passes on the live route, and the Grass growth card and
-   the Yard Report load on a phone. The TestFlight workflow refuses to build while the old
-   Expo variable exists or the live route fails, so the 2027-01-02 build waits on those. It cannot
-   see the rate limiting rule or Bot Fight Mode: a session confirms the rule with one short burst
-   of more than 20 requests (expect 429, then normal answers after 10 seconds).
+   (`functions/api/weather/daily.js`, D-134), which holds the key. Kent's Cloudflare and Expo
+   steps are done and the live route passed, 2026-12-29. OPEN only for the phone: the Grass growth
+   card and the Yard Report must load in the 2027-01-02 build. The TestFlight workflow refuses to
+   build if the old Expo variable comes back or the live route fails. It passed those checks on
+   a GitHub runner on 2026-12-29 (`check_only`, no build).
    Found on the first live check: the paid host has no temperatures before 2026-11-05 (55 days
    back; rain from 2026-11-06), at four US cities and London alike, while the free host had all 92 days
    for the same point. The app copes: a last mow older than that counts from the first day there
    is, and Your usual uses only the mows it has weather for. Ask Open-Meteo support whether that is
-   a limit of the plan. After step 4 below, run the TestFlight workflow with `check_only` (no build)
-   so Saturday's run is not the first time the checks run on a GitHub runner.
+   a limit of the plan. Kent said
+   yes to asking them, 2026-12-29.
    Follow-up, not started: `EXPO_PUBLIC_OPENWEATHER_API_KEY` (weather at mow save) ships in the
    app the same way. It is a free-plan key by `.env.example`, so the cost of a leak is lost weather
    stamps, not money. Review it, and probably move it behind the same kind of route, before
@@ -1053,25 +1054,6 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
-- Weather key, before the Saturday 2027-01-02 TestFlight run (Kent asked 2026-12-29, so handed over
-  then, in the thread). Until step 4 is done that run stops and no build goes out. Never paste the key into a
-  chat, an issue or this repo.
-  1. Throttle first, so the paid route is never open without it. Cloudflare dashboard > getklippa.com >
-     Security > Security rules > Create rule > Rate limiting rules. Name `Weather API`; Field URI
-     Path, Operator equals, Value `/api/weather/daily`; same characteristics: IP; 20 requests per 10
-     seconds; action Block (not a challenge); duration 10 seconds; Deploy. The Free plan allows one
-     such rule: if one exists already, stop and say so. Then Security > Settings, filter by Bot
-     traffic: Bot Fight Mode must be off, because it can challenge the app and cannot be skipped
-     for one path. The signup form keeps Turnstile.
-     DONE, tested live 2026-12-29 from a browser: 21 requests passed, the rest got a plain 429
-     (no challenge page), and requests worked again within 13 seconds.
-  2 and 3. DONE, tested live 2026-12-29: the key is in and the route answers 200 for 7 and 92 days
-     back with 16 ahead; repeats and unrounded coordinates come from the cache.
-  4. OPEN, ready for Kent now: expo.dev > the Klippa project > Environment variables >
-     Production > delete `EXPO_PUBLIC_OPEN_METEO_API_KEY`. While there, look at Builds: the newest
-     production build should be 24 (2026-12-26). If so no key rotation is needed; if there is a
-     newer one, say so before anything else.
-
 - Kent asked 2026-12-29 (site review feedback), so these go to him now, not in the digest:
   1. TestFlight public link says "This beta isn't accepting any new testers right now" (checked
      2026-12-29). App Store Connect > Apps > Klippa > TestFlight > the external group under
@@ -1121,10 +1103,12 @@ Functionality, not linked, not used for tracking) beside Device ID, Product Inte
 Data. Search History left empty (address search text goes to Mapbox only to answer the search);
 Kent did not say otherwise.
 
-Done by Kent: Open-Meteo Standard plan, 2026-12-28. Key stored in Expo as
-`EXPO_PUBLIC_OPEN_METEO_API_KEY` (production, Sensitive, project scope). App track item 18a is
-unblocked.
-(2026-12-29: that variable must be deleted, see the weather key steps above.)
+Done by Kent: weather key moved, 2026-12-29 (item 18a). Cloudflare rate limiting rule `Weather API`
+(20 per 10 seconds per IP, Block; tested live, 21 passed and the rest got 429), the
+`OPEN_METEO_API_KEY` Pages secret (tested live), and `EXPO_PUBLIC_OPEN_METEO_API_KEY` deleted from
+Expo production. Build 24 was still the newest, so the key needs no rotation.
+
+Done by Kent: Open-Meteo Standard plan, 2026-12-28.
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`

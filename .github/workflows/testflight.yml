@@ -108,8 +108,8 @@ jobs:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
         run: |
           for scope in project account; do
-            if ! vars=$(npx --yes eas-cli@latest env:list production --scope "$scope" 2>env-list.err); then
-              tail -n 15 env-list.err
+            if ! vars=$(npx --yes eas-cli@latest env:list production --scope "$scope" 2>"$RUNNER_TEMP/env-list.err"); then
+              tail -n 15 "$RUNNER_TEMP/env-list.err"
               echo "::error::Could not list the $scope EAS variables, so the key check did not run."
               exit 1
             fi
