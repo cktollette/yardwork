@@ -4,44 +4,31 @@ import type {
   DailyTemperatureService,
 } from './DailyTemperatureService';
 import { coarseCoordinate } from './coarseCoordinate';
+import dailyEndpoint from './dailyEndpoint.json';
 
 /**
- * Open-Meteo-backed DailyTemperatureService.
+ * Open-Meteo-backed DailyTemperatureService, through Klippa's own endpoint.
  *
- * The ONLY place Open-Meteo's request and response shape appear. With the
- * commercial key (`EXPO_PUBLIC_OPEN_METEO_API_KEY`, set in the EAS production
- * environment since 2026-12-28) requests go to the paid host with an `apikey`
- * parameter; without it (local development, tests) they go to the free,
- * non-commercial host (item 18a). The key is never logged. Every failure
+ * Requests go to `getklippa.com/api/weather/daily` (functions/api/weather/daily.js),
+ * which holds the paid key and asks Open-Meteo. Nothing in the app may hold that
+ * key or call Open-Meteo directly, in any build and on any failure: anything
+ * inlined here ships to every phone. The endpoint returns Open-Meteo's own
+ * `daily` block, and this is the only place its shape appears. Every failure
  * collapses to `null`, and the coordinate is rounded to about 1 km before it
  * is sent, as for current weather (#94).
  */
 
-const FREE_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
-const PAID_ENDPOINT = 'https://customer-api.open-meteo.com/v1/forecast';
-
-/**
- * The forecast URL's base and key parameter: the paid host when a key is set,
- * the free host otherwise. A blank key counts as none.
- */
-export function openMeteoEndpoint(apiKey: string | undefined): { base: string; keyParam: string } {
-  const key = typeof apiKey === 'string' ? apiKey.trim() : '';
-  return key === ''
-    ? { base: FREE_ENDPOINT, keyParam: '' }
-    : { base: PAID_ENDPOINT, keyParam: `&apikey=${encodeURIComponent(key)}` };
-}
+/** Public, not a secret. In a JSON file so app.config.js can check it at build time. */
+export const DAILY_WEATHER_ENDPOINT: string = dailyEndpoint.url;
 
 /** Open-Meteo's limits for the forecast endpoint. */
 export const MAX_PAST_DAYS = 92;
 export const MAX_FORECAST_DAYS = 16;
 
-/** Abort the request if Open-Meteo hasn't answered within this budget. */
+/** Abort the request if the endpoint hasn't answered within this budget. */
 const TIMEOUT_MS = 5000;
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
-
-/** The free-host warning shows once per launch, not on every request. */
-let warnedFree = false;
 
 /** Dev-only diagnostic for the silent null paths. No-op in production. */
 function warn(message: string): void {
@@ -123,22 +110,13 @@ export class OpenMeteoDailyTemperatureService implements DailyTemperatureService
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
     try {
-      // Expo inlines this literal at build time; reading it per call lets tests set it.
-      const { base, keyParam } = openMeteoEndpoint(process.env.EXPO_PUBLIC_OPEN_METEO_API_KEY);
-      if (keyParam === '' && !warnedFree) {
-        warnedFree = true;
-        warn('no EXPO_PUBLIC_OPEN_METEO_API_KEY set: using the free, non-commercial host');
-      }
-      // timezone=auto: days are the lawn's local calendar days, not GMT ones.
+      // Units, variables and the lawn's own time zone are fixed by the endpoint.
       const url =
-        `${base}?latitude=${coarseCoordinate(lat)}&longitude=${coarseCoordinate(lon)}` +
-        '&daily=temperature_2m_max,temperature_2m_min,precipitation_sum' +
-        '&temperature_unit=fahrenheit&precipitation_unit=inch' +
-        `&timezone=auto&past_days=${pastDays}&forecast_days=${forecastDays}${keyParam}`;
+        `${DAILY_WEATHER_ENDPOINT}?latitude=${coarseCoordinate(lat)}` +
+        `&longitude=${coarseCoordinate(lon)}&past_days=${pastDays}&forecast_days=${forecastDays}`;
       const res = await fetch(url, { signal: controller.signal });
       if (!res.ok) {
-        // 400/401 on the paid host usually means a bad or lapsed key.
-        warn(`skip: non-200 response (${res.status})${keyParam ? ' from the paid host' : ''}`);
+        warn(`skip: non-200 response (${res.status})`);
         return null;
       }
       const parsed = parseDailyTemperatures(await res.json());

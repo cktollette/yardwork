@@ -137,14 +137,23 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
 17. Launch blocker, iPhone only: SHIPPED 2026-12-24 (`ios.supportsTablet` is false; native, rides
    the next Saturday build, which is a full native build anyway).
 18. Launch blocker, weather and privacy. (a) Move Open-Meteo to its commercial endpoint
-   (`customer-api.open-meteo.com` with an `apikey`); keep the free endpoint for development. (b) and (c) SHIPPED 2026-12-24: Profile now
+   (`customer-api.open-meteo.com` with an `apikey`); the free endpoint for development was dropped by D-134. (b) and (c) SHIPPED 2026-12-24: Profile now
    has `Privacy policy` beside `What we collect`, and a credit line under them, `Weather data
-   by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) SHIPPED
-   2026-12-28 (see Merged since build 24): with `EXPO_PUBLIC_OPEN_METEO_API_KEY` set (EAS
-   production, Kent 2026-12-28) daily temperatures come from `customer-api.open-meteo.com`;
-   without it, the free host, and a production EAS build without the key fails (app.config.js).
-   First real check of the key: the 2027-01-02 build's Grass growth
-   card.
+   by Open-Meteo.com (CC BY 4.0) and OpenWeather.`, each name linking to its site. (a) was
+   SHIPPED 2026-12-28 with the key in the app (PR 202), which would have put it in every
+   install; replaced 2026-12-29 before any build carried it (builds stop at 24, `7fe1c85`,
+   2026-12-26). The app now asks `https://getklippa.com/api/weather/daily`
+   (`functions/api/weather/daily.js`, D-134), which holds the key. OPEN until all three are true:
+   Kent has done the Cloudflare and Expo steps (Blocked on Kent), `node
+   scripts/check-weather-endpoint.mjs` passes on the live route, and the Grass growth card and
+   the Yard Report load on a phone. The TestFlight workflow refuses to build while the old
+   Expo variable exists or the live route fails, so the 2027-01-02 build waits on those. It cannot
+   see the rate limiting rule or Bot Fight Mode: a session confirms the rule with one short burst
+   of more than 20 requests (expect 429, then normal answers after 10 seconds).
+   Follow-up, not started: `EXPO_PUBLIC_OPENWEATHER_API_KEY` (weather at mow save) ships in the
+   app the same way. It is a free-plan key by `.env.example`, so the cost of a leak is lost weather
+   stamps, not money. Review it, and probably move it behind the same kind of route, before
+   the 2027-01-16 freeze.
 19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
@@ -269,10 +278,12 @@ Merged since build 24:
   session: `Your lawn` and its size over the lawn art, or `Your season` / `0 mows` and
   `Draw your lawn`. Check: the status bar text is white over the picture and dark once scrolled
   past it, the wordmark clears the notch, a photo fills without stretching. Unit tests only.
-- Paid weather (item 18a). The Grass growth card and the Yard Report now get daily temperatures
-  from Open-Meteo's paid host with Kent's key. If the card in this build says `Could not load the
-  weather.` where it loaded before, the key is wrong or not in the build. Never fetched from here
-  with the real key (it is Sensitive on EAS); unit tests only.
+- Weather through Klippa's own endpoint (item 18a, D-134). The Grass growth card and the Yard Report
+  get daily temperatures from `getklippa.com/api/weather/daily`, which asks Open-Meteo's paid host;
+  the app holds no Open-Meteo key. Nothing looks different. Check on a phone: the Grass growth
+  card loads (not `Could not load the weather.`), and the Yard Report's growth and rain show. Unit
+  tests and a production bundle check only (a stand-in key set in the old variable was in the old
+  bundle and is not in the new one). Never run on a phone.
 - Bold Home, part 1c (D-131, item 26). RISKY UI CHANGE: the Grass growth card's new layout. Once
   your usual is known it reads `Next mow`, the day in the slanted face (`Thursday`, `Today`,
   `Due now`), your usual on the right, and a curve of growing days since the last mow (solid to
@@ -1036,6 +1047,27 @@ Last digest sent: 2026-12-27 (before that, 2026-12-20, 2026-12-13 and 2026-12-07
 
 ## Blocked on Kent (batched; handed over once, in the digest, with exact steps)
 
+- Weather key, before the Saturday 2027-01-02 TestFlight run (Kent asked 2026-12-29, so handed over
+  then, in the thread). Until steps 2 to 4 are done that run stops and no build goes out; step 1 is
+  not checked by the workflow, so do not skip it. About 10 minutes. Never paste the key into a
+  chat, an issue or this repo.
+  1. Throttle first, so the paid route is never open without it. Cloudflare dashboard > getklippa.com >
+     Security > Security rules > Create rule > Rate limiting rules. Name `Weather API`; Field URI
+     Path, Operator equals, Value `/api/weather/daily`; same characteristics: IP; 20 requests per 10
+     seconds; action Block (not a challenge); duration 10 seconds; Deploy. The Free plan allows one
+     such rule: if one exists already, stop and say so. Then Security > Settings, filter by Bot
+     traffic: Bot Fight Mode must be off, because it can challenge the app and cannot be skipped
+     for one path. The signup form keeps Turnstile.
+  2. Workers & Pages > yardwork > Settings > Variables and Secrets. Choose the Production environment
+     (not Preview) > Add. Type: Secret (encrypted). Name: `OPEN_METEO_API_KEY`. Value: the
+     Open-Meteo key from your Open-Meteo account or welcome email. Save.
+  3. Same project > Deployments > newest Production deployment > the three dots > Retry deployment.
+     A secret only reaches a new deployment. Then tell a session, which tests the live route.
+  4. After the session says it passed: expo.dev > the Klippa project > Environment variables >
+     Production > delete `EXPO_PUBLIC_OPEN_METEO_API_KEY`. While there, look at Builds: the newest
+     production build should be 24 (2026-12-26). If so no key rotation is needed; if there is a
+     newer one, say so before anything else.
+
 - Kent asked 2026-12-29 (site review feedback), so these go to him now, not in the digest:
   1. TestFlight public link says "This beta isn't accepting any new testers right now" (checked
      2026-12-29). App Store Connect > Apps > Klippa > TestFlight > the external group under
@@ -1088,6 +1120,7 @@ Kent did not say otherwise.
 Done by Kent: Open-Meteo Standard plan, 2026-12-28. Key stored in Expo as
 `EXPO_PUBLIC_OPEN_METEO_API_KEY` (production, Sensitive, project scope). App track item 18a is
 unblocked.
+(2026-12-29: that variable must be deleted, see the weather key steps above.)
 
 Done by Kent: PostHog source map key, 2026-12-09: a personal API key scoped to "Default
 project" with Error tracking: Write, stored as EAS production variables `HOG_PERSONAL_API_KEY`

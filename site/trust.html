@@ -92,7 +92,7 @@
 <body>
   <main class="wrap">
     <h1>Your data</h1>
-    <p class="effective">The short version of our <a href="/privacy">Privacy Policy</a> (effective December 28, 2026). If the two ever disagree, the policy is the one that counts.</p>
+    <p class="effective">The short version of our <a href="/privacy">Privacy Policy</a> (effective December 29, 2026). If the two ever disagree, the policy is the one that counts.</p>
 
     <div class="callout">
       <p>Your mows, photos, notes, and lawn boundary are stored on your device, not with us. There are no user accounts, and we cannot read what is in your log or see your lawn. Your data is never sold.</p>
@@ -105,7 +105,7 @@
       <li>Your photos. They are re-encoded before they are saved, which removes their embedded location and camera details.</li>
       <li>The lawn boundary you trace, and your stats and streak.</li>
       <li>With your permission, steps, walking distance, and active energy read from Apple Health for the time you spent mowing. The app only reads. It never writes to Apple Health.</li>
-      <li>With your permission, the app reads your location to center the satellite map on your yard the first time you trace your lawn. This happens in the foreground only, while you are using the app. We do not receive or store your coordinates.</li>
+      <li>With your permission, the app reads your location to center the satellite map on your yard the first time you trace your lawn. This happens in the foreground only, while you are using the app. We never receive your exact location, only the rounded one for daily weather described below.</li>
     </ul>
 
     <h2>What leaves your device, and who gets it</h2>
@@ -121,7 +121,7 @@
         <span class="when">When you save a mow</span>
         <p>The center of your traced lawn, or your last known location if you have not traced a lawn and have already allowed location access, rounded to about half a mile, so the mow gets its weather stamp. The request also carries your IP address. It does not include your name, your email, or any Klippa ID.</p>
       </li>
-      <li><span class="who">One coordinate, to Open-Meteo</span><span class="when">When Home shows grass growth, at most every few hours</span><p>The same rounded coordinate, so the app can get daily high and low temperatures and rainfall for your lawn. The request also carries your IP address. It may carry our Open-Meteo key, which identifies Klippa, not you. It includes nothing about you or your mows, and needs no account.</p></li>
+      <li><span class="who">One coordinate, to our weather service and Open-Meteo</span><span class="when">When Home shows grass growth, at most every few hours</span><p>The same rounded coordinate, and how many days the app needs, so it can get daily high and low temperatures and rainfall. They go to a small service we run on Cloudflare, which also receives your IP address and uses it to stop floods of requests. The service asks Open-Meteo without your IP address or any Klippa ID, and keeps the weather answer for about an hour so it can be reused. Cloudflare keeps records of a sample of requests for about a month, which can include the IP address and the rounded coordinate. The number of days can depend on how long ago you mowed. The request includes nothing else about your mows, and needs no account.</p></li>
       <li>
         <span class="who">Anonymous usage events and crash reports, to us through PostHog</span>
         <span class="when">Unless you turn off Share anonymous usage data on the Profile tab</span>
