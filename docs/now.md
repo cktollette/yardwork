@@ -226,7 +226,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    15-day forecast never reaches the usual). PR 2 split too: 2a SHIPPED 2026-12-28 (Session hero
    and Lawn hero, no title bar, wordmark in the hero, status bar light over it; the map slot shows
    plain until PR 3). 2b SHIPPED 2026-12-29 (Season hero in place of the recap row when the
-   recap is on offer and nothing is logged this week; Last session card under it). Next: PR 3 (map).
+   recap is on offer and nothing is logged this week; Last session card under it). PR 3 SHIPPED
+   2026-12-29 (the map: Mapbox satellite with the zones outlined in every hero when there is no
+   photo; LawnArt on plain while it loads or offline). Item 26 is built; only Kent's phone check
+   remains. If the map stutters on the phone, drop it by passing no `map` to `HeroPicture`.
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
@@ -268,6 +271,14 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Bold Home, part 3: the map (D-131, item 26). RISKY UI CHANGE, check on a phone: with no After
+  photo, every Home hero now shows a live Mapbox satellite map with your traced zones outlined in
+  white (a session shows only the zones it covered), every gesture off. Until the map loads, or
+  offline, the plain green band with the lawn drawing stands in. A Session hero with a map is the
+  full 452 tall (it was 200 plain). Check: no stutter while Home scrolls, the map frames the lawn
+  under the wordmark, the Mapbox logo and the (i) button show at the top under the wordmark and
+  the (i) opens Mapbox's attribution sheet while a tap anywhere lower opens Mow detail. Known gap:
+  VoiceOver cannot reach the (i) on Home (it can on the Lawn tab). Unit tests only.
 - Bold Home, part 2b (D-131, item 26). RISKY UI CHANGE, check on a phone: from December to
   February, with no session logged this week, the top of Home is the Season hero: the newest
   After photo of a mow this season (or the plain band with the lawn art), `Your 2026 season`,

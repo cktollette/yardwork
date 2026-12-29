@@ -26,7 +26,7 @@ const BOTTOM_BLOCK = 250;
 
 type Props = {
   photoUri: string | null;
-  /** The lawn, drawn on the plain ground (the map's stand-in until PR 3). */
+  /** The lawn: the map when there is no photo, `LawnArt` while it loads. */
   zones: LawnArtZone[];
   year: number;
   mows: number;
@@ -62,6 +62,7 @@ export default function SeasonHero({
         plainHeight={SEASON_HERO_HEIGHT}
         scrim={SEASON_SCRIM}
         lawn={zones}
+        map={zones}
         artReserve={BOTTOM_BLOCK}
         onHeight={onHeight}
         testID="season-hero-picture"

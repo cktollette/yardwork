@@ -24,7 +24,7 @@ export const colors = {
                              // percent over a white card, flattened so it is its own value)
   tabBarSurface: 'rgba(255, 255, 255, 0.72)', // floating tab bar: white wash over the blur
   photoControl: 'rgba(45, 42, 50, 0.6)', // trough of a control laid over a photo (Before / After)
-  mapChrome: '#FFFFFF',      // floating controls and the ring line over the satellite map (Lawn drawing)
+  mapChrome: '#FFFFFF',      // floating controls and the ring line over the satellite map (Lawn drawing, Home's hero map)
   onPhoto: '#FFFFFF',        // text and the wordmark on a picture or a deepGreen ground (share card, Home)
   onPhotoSecondary: 'rgba(255, 255, 255, 0.85)', // labels on a picture or a deepGreen ground
   photoScrim: 'rgba(0, 0, 0, 0.35)', // the dim over the After photo on the share card

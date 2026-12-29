@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Button from '../components/Button';
 import DisplayText from '../components/DisplayText';
+import type { LawnArtZone } from '../lawn/lawnArtGeometry';
 import StreakRing from '../components/StreakRing';
 import { colors, spacing, typography } from '../theme';
 import HeroPicture, { type ScrimStop } from './HeroPicture';
@@ -27,6 +28,8 @@ type Props = {
   /** The filled button in the block, or null (none while a mow runs). */
   action: { label: string; onPress: () => void } | null;
   onOpen: () => void;
+  /** The zones the session covered, for the map when there is no photo. */
+  mapZones?: LawnArtZone[];
   /** The picture's drawn height, for the status bar. */
   onPictureHeight?: (height: number) => void;
 };
@@ -48,6 +51,7 @@ export default function SessionHero({
   stats,
   action,
   onOpen,
+  mapZones,
   onPictureHeight,
 }: Props) {
   const statText = stats.map((s) => `${s.value} ${s.label}`).join(', ');
@@ -68,6 +72,7 @@ export default function SessionHero({
           photoHeight={SESSION_PHOTO_HEIGHT}
           plainHeight={SESSION_PLAIN_HEIGHT}
           scrim={SESSION_SCRIM}
+          map={mapZones}
           onHeight={onPictureHeight}
           testID="session-hero-picture"
         />
