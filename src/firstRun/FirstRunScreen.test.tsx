@@ -241,6 +241,29 @@ describe('FirstRunScreen - review fixes', () => {
     });
   });
 
+  it('goal schedule: the header asks for the last mow, and that button is the filled one', async () => {
+    const tree = await render();
+    await press(tree, 'Mow on a steady schedule');
+    await act(async () => {
+      jest.advanceTimersByTime(GOAL_ADVANCE_MS);
+    });
+    while (stepId(tree) !== 'first-run-result') await press(tree, 'Skip');
+    expect(texts(tree)).toContain('Log your last mow to start the clock');
+    expect(button(tree, 'Log your last mow').props.variant).toBe('primary');
+    expect(button(tree, 'Go to Klippa').props.variant).toBe('secondary');
+  });
+
+  it('goal numbers with no lawn traced: the plain header, Go to Klippa filled', async () => {
+    const tree = await render();
+    await press(tree, 'See my numbers');
+    await act(async () => {
+      jest.advanceTimersByTime(GOAL_ADVANCE_MS);
+    });
+    while (stepId(tree) !== 'first-run-result') await press(tree, 'Skip');
+    expect(texts(tree)).toContain("You're set up");
+    expect(button(tree, 'Go to Klippa').props.variant).toBe('primary');
+  });
+
   it('with a lawn already traced, the grass goes on its zones that have none, not pending', async () => {
     const traced = prop({ zones: [zone('a', 3000), zone('b', 1000)] });
     propertyRepository.getOrCreateDefault.mockResolvedValue(traced);

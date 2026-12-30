@@ -235,7 +235,7 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
-28. First-run result answers the goal (Track, v1, S). Kent said yes 2026-12-28 (from a competitor
+28. First-run result answers the goal: SHIPPED 2026-12-30 (see Merged since build 24). Was: (Track, v1, S). Kent said yes 2026-12-28 (from a competitor
    onboarding post). Build right after item 26, merged before the 2027-01-16 freeze; it must not
    push back item 26's 2027-01-08 date. No native change. The result screen's header (today
    `Your lawn is set up` / `You're set up`) answers the goal picked on the first step, from the
@@ -273,6 +273,12 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- First-run result answers the goal (item 28). The last first-run screen's header now follows
+  the goal picked on step one: `Get ahead of weeds` with a zone reads `Your pre-emergent window
+  opens Feb 22` (or `... is open`), `See my numbers` with a lawn traced reads `6,200 sq ft, ready
+  to track`, and the schedule and healthy goals read `Log your last mow to start the clock` with
+  `Log your last mow` as the filled button. No goal, or its data missing: the old header. Check:
+  on a fresh install (delete and reinstall), pick each goal. Unit tests only.
 - Bold Home, part 3: the map (D-131, item 26). RISKY UI CHANGE, check on a phone: with no After
   photo, every Home hero now shows a live Mapbox satellite map with your traced zones outlined in
   white (a session shows only the zones it covered), every gesture off. Until the map loads, or
