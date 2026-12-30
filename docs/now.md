@@ -251,7 +251,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    - No goal, or the goal's data missing (no zone, no lawn, zone 11+): today's header.
    Count nothing new (`first_run_finished` already carries the goal). Copy ASCII, no claims we
    cannot back.
-29. Pre-emergent page drift test (chore, S, no native change). `site/pre-emergent-north-texas.html`
+29. Pre-emergent page drift test: SHIPPED 2026-12-30 (`src/reminder/preEmergentPage.test.ts`;
+   also checks every zone 3b to 10b is listed, 1a/2a and 1b/2b, the leap-year note and zone 11).
+   Was: (chore, S, no native change). `site/pre-emergent-north-texas.html`
    prints every zone's window from `src/reminder/window.ts` (2027 dates, plus a leap-year note for
    8b). Add one Jest test that reads the page's table rows and checks each against
    `preEmergentWindow(zone, 2027)`, so a change to the window table fails CI until the page matches.
