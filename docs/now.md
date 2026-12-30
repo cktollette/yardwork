@@ -235,9 +235,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
 27. iPhone widgets (Prove, v1.5, L). Approved by Kent 2026-12-27 (D-131). First after the 2027-01-26
    submission. Needs its own spec from the design track first; the start is at the end of
    `docs/design/bold-home.md`. NATIVE CHANGE (widget extension and App Group).
-28. First-run result answers the goal: SHIPPED 2026-12-30 (see Merged since build 24). Was: (Track, v1, S). Kent said yes 2026-12-28 (from a competitor
-   onboarding post). Build right after item 26, merged before the 2027-01-16 freeze; it must not
-   push back item 26's 2027-01-08 date. No native change. The result screen's header (today
+28. First-run result answers the goal: SHIPPED 2026-12-30 (see Merged since build 24).
+   Was: (Track, v1, S). Kent said yes 2026-12-28 (from a competitor onboarding post). Build
+   right after item 26, merged before the 2027-01-16 freeze; it must not push back item 26's
+   2027-01-08 date. No native change. The result screen's header (today
    `Your lawn is set up` / `You're set up`) answers the goal picked on the first step, from the
    person's own data (D-129 result, `src/firstRun/result.ts`):
    - `Get ahead of weeds`, zone set: `Your pre-emergent window opens Feb 22` (their zone's date,

@@ -253,6 +253,31 @@ describe('FirstRunScreen - review fixes', () => {
     expect(button(tree, 'Go to Klippa').props.variant).toBe('secondary');
   });
 
+  it('goal healthy: the same header and filled button as schedule', async () => {
+    const tree = await render();
+    await press(tree, 'Keep the lawn healthy');
+    await act(async () => {
+      jest.advanceTimersByTime(GOAL_ADVANCE_MS);
+    });
+    while (stepId(tree) !== 'first-run-result') await press(tree, 'Skip');
+    expect(texts(tree)).toContain('Log your last mow to start the clock');
+    expect(button(tree, 'Log your last mow').props.variant).toBe('primary');
+  });
+
+  it('goal numbers with a lawn already traced: the size leads the header', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(
+      prop({ zones: [zone('a', 4000, 'Bermuda'), zone('b', 2200, 'Bermuda')] }),
+    );
+    const tree = await render();
+    await press(tree, 'See my numbers');
+    await act(async () => {
+      jest.advanceTimersByTime(GOAL_ADVANCE_MS);
+    });
+    while (stepId(tree) !== 'first-run-result') await press(tree, 'Skip');
+    expect(texts(tree)).toContain('6,200 sq ft, ready to track');
+    expect(button(tree, 'Go to Klippa').props.variant).toBe('primary');
+  });
+
   it('goal numbers with no lawn traced: the plain header, Go to Klippa filled', async () => {
     const tree = await render();
     await press(tree, 'See my numbers');

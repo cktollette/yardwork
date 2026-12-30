@@ -72,14 +72,26 @@ describe('result header answers the goal (item 28)', () => {
   it('weeds with a zone: the date the window opens, or that it is open', () => {
     const win = windowSummary('8a', JAN);
     if (win.kind !== 'window') throw new Error('expected a window');
-    const day = new Date(win.opensAt);
-    const label = `${day.toLocaleString('en-US', { month: 'short' })} ${day.getDate()}`;
     expect(resultHeader('weeds', none, win, JAN)).toEqual({
-      title: `Your pre-emergent window opens ${label}`,
+      title: 'Your pre-emergent window opens Mar 1',
       logFirst: false,
     });
-    expect(resultHeader('weeds', none, win, win.opensAt + 86_400_000).title).toBe(
+    // The opening day itself reads open.
+    expect(resultHeader('weeds', none, win, win.opensAt).title).toBe(
       'Your pre-emergent window is open',
+    );
+    expect(resultHeader('weeds', none, win, win.opensAt - 1).title).toBe(
+      'Your pre-emergent window opens Mar 1',
+    );
+  });
+
+  it("weeds after this year's window closed: next year's opening date", () => {
+    const JUNE = at(2027, 5, 1);
+    const win = windowSummary('8a', JUNE);
+    if (win.kind !== 'window') throw new Error('expected a window');
+    expect(new Date(win.opensAt).getFullYear()).toBe(2028);
+    expect(resultHeader('weeds', none, win, JUNE).title).toBe(
+      'Your pre-emergent window opens Mar 1',
     );
   });
 
