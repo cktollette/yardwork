@@ -29,6 +29,15 @@ export class FileSystemPhotoStore implements PhotoStore {
     return uri.startsWith(dir) && uri.length > dir.length && !uri.includes('..');
   }
 
+  exists(uri: string): boolean {
+    if (!uri) return false;
+    try {
+      return new File(uri).exists;
+    } catch {
+      return false;
+    }
+  }
+
   async copyIntoStore(sourceUri: string): Promise<string> {
     // Re-encode: downscale + JPEG compress. The re-encode also STRIPS EXIF,
     // including the GPS tags a camera stamps on a home photo (D-057) - the

@@ -30,13 +30,17 @@ jest.mock('../mow/asyncStorageRepositories', () => ({
     updateZone: jest.fn(),
     deleteZone: jest.fn(),
   },
+  mowRepository: { listMows: jest.fn() },
+}));
+jest.mock('../photos', () => ({
+  photoStore: { exists: (uri: string) => !uri.includes('gone') },
 }));
 jest.mock('../equipment/asyncStorageRepositories', () => ({
   equipmentRepository: { list: jest.fn() },
 }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
-const { propertyRepository } = require('../mow/asyncStorageRepositories');
+const { mowRepository, propertyRepository } = require('../mow/asyncStorageRepositories');
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { equipmentRepository } = require('../equipment/asyncStorageRepositories');
 
@@ -81,6 +85,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   jest.spyOn(Alert, 'alert').mockImplementation(() => {});
   equipmentRepository.list.mockResolvedValue([{}, {}, {}]);
+  mowRepository.listMows.mockResolvedValue([]);
 });
 
 afterEach(() => jest.restoreAllMocks());
@@ -531,5 +536,70 @@ describe('LawnHomeScreen - load error', () => {
     propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
     equipmentRepository.list.mockRejectedValue(new Error('read failed'));
     expect(json(await renderLawn())).toContain("Couldn't load");
+  });
+});
+
+describe('LawnHomeScreen - the Lawn Album card (D-135)', () => {
+  const DAY = 86_400_000;
+  const session = (i: number, extra: Record<string, unknown> = {}) => ({
+    id: `m${i}`,
+    startedAt: Date.UTC(2026, 5, 1) + i * DAY,
+    afterPhotoUri: `file:///p/after-${i}.jpg`,
+    ...extra,
+  });
+  const card = (t: ReactTestRenderer) =>
+    t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'lawn-album-card')[0];
+  const tiles = (t: ReactTestRenderer) =>
+    t.root.findAll((n) => typeof n.type === 'string' && typeof n.props.source?.uri === 'string');
+
+  it('with no photos: the line on how photos get here, not pressable', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    mowRepository.listMows.mockResolvedValue([{ id: 'x', startedAt: 1 }]);
+    const t = await renderLawn();
+    expect(json(t)).toContain('Photos from your mows collect here.');
+    expect(card(t).props.onPress).toBeUndefined();
+    expect(json(t)).not.toContain('photos"');
+  });
+
+  it('3 photos: 3 tiles, no +, the count, and a tap opens the album', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    mowRepository.listMows.mockResolvedValue([session(1), session(2), session(3)]);
+    const t = await renderLawn();
+    expect(tiles(t)).toHaveLength(3);
+    expect(t.root.findAllByProps({ testID: 'lawn-album-more' })).toHaveLength(0);
+    expect(json(t)).toContain('3 photos');
+    const pressable = t.root.findAll(
+      (n) => n.props.accessibilityLabel === 'Lawn Album, 3 photos' && n.props.onPress,
+    )[0];
+    await act(async () => pressable.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('LawnAlbum');
+  });
+
+  it('5 photos: +2 on the fourth tile, newest first; a missing file is left out', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    mowRepository.listMows.mockResolvedValue([
+      session(1),
+      session(2, { beforePhotoUri: 'file:///p/before-2.jpg' }),
+      session(3),
+      session(4),
+      session(5, { beforePhotoUri: 'file:///p/gone.jpg' }),
+    ]);
+    const t = await renderLawn();
+    expect(json(t)).toContain('6 photos');
+    expect(json(t)).toContain('+3');
+    expect(tiles(t)[0].props.source.uri).toBe('file:///p/after-5.jpg');
+  });
+
+  it('1 photo reads `1 photo`; the card shows with no lawn drawn too', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property([]));
+    mowRepository.listMows.mockResolvedValue([session(1)]);
+    const t = await renderLawn();
+    expect(
+      t.root.findAll((n) => n.props.accessibilityLabel === 'Lawn Album, 1 photo').length,
+    ).toBeGreaterThan(0);
+    // Under the Draw your lawn card.
+    const text = json(t);
+    expect(text.indexOf('Trace your lawn once')).toBeLessThan(text.indexOf('LAWN ALBUM'));
+    expect(card(t)).toBeDefined();
   });
 });

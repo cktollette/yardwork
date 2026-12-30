@@ -11,7 +11,10 @@ import ListRow from '../components/ListRow';
 import Pill from '../components/Pill';
 import { useAsyncResource } from '../components/useAsyncResource';
 import { equipmentRepository } from '../equipment/asyncStorageRepositories';
-import { propertyRepository } from '../mow/asyncStorageRepositories';
+import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositories';
+import { photoStore } from '../photos';
+import { albumPhotos } from '../album/albumPhotos';
+import LawnAlbumCard from '../album/LawnAlbumCard';
 import { formatThousands } from '../mow/format';
 import type { Zone } from '../mow/models';
 import type { RootTabScreenProps } from '../mow/navigation';
@@ -217,9 +220,16 @@ export default function LawnHomeScreen({ navigation }: Props) {
   // The zone mutations below persist and then reload() — data-wins keeps the
   // current lawn on screen during the re-read, so there is no flash.
   const { status, data, reload } = useAsyncResource(() =>
-    Promise.all([propertyRepository.getOrCreateDefault(), equipmentRepository.list()]).then(
-      ([prop, equipment]) => ({ property: prop, equipmentCount: equipment.length }),
-    ),
+    Promise.all([
+      propertyRepository.getOrCreateDefault(),
+      equipmentRepository.list(),
+      mowRepository.listMows(),
+    ]).then(([prop, equipment, sessions]) => ({
+      property: prop,
+      equipmentCount: equipment.length,
+      // The Lawn Album card (D-135): every session's photos, newest first.
+      album: albumPhotos(sessions, (uri) => photoStore.exists(uri)),
+    })),
   );
   const property = data?.property ?? null;
 
@@ -349,6 +359,8 @@ export default function LawnHomeScreen({ navigation }: Props) {
               </View>
             </Card>
 
+            <LawnAlbumCard photos={data.album} onOpen={() => navigation.navigate('LawnAlbum')} />
+
             {property.zones.map((zone) => (
               <ZoneCard
                 key={zone.id}
@@ -378,6 +390,10 @@ export default function LawnHomeScreen({ navigation }: Props) {
             </View>
             <Button label="Draw your lawn" variant="primary" fullWidth onPress={onAdd} />
           </Card>
+        )}
+        {/* The album needs no drawn lawn: under the Draw your lawn card when empty. */}
+        {!drawn && (
+          <LawnAlbumCard photos={data.album} onOpen={() => navigation.navigate('LawnAlbum')} />
         )}
 
         <Card style={styles.listCard}>

@@ -60,6 +60,10 @@ export type RootStackParamList = {
     /** Who opened a create: the `lawn_traced` event's `from`. Defaults to the Lawn tab. */
     from?: 'first_run' | 'lawn_tab';
   };
+  /** The Lawn Album (D-135): every session photo, newest first, from the Lawn tab. */
+  LawnAlbum: undefined;
+  /** The album's full-screen viewer, opened at the photo with `uri`. */
+  LawnAlbumPhoto: { uri: string };
   /** The equipment garage: a list of the user's equipment (reached from Lawn). */
   Garage: undefined;
   /** Add (no id) or edit (id supplied) a piece of equipment. */

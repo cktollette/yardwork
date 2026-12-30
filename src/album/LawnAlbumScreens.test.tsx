@@ -1,0 +1,182 @@
+import type React from 'react';
+import { act, create, type ReactTestRenderer } from 'react-test-renderer';
+import LawnAlbumPhotoScreen, { viewerSubtitle } from './LawnAlbumPhotoScreen';
+import LawnAlbumScreen from './LawnAlbumScreen';
+
+jest.mock('@react-navigation/native', () => {
+  const { useEffect } = require('react');
+  return { useFocusEffect: (fn: () => void) => useEffect(fn, []) };
+});
+jest.mock('react-native-safe-area-context', () => ({
+  useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
+}));
+jest.mock('../mow/asyncStorageRepositories', () => ({
+  mowRepository: { listMows: jest.fn() },
+}));
+jest.mock('../photos', () => ({ photoStore: { exists: () => true } }));
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { mowRepository } = require('../mow/asyncStorageRepositories');
+
+const at = (y: number, m: number, d: number) => new Date(y, m, d, 9).getTime();
+const SESSIONS = [
+  { id: 'jul', startedAt: at(2026, 6, 19), afterPhotoUri: 'a-jul', beforePhotoUri: 'b-jul' },
+  { id: 'leaf', job: 'leaf_cleanup', startedAt: at(2026, 6, 2), afterPhotoUri: 'a-leaf' },
+  { id: 'pre', job: 'pre_emergent', startedAt: at(2026, 3, 20), afterPhotoUri: 'a-pre' },
+  { id: 'apr', startedAt: at(2026, 3, 12), beforePhotoUri: 'b-apr' },
+];
+
+const navigation = { navigate: jest.fn(), goBack: jest.fn() };
+const strings = (t: ReactTestRenderer) =>
+  t.root
+    .findAll((n) => typeof n.type === 'string' && typeof n.props.children === 'string')
+    .map((n) => n.props.children as string);
+
+const mounted: ReactTestRenderer[] = [];
+async function render(el: React.ReactElement) {
+  let t!: ReactTestRenderer;
+  await act(async () => {
+    t = create(el);
+  });
+  mounted.push(t);
+  await act(async () => {});
+  return t;
+}
+
+afterEach(() => {
+  for (const t of mounted.splice(0)) act(() => t.unmount());
+});
+
+beforeEach(() => {
+  jest.clearAllMocks();
+  jest.spyOn(console, 'warn').mockImplementation(() => {});
+  mowRepository.listMows.mockResolvedValue(SESSIONS);
+});
+
+describe('LawnAlbumScreen', () => {
+  const renderAlbum = () =>
+    render(<LawnAlbumScreen navigation={navigation as never} route={{} as never} />);
+  const tiles = (t: ReactTestRenderer) =>
+    t.root.findAll((n) => typeof n.type === 'string' && n.props.testID === 'lawn-album-tile');
+
+  it('month sections newest first, tiles labelled, a tag on leaf cleanup and pre-emergent only', async () => {
+    const t = await renderAlbum();
+    const s = strings(t);
+    expect(s.indexOf('JULY 2026')).toBeLessThan(s.indexOf('APRIL 2026'));
+    expect(tiles(t).map((n) => n.props.accessibilityLabel)).toEqual([
+      'After photo, mow, Jul 19, 2026',
+      'Before photo, mow, Jul 19, 2026',
+      'After photo, leaf cleanup, Jul 2, 2026',
+      'After photo, pre-emergent, Apr 20, 2026',
+      'Before photo, mow, Apr 12, 2026',
+    ]);
+    expect(s.filter((x) => x === 'Leaves')).toHaveLength(1);
+    expect(s.filter((x) => x === 'Pre-emergent')).toHaveLength(1);
+  });
+
+  it('a tile opens the viewer at that photo', async () => {
+    const t = await renderAlbum();
+    const pressable = t.root.findAll(
+      (n) => n.props.accessibilityLabel === 'After photo, leaf cleanup, Jul 2, 2026' && n.props.onPress,
+    )[0];
+    await act(async () => pressable.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('LawnAlbumPhoto', { uri: 'a-leaf' });
+  });
+
+  it('no photos: the empty line; a failed read: ErrorState with Retry', async () => {
+    mowRepository.listMows.mockResolvedValue([]);
+    let t = await renderAlbum();
+    expect(strings(t)).toContain('No photos yet. Add a Before or After photo when you save a mow.');
+    mowRepository.listMows.mockRejectedValue(new Error('read failed'));
+    t = await renderAlbum();
+    expect(strings(t).join(' ')).toMatch(/Retry/);
+  });
+});
+
+describe('LawnAlbumPhotoScreen (the viewer)', () => {
+  const renderViewer = (uri: string) =>
+    render(
+      <LawnAlbumPhotoScreen
+        navigation={navigation as never}
+        route={{ params: { uri } } as never}
+      />,
+    );
+  const pager = (t: ReactTestRenderer) =>
+    t.root.findAll((n) => n.props.testID === 'album-viewer-pager' && n.props.initialScrollIndex !== undefined)[0];
+
+  it('opens at the tapped photo, with its date and slot - job', async () => {
+    const t = await renderViewer('a-leaf');
+    expect(pager(t).props.initialScrollIndex).toBe(2);
+    expect(strings(t)).toEqual(expect.arrayContaining(['Jul 2, 2026', 'After - Leaf cleanup']));
+  });
+
+  it('Open leaf cleanup closes the viewer and opens that session', async () => {
+    const t = await renderViewer('a-leaf');
+    const open = t.root.findAll(
+      (n) => n.props.accessibilityRole === 'button' && n.props.onPress &&
+        n.findAll((c) => c.props.children === 'Open leaf cleanup').length > 0,
+    )[0];
+    await act(async () => open.props.onPress());
+    expect(navigation.goBack).toHaveBeenCalled();
+    expect(navigation.navigate).toHaveBeenCalledWith('MowDetail', { mowId: 'leaf' });
+  });
+
+  it('a swipe updates the title; Close goes back', async () => {
+    const t = await renderViewer('a-jul');
+    await act(async () =>
+      pager(t).props.onMomentumScrollEnd({ nativeEvent: { contentOffset: { x: 750 * 4 } } }),
+    );
+    // The test window is 750 wide; page 4 is the April Before.
+    expect(strings(t)).toContain('Before - Mow');
+    const close = t.root.findAll((n) => n.props.accessibilityLabel === 'Close photo' && n.props.onPress)[0];
+    await act(async () => close.props.onPress());
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('a photo that fails to load is dropped and the next one shows', async () => {
+    const t = await renderViewer('a-jul');
+    const image = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.source?.uri === 'a-jul',
+    )[0];
+    await act(async () => image.props.onError());
+    expect(strings(t)).toContain('Before - Mow');
+    expect(strings(t)).toContain('Jul 19, 2026');
+  });
+
+  it('a neighbour page that fails keeps the photo on screen and its title', async () => {
+    const t = await renderViewer('a-leaf'); // index 2
+    // The test renderer draws only the open page: build an earlier one from renderItem.
+    const list = pager(t).props;
+    const page = list.renderItem({ item: list.data[0], index: 0 });
+    const neighbour = { props: page.props.children.props };
+    await act(async () => neighbour.props.onError());
+    expect(strings(t)).toContain('After - Leaf cleanup');
+    expect(strings(t)).toContain('Jul 2, 2026');
+  });
+
+  it('a failed read keeps a visible close (ink over the light error state)', async () => {
+    mowRepository.listMows.mockRejectedValue(new Error('read failed'));
+    const t = await renderViewer('a-jul');
+    const paths = t.root
+      .findAll((n) => n.props.accessibilityLabel === 'Close photo' && n.props.onPress)[0]
+      .findAll((n) => typeof n.props.stroke === 'string');
+    expect(paths[0].props.stroke).toBe('#2D2A32');
+    expect(strings(t).join(' ')).toMatch(/Retry/);
+  });
+
+  it('every photo gone: back to the album', async () => {
+    mowRepository.listMows.mockResolvedValue([SESSIONS[3]]);
+    const t = await renderViewer('b-apr');
+    const image = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.source?.uri === 'b-apr',
+    )[0];
+    await act(async () => image.props.onError());
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
+  it('viewerSubtitle reads slot - job', () => {
+    expect(
+      viewerSubtitle({ uri: 'u', sessionId: 's', slot: 'after', job: 'pre_emergent', takenAt: 0 }),
+    ).toBe('After - Pre-emergent');
+  });
+});

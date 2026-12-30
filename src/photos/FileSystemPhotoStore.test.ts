@@ -164,3 +164,13 @@ describe('FileSystemPhotoStore.isStored', () => {
     expect(store.isStored('')).toBe(false);
   });
 });
+
+describe('FileSystemPhotoStore.exists', () => {
+  it('reads the file system, false for a missing file or an empty uri', () => {
+    const store = new FileSystemPhotoStore();
+    mockExisting.add('file:///doc/mow-photos/a.jpg');
+    expect(store.exists('file:///doc/mow-photos/a.jpg')).toBe(true);
+    expect(store.exists('file:///doc/mow-photos/gone.jpg')).toBe(false);
+    expect(store.exists('')).toBe(false);
+  });
+});

@@ -29,4 +29,9 @@ export interface PhotoStore {
    * instead of copied and re-encoded a second time.
    */
   isStored(uri: string): boolean;
+  /**
+   * Whether a file is at `uri` now (the Lawn Album drops a photo whose file
+   * is gone rather than show a broken tile). Never throws: false on error.
+   */
+  exists(uri: string): boolean;
 }
