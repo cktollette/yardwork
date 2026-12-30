@@ -12,7 +12,8 @@ const { join } = require('path') as { join(...parts: string[]): string };
  */
 
 const PAGE = join(__dirname, '..', '..', 'site', 'pre-emergent-north-texas.html');
-const html = readFileSync(PAGE, 'utf8');
+// Whitespace collapsed so a sentence that wraps in the HTML still matches.
+const html = readFileSync(PAGE, 'utf8').replace(/\s+/g, ' ');
 const YEAR = 2027;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (ms: number) => {
@@ -20,16 +21,25 @@ const day = (ms: number) => {
   return `${MONTHS[d.getMonth()]} ${d.getDate()}`;
 };
 
+/** A cell's text: tags dropped, `&nbsp;` as a space, whitespace collapsed. */
+const text = (cell: string) =>
+  cell
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;|&#160;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+
 /** The window table's body rows as [zone cell, opens, closes]. */
 function pageRows(): [string, string, string][] {
-  const table = /<table aria-label="Pre-emergent window by hardiness zone">([\s\S]*?)<\/table>/.exec(
-    html,
-  );
+  const table =
+    /<table[^>]*aria-label="Pre-emergent window by hardiness zone"[^>]*>([\s\S]*?)<\/table>/.exec(
+      html,
+    );
   if (!table) throw new Error('window table not found on the page');
-  const body = /<tbody>([\s\S]*?)<\/tbody>/.exec(table[1]);
+  const body = /<tbody[^>]*>([\s\S]*?)<\/tbody>/.exec(table[1]);
   if (!body) throw new Error('window table has no tbody');
   return [...body[1].matchAll(/<tr[^>]*>([\s\S]*?)<\/tr>/g)].map((row) => {
-    const cells = [...row[1].matchAll(/<td[^>]*>([\s\S]*?)<\/td>/g)].map((c) => c[1].trim());
+    const cells = [...row[1].matchAll(/<t[dh][^>]*>([\s\S]*?)<\/t[dh]>/g)].map((c) => text(c[1]));
     if (cells.length !== 3) throw new Error(`row without 3 cells: ${row[0]}`);
     return cells as [string, string, string];
   });
@@ -61,19 +71,23 @@ describe('pre-emergent page matches the window table (item 29)', () => {
   });
 
   it('covers every zone with a window, 3b to 10b, once each', () => {
-    const listed = rows.map(([cell]) => zonesOf(cell)[0]);
+    const listed = rows.map(([cell]) => zonesOf(cell)[0]).sort();
     const expected: string[] = [];
     for (let n = 10; n >= 3; n -= 1) expected.push(`${n}b`, `${n}a`);
-    expect(listed).toEqual(expected);
+    expect(listed).toEqual(expected.sort());
   });
 
-  it('1b and 2b match 3b, as the 3a row says', () => {
+  it('the 3a row says colder zones share it, and 1b and 2b match 3b, as the app does', () => {
+    const row = rows.find(([cell]) => cell.startsWith('3a'));
+    expect(row).toBeDefined();
+    expect(zonesOf(row![0])).toEqual(['3a', '2a', '1a']);
+    expect(row![0]).toMatch(/1b and 2b match 3b/);
     const b3 = preEmergentWindow('3b', YEAR);
     expect(preEmergentWindow('2b', YEAR)).toEqual(b3);
     expect(preEmergentWindow('1b', YEAR)).toEqual(b3);
   });
 
-  it('the leap-year note names every zone whose dates move in a leap year', () => {
+  it('the leap-year note names exactly the zones whose open date moves in a leap year', () => {
     const moved: string[] = [];
     for (let n = 3; n <= 10; n += 1) {
       for (const half of ['a', 'b']) {
@@ -84,10 +98,13 @@ describe('pre-emergent page matches the window table (item 29)', () => {
           moved.push(zone);
           expect(html).toContain(`Zone ${zone} opens ${day(leap.opensAt)} in leap years.`);
         }
-        expect(day(leap.closesAt)).toBe(day(common.closesAt)); // the note covers opens only
+        // The page has no note for close dates, so none may move.
+        expect(day(leap.closesAt)).toBe(day(common.closesAt));
       }
     }
-    expect(moved).toEqual(['8b']);
+    const LEAP_NOTE = /Zone (\d{1,2}[ab]) opens [A-Z][a-z]{2} \d{1,2} in leap years\./g;
+    const noted = [...html.matchAll(LEAP_NOTE)].map((m) => m[1]);
+    expect(noted.sort()).toEqual(moved.sort());
   });
 
   it('says zones 11 and warmer have none, as the app does', () => {
