@@ -1,4 +1,10 @@
-import { lawnSummary, reminderLine, resultCardOrder, windowSummary } from './result';
+import {
+  lawnSummary,
+  reminderLine,
+  resultCardOrder,
+  resultHeader,
+  windowSummary,
+} from './result';
 
 const zone = (areaSqFt: number, grassType?: string) => ({
   id: String(areaSqFt),
@@ -55,5 +61,80 @@ describe('first-run result (D-129)', () => {
     expect(reminderLine('granted', null, now)).toBe('set');
     expect(reminderLine('denied', null, now)).toBe('none');
     expect(reminderLine(null, null, now)).toBe('none');
+  });
+});
+
+describe('result header answers the goal (item 28)', () => {
+  const traced = lawnSummary([zone(4000), zone(2200)]);
+  const none = lawnSummary([]);
+  const JAN = at(2027, 0, 27);
+
+  it('weeds with a zone: the date the window opens, or that it is open', () => {
+    const win = windowSummary('8a', JAN);
+    if (win.kind !== 'window') throw new Error('expected a window');
+    expect(resultHeader('weeds', none, win, JAN)).toEqual({
+      title: 'Your pre-emergent window opens Mar 1',
+      logFirst: false,
+    });
+    // The opening day itself reads open.
+    expect(resultHeader('weeds', none, win, win.opensAt).title).toBe(
+      'Your pre-emergent window is open',
+    );
+    expect(resultHeader('weeds', none, win, win.opensAt - 1).title).toBe(
+      'Your pre-emergent window opens Mar 1',
+    );
+  });
+
+  it("weeds after this year's window closed: next year's opening date", () => {
+    const JUNE = at(2027, 5, 1);
+    const win = windowSummary('8a', JUNE);
+    if (win.kind !== 'window') throw new Error('expected a window');
+    expect(new Date(win.opensAt).getFullYear()).toBe(2028);
+    expect(resultHeader('weeds', none, win, JUNE).title).toBe(
+      'Your pre-emergent window opens Mar 1',
+    );
+  });
+
+  it('weeds with no zone or no window: the plain header', () => {
+    expect(resultHeader('weeds', none, windowSummary(undefined, JAN), JAN).title).toBe(
+      "You're set up",
+    );
+    expect(resultHeader('weeds', traced, windowSummary('11a', JAN), JAN).title).toBe(
+      'Your lawn is set up',
+    );
+  });
+
+  it('numbers with a lawn: the size; without one, the plain header', () => {
+    expect(resultHeader('numbers', traced, windowSummary(undefined, JAN), JAN)).toEqual({
+      title: '6,200 sq ft, ready to track',
+      logFirst: false,
+    });
+    expect(resultHeader('numbers', none, windowSummary(undefined, JAN), JAN).title).toBe(
+      "You're set up",
+    );
+  });
+
+  it('schedule and healthy: log the last mow, and that button leads', () => {
+    for (const goal of ['schedule', 'healthy'] as const) {
+      expect(resultHeader(goal, none, windowSummary(undefined, JAN), JAN)).toEqual({
+        title: 'Log your last mow to start the clock',
+        logFirst: true,
+      });
+    }
+  });
+
+  it('no goal: the plain header, Go to Klippa leads', () => {
+    expect(resultHeader(null, traced, windowSummary('8a', JAN), JAN)).toEqual({
+      title: 'Your lawn is set up',
+      logFirst: false,
+    });
+  });
+
+  it('never claims a mowing height', () => {
+    for (const goal of ['schedule', 'weeds', 'numbers', 'healthy', null] as const) {
+      expect(resultHeader(goal, traced, windowSummary('8a', JAN), JAN).title).not.toMatch(
+        /height|inch|"/i,
+      );
+    }
   });
 });

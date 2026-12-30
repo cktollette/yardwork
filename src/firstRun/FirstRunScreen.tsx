@@ -21,7 +21,13 @@ import { formatMowDay } from '../mow/format';
 import { colors, spacing, typography } from '../theme';
 import { firstRunSteps, type FirstRunStep } from './gate';
 import { writeFirstRunRecord, type FirstRunGoal } from './firstRunStore';
-import { lawnSummary, reminderLine, resultCardOrder, windowSummary } from './result';
+import {
+  lawnSummary,
+  reminderLine,
+  resultCardOrder,
+  resultHeader,
+  windowSummary,
+} from './result';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FirstRun'>;
 
@@ -369,6 +375,7 @@ export default function FirstRunScreen({ navigation }: Props) {
     const lawn = lawnSummary(zones);
     const win = windowSummary(property?.hardinessZone, now);
     const line = reminderLine(permission, askedYear, now);
+    const header = resultHeader(goal, lawn, win, now);
     const cards = resultCardOrder(goal).map((card) =>
       card === 'lawn' ? (
         <Card key="lawn" style={styles.resultCard}>
@@ -424,14 +431,25 @@ export default function FirstRunScreen({ navigation }: Props) {
       <View style={[styles.screen, { paddingTop: insets.top + spacing.sm }]} testID="first-run-result">
         <ScrollView contentContainerStyle={styles.scroll}>
           <Text style={[styles.title, styles.resultTitle]} accessibilityRole="header">
-            {lawn.kind === 'traced' ? 'Your lawn is set up' : "You're set up"}
+            {header.title}
           </Text>
           {cards}
         </ScrollView>
         <View style={[styles.buttons, { paddingBottom: bottomPad }]}>
-          <Button label="Log your last mow" variant="secondary" fullWidth onPress={logLastMow} />
+          {/* One filled button: Log your last mow when the goal is the mowing clock. */}
+          <Button
+            label="Log your last mow"
+            variant={header.logFirst ? 'primary' : 'secondary'}
+            fullWidth
+            onPress={logLastMow}
+          />
           <View style={styles.buttonGap} />
-          <Button label="Go to Klippa" variant="primary" fullWidth onPress={goToKlippa} />
+          <Button
+            label="Go to Klippa"
+            variant={header.logFirst ? 'secondary' : 'primary'}
+            fullWidth
+            onPress={goToKlippa}
+          />
         </View>
       </View>
     );

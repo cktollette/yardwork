@@ -68,3 +68,46 @@ export function reminderLine(
   if (permission === 'undetermined' && askedYear !== new Date(now).getFullYear()) return 'ask';
   return 'none';
 }
+
+export type ResultHeader = {
+  title: string;
+  /** `Log your last mow` is the filled button (the schedule and health goals). */
+  logFirst: boolean;
+};
+
+/**
+ * The result's header answers the goal from the first step, from the
+ * person's own data (item 28). No goal, or that goal's data missing (no
+ * zone, zone 11 and up, no lawn): the plain header. Never a mowing height:
+ * the app has no height data.
+ */
+export function resultHeader(
+  goal: FirstRunGoal | null,
+  lawn: LawnSummary,
+  win: WindowSummary,
+  now: number,
+): ResultHeader {
+  const plain = {
+    title: lawn.kind === 'traced' ? 'Your lawn is set up' : "You're set up",
+    logFirst: false,
+  };
+  switch (goal) {
+    case 'weeds':
+      if (win.kind !== 'window') return plain;
+      return {
+        title:
+          now >= win.opensAt
+            ? 'Your pre-emergent window is open'
+            : `Your pre-emergent window opens ${formatMowDay(win.opensAt)}`,
+        logFirst: false,
+      };
+    case 'numbers':
+      if (lawn.kind !== 'traced') return plain;
+      return { title: `${lawn.total} sq ft, ready to track`, logFirst: false };
+    case 'schedule':
+    case 'healthy':
+      return { title: 'Log your last mow to start the clock', logFirst: true };
+    default:
+      return plain;
+  }
+}
