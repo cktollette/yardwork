@@ -6,6 +6,8 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useActivityBackfill } from './src/activity/useActivityBackfill';
+import LawnAlbumPhotoScreen from './src/album/LawnAlbumPhotoScreen';
+import LawnAlbumScreen from './src/album/LawnAlbumScreen';
 import { analytics, createScreenTracker, initAnalytics } from './src/analytics';
 import { useSmokeSeed } from './src/dev/useSmokeSeed';
 import EquipmentFormScreen from './src/equipment/EquipmentFormScreen';
@@ -145,6 +147,17 @@ export default function App() {
             name="LawnDraw"
             component={LawnDrawScreen}
             options={{ headerShown: false }}
+          />
+          {/* The Lawn Album (D-135): a pushed grid, then the dark viewer full screen. */}
+          <Stack.Screen
+            name="LawnAlbum"
+            component={LawnAlbumScreen}
+            options={{ title: 'Lawn Album' }}
+          />
+          <Stack.Screen
+            name="LawnAlbumPhoto"
+            component={LawnAlbumPhotoScreen}
+            options={{ headerShown: false, presentation: 'fullScreenModal' }}
           />
           <Stack.Screen
             name="Garage"

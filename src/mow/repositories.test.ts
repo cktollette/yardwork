@@ -22,6 +22,7 @@ jest.mock('../photos', () => ({
     copyIntoStore: jest.fn(async (uri: string) => `file:///app/mow-photos/copied-${uri.split('/').pop()}`),
     deleteFile: jest.fn(async () => undefined),
     isStored: jest.fn((uri: string) => uri.startsWith('file:///app/mow-photos/')),
+    exists: jest.fn(() => true),
   },
 }));
 // eslint-disable-next-line @typescript-eslint/no-var-requires

@@ -180,6 +180,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    SHIPPED 2026-12-26 (`docs/design/camera-overlay.md`, D-124; see In build 24).
    Next: Lawn Album. Spec ready 2026-12-29: `docs/design/lawn-album.md` (D-135), one PR (M), no
    native change (FlatList, SectionList, PanResponder), so it does not wait for a native build.
+   Split in two to fit a run each. Part 1 SHIPPED 2026-12-30: the photo list, the Album card on
+   Lawn, the Album grid and the Viewer (spec sections 1 to 4, without the Compare card and the
+   Viewer's Compare capsule). Next: part 2, Compare (section 5) with the Compare card and capsule.
    Flag the Compare drag for Kent's device check in the digest. Design track note: the
    camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
    pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
@@ -276,6 +279,13 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Lawn Album, part 1 (D-135, item 20). RISKY UI CHANGE, check on a phone: the Lawn tab has a
+  `LAWN ALBUM` card under the lawn card with your newest photos (`+N` on the fourth tile when
+  there are more), or a line on how photos get there. It opens a grid of every Before and After
+  photo by month (`Leaves` and `Pre-emergent` tags on those jobs' photos). A tile opens a dark
+  full-screen viewer: swipe between photos, `Open mow` opens that session. Compare comes next.
+  Check: the viewer's swipe does not swallow the close tap, photos are not cropped, the grid
+  scrolls smoothly with many photos. Unit tests only.
 - First-run result answers the goal (item 28). The last first-run screen's header now follows
   the goal picked on step one: `Get ahead of weeds` with a zone reads `Your pre-emergent window
   opens Feb 22` (or `... is open`), `See my numbers` with a lawn traced reads `6,200 sq ft, ready
