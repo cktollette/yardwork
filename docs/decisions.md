@@ -301,3 +301,9 @@ One line per decision: number, date, the call, reversibility. History before D-0
   the rounded coordinate and the IP address, and the privacy pages say so. Alternatives rejected:
   the key in the app as an `EXPO_PUBLIC_` variable (anyone can read it out of the build), user accounts
   or a fixed token in the app (a token that ships is as public as the key). Reversible: cheap.
+- **D-135** (2026-12-29, design track): The Lawn Album is a view over the photos sessions already
+  hold (two slots each), not new storage; it lives as a card on the Lawn tab, and its compare is one
+  4:3 box with a drag divider (newer photo over older), not two photos side by side. Alternatives
+  rejected: side-by-side tiles (each photo half as wide on a phone, so the change is hard to see);
+  a separate album store (a second copy of every photo and a migration for no gain). Pro per D-126,
+  ungated until Pro exists. Spec: `docs/design/lawn-album.md`.
