@@ -178,7 +178,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    NATIVE CHANGE (`expo-camera` plugin): batch with the next native build.
    Share card Stories layout SHIPPED 2026-12-25 (see In build 24). Camera overlay
    SHIPPED 2026-12-26 (`docs/design/camera-overlay.md`, D-124; see In build 24).
-   Next: Lawn Album, which waits on its spec from the design track. Design track note: the
+   Next: Lawn Album. Spec ready 2026-12-29: `docs/design/lawn-album.md` (D-135), one PR (M), no
+   native change (FlatList, SectionList, PanResponder), so it does not wait for a native build.
+   Flag the Compare drag for Kent's device check in the digest. Design track note: the
    camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
    pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
    the white controls `textOnColor`. Fold that into the spec, or split them if you prefer.
@@ -998,8 +1000,8 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 5. Specs for v1.5 (App track item 20), one at a time. Stories share card done 2026-12-24
    (`docs/design/share-stories.md`, D-123, built #174); Camera overlay done 2026-12-25
    (`docs/design/camera-overlay.md`, D-124); First-run flow done 2026-12-26
-   (`docs/design/first-run.md`, D-129, App track item 23); next the site search work (item 6),
-   then the Lawn Album. Then the Community
+   (`docs/design/first-run.md`, D-129, App track item 23); the site search work (item 6b) done
+   2026-12-28; Lawn Album done 2026-12-29 (`docs/design/lawn-album.md`, D-135). Next the Community
    spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
    lawn outline or location may be shown to other users by default.
 
