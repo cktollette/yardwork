@@ -1,5 +1,5 @@
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -66,33 +66,61 @@ export default function LawnAlbumPhotoScreen({ navigation, route }: Props) {
     [photos, width],
   );
 
+  const pagerRef = useRef<FlatList<AlbumPhoto>>(null);
+  // Where the pager must sit after a drop: the photo on screen keeps its page.
+  const [scrollTo, setScrollTo] = useState<number | null>(null);
+  useEffect(() => {
+    if (scrollTo === null) return;
+    pagerRef.current?.scrollToIndex({ index: scrollTo, animated: false });
+    setScrollTo(null);
+  }, [scrollTo]);
+
+  // A neighbour page can fail too (FlatList renders pages beside this one).
   const dropMissing = (uri: string) => {
     if (__DEV__) console.warn('[album] a photo failed to load in the viewer; left out');
-    const next = photos[index + 1] ?? photos[index - 1];
+    const dropped = photos.findIndex((p) => p.uri === uri);
+    if (dropped < 0) return;
     setGone((g) => new Set(g).add(uri));
-    if (uri === current && next) setCurrent(next.uri);
+    if (uri === current) {
+      // Show the next photo; the last one falls back to the one before it.
+      const next = photos[dropped + 1] ?? photos[dropped - 1];
+      if (next) setCurrent(next.uri);
+      if (!photos[dropped + 1] && dropped > 0) setScrollTo(dropped - 1);
+    } else if (dropped < index) {
+      // Pages before this one shift left by one: follow the photo on screen.
+      setScrollTo(index - 1);
+    }
   };
 
+  // Every photo gone while open: nothing to show, back to the album.
+  const empty = data !== null && photos.length === 0;
+  useEffect(() => {
+    if (empty) navigation.goBack();
+  }, [empty, navigation]);
+
+  // The light ErrorState needs dark chrome to keep the close visible.
+  const lightGround = status === 'error';
+
   const close = () => navigation.goBack();
+  const [spinner, setSpinner] = useState(false);
+  useEffect(() => {
+    const t = setTimeout(() => setSpinner(true), 300);
+    return () => clearTimeout(t);
+  }, []);
 
   let body;
   if (status === 'error') {
     body = <ErrorState onRetry={reload} />;
-  } else if (data === null || startIndex === null) {
+  } else if (data === null || startIndex === null || photo === undefined) {
     body = (
       <View style={styles.center}>
-        <ActivityIndicator color={colors.textOnColor} />
-      </View>
-    );
-  } else if (photo === undefined) {
-    body = (
-      <View style={styles.center}>
-        <Text style={styles.missing}>No photos yet.</Text>
+        {spinner && <ActivityIndicator color={colors.textOnColor} />}
       </View>
     );
   } else {
     body = (
       <FlatList
+        ref={pagerRef}
         data={photos}
         keyExtractor={(p) => p.uri}
         horizontal
@@ -119,10 +147,15 @@ export default function LawnAlbumPhotoScreen({ navigation, route }: Props) {
 
   return (
     <View style={styles.screen} testID="album-viewer">
-      <StatusBar style="light" />
+      <StatusBar style={lightGround ? 'dark' : 'light'} />
       {body}
-      <View style={[styles.topBar, { top: insets.top + spacing.sm }]}>
-        <CloseButton label="Close photo" onPress={close} testID="album-viewer-close" />
+      <View style={[styles.topBar, { top: insets.top + spacing.sm }]} pointerEvents="box-none">
+        <CloseButton
+          label="Close photo"
+          onPress={close}
+          testID="album-viewer-close"
+          color={lightGround ? colors.ink : colors.textOnColor}
+        />
         {photo !== undefined && (
           <View style={styles.title} accessible accessibilityRole="header">
             <Text style={styles.date}>{formatMowDate(photo.takenAt)}</Text>
@@ -132,7 +165,10 @@ export default function LawnAlbumPhotoScreen({ navigation, route }: Props) {
         <View style={styles.balance} />
       </View>
       {photo !== undefined && (
-        <View style={[styles.bottomBar, { bottom: insets.bottom + spacing.xl }]}>
+        <View
+          style={[styles.bottomBar, { bottom: insets.bottom + spacing.xl }]}
+          pointerEvents="box-none"
+        >
           <Pressable
             onPress={() => {
               navigation.goBack();
@@ -153,7 +189,6 @@ export default function LawnAlbumPhotoScreen({ navigation, route }: Props) {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.ink },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  missing: { fontSize: typography.bodySmall, color: colors.onPhotoSecondary },
   page: { flex: 1, justifyContent: 'center' },
   image: { width: '100%', height: '100%' },
   topBar: {

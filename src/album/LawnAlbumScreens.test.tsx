@@ -143,6 +143,37 @@ describe('LawnAlbumPhotoScreen (the viewer)', () => {
     expect(strings(t)).toContain('Jul 19, 2026');
   });
 
+  it('a neighbour page that fails keeps the photo on screen and its title', async () => {
+    const t = await renderViewer('a-leaf'); // index 2
+    // The test renderer draws only the open page: build an earlier one from renderItem.
+    const list = pager(t).props;
+    const page = list.renderItem({ item: list.data[0], index: 0 });
+    const neighbour = { props: page.props.children.props };
+    await act(async () => neighbour.props.onError());
+    expect(strings(t)).toContain('After - Leaf cleanup');
+    expect(strings(t)).toContain('Jul 2, 2026');
+  });
+
+  it('a failed read keeps a visible close (ink over the light error state)', async () => {
+    mowRepository.listMows.mockRejectedValue(new Error('read failed'));
+    const t = await renderViewer('a-jul');
+    const paths = t.root
+      .findAll((n) => n.props.accessibilityLabel === 'Close photo' && n.props.onPress)[0]
+      .findAll((n) => typeof n.props.stroke === 'string');
+    expect(paths[0].props.stroke).toBe('#2D2A32');
+    expect(strings(t).join(' ')).toMatch(/Retry/);
+  });
+
+  it('every photo gone: back to the album', async () => {
+    mowRepository.listMows.mockResolvedValue([SESSIONS[3]]);
+    const t = await renderViewer('b-apr');
+    const image = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.source?.uri === 'b-apr',
+    )[0];
+    await act(async () => image.props.onError());
+    expect(navigation.goBack).toHaveBeenCalled();
+  });
+
   it('viewerSubtitle reads slot - job', () => {
     expect(
       viewerSubtitle({ uri: 'u', sessionId: 's', slot: 'after', job: 'pre_emergent', takenAt: 0 }),

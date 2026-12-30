@@ -594,7 +594,12 @@ describe('LawnHomeScreen - the Lawn Album card (D-135)', () => {
     propertyRepository.getOrCreateDefault.mockResolvedValue(property([]));
     mowRepository.listMows.mockResolvedValue([session(1)]);
     const t = await renderLawn();
-    expect(json(t)).toContain('1 photo');
+    expect(
+      t.root.findAll((n) => n.props.accessibilityLabel === 'Lawn Album, 1 photo').length,
+    ).toBeGreaterThan(0);
+    // Under the Draw your lawn card.
+    const text = json(t);
+    expect(text.indexOf('Trace your lawn once')).toBeLessThan(text.indexOf('LAWN ALBUM'));
     expect(card(t)).toBeDefined();
   });
 });

@@ -9,10 +9,13 @@ export function CloseButton({
   label,
   onPress,
   testID,
+  color = colors.textOnColor,
 }: {
   label: string;
   onPress: () => void;
   testID?: string;
+  /** White on the dark chrome; `ink` over a light ErrorState. */
+  color?: string;
 }) {
   return (
     <Pressable
@@ -33,7 +36,7 @@ export function CloseButton({
         <Path
           d="M5 5l14 14M19 5L5 19"
           fill="none"
-          stroke={colors.textOnColor}
+          stroke={color}
           strokeWidth={2}
           strokeLinecap="round"
         />
