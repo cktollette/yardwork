@@ -622,3 +622,204 @@ describe('LawnDrawScreen - phase 5 chrome', () => {
     expect(json(tree)).toMatch(/^[\x00-\x7F]*$/);
   });
 });
+
+describe('LawnDrawScreen - mid-edge handles (add a point)', () => {
+  const byTestId = (tree: ReactTestRenderer, id: string) =>
+    tree.root.find((n) => n.props.testID === id && typeof n.props.onPress === 'function');
+  const midHandles = (tree: ReactTestRenderer) =>
+    tree.root.findAll((n) => typeof n.props.onInsert === 'function');
+  const vertexCount = (tree: ReactTestRenderer) =>
+    tree.root.findAll((n) => typeof n.props.onTap === 'function').length;
+  const midView = (tree: ReactTestRenderer, edge: number) =>
+    tree.root.find((n) => n.props.testID === `midpoint-${edge}` && typeof n.type === 'string');
+  // The touch view inside each marker (MarkerView is a host string in the mock).
+  const markerViews = (tree: ReactTestRenderer) =>
+    tree.root
+      .findAll((n) => (n.type as unknown) === 'MarkerView')
+      .map((m) => m.find((n) => typeof n.type === 'string' && n.props.onResponderGrant));
+  const vertexViews = (tree: ReactTestRenderer) =>
+    markerViews(tree).filter((n) => n.props.testID === undefined);
+  const scrollEnabled = (tree: ReactTestRenderer) =>
+    tree.root.findByProps({ styleURL: 'satellite' }).props.scrollEnabled;
+  const flatStyle = (node: { props: Record<string, unknown> }) =>
+    Object.assign({}, ...[node.props.style].flat());
+
+  // A synthetic one-finger touch for PanResponder, which reads the touch bank and skips a
+  // move whose timestamp has not advanced.
+  let stamp = 0;
+  function touchEvent(x: number, y: number, start: { x: number; y: number }) {
+    stamp += 16;
+    const touch = {
+      touchActive: true,
+      startPageX: start.x,
+      startPageY: start.y,
+      startTimeStamp: 0,
+      currentPageX: x,
+      currentPageY: y,
+      currentTimeStamp: stamp,
+      // PanResponder adds current minus previous to dx, so one move covers the whole way.
+      previousPageX: start.x,
+      previousPageY: start.y,
+      previousTimeStamp: stamp - 16,
+    };
+    return {
+      nativeEvent: { pageX: x, pageY: y, touches: [{ pageX: x, pageY: y }], changedTouches: [] },
+      touchHistory: {
+        touchBank: [touch],
+        numberActiveTouches: 1,
+        indexOfSingleActiveTouch: 0,
+        mostRecentTimeStamp: stamp,
+      },
+    };
+  }
+
+  const getCoordinateFromView = jest.fn();
+
+  async function editSquare(): Promise<ReactTestRenderer> {
+    propertyRepository.getById.mockResolvedValue(
+      property([{ id: 'z1', name: 'Front', vertices: SQUARE, areaSqFt: 100 }]),
+    );
+    let tree!: ReactTestRenderer;
+    await act(async () => {
+      tree = create(
+        <LawnDrawScreen
+          navigation={navigation as never}
+          route={{ params: { propertyId: 'p1', mode: 'edit', zoneId: 'z1' } } as never}
+        />,
+        { createNodeMock: () => ({ getCoordinateFromView }) },
+      );
+    });
+    await act(async () => {});
+    await act(async () => byTestId(tree, 'draw-toggleEdit').props.onPress());
+    return tree;
+  }
+
+  beforeEach(() => {
+    getCoordinateFromView.mockReset();
+    getCoordinateFromView.mockResolvedValue([0.002, 0.0005]);
+  });
+
+  it('shows one handle per edge, only with Edit points on', async () => {
+    propertyRepository.getById.mockResolvedValue(
+      property([{ id: 'z1', name: 'Front', vertices: SQUARE, areaSqFt: 100 }]),
+    );
+    const tree = await renderDraw('edit', 'z1');
+    expect(midHandles(tree)).toHaveLength(0);
+    await act(async () => byTestId(tree, 'draw-toggleEdit').props.onPress());
+    expect(midHandles(tree).map((m) => m.props.coordinate)).toEqual([
+      [0.0005, 0],
+      [0.001, 0.0005],
+      [0.0005, 0.001],
+      [0, 0.0005],
+    ]);
+    await act(async () => byTestId(tree, 'draw-toggleEdit').props.onPress());
+    expect(midHandles(tree)).toHaveLength(0);
+  });
+
+  it('never shows on an open ring', async () => {
+    propertyRepository.getById.mockResolvedValue(null);
+    const tree = await renderDraw('create');
+    for (const c of SQUARE) {
+      await act(async () => {
+        tree.root.findByProps({ styleURL: 'satellite' }).props.onPress({
+          type: 'Feature',
+          properties: {},
+          geometry: { type: 'Point', coordinates: c },
+        });
+      });
+    }
+    expect(midHandles(tree)).toHaveLength(0);
+  });
+
+  it('a drag adds the middle after the edge start and moves it; Save writes it', async () => {
+    const tree = await editSquare();
+    const start = { x: 100, y: 100 };
+    await act(async () => midView(tree, 1).props.onResponderGrant(touchEvent(100, 100, start)));
+    expect(scrollEnabled(tree)).toBe(false);
+    expect(vertexCount(tree)).toBe(4);
+
+    await act(async () => midView(tree, 1).props.onResponderMove(touchEvent(140, 100, start)));
+    expect(vertexCount(tree)).toBe(5);
+    expect(getCoordinateFromView).toHaveBeenCalled();
+    // Mid-drag the handles hold still and hide; the touched one stays mounted.
+    expect(midHandles(tree)).toHaveLength(4);
+    expect(midHandles(tree)[1].props.coordinate).toEqual([0.001, 0.0005]);
+    expect(flatStyle(midView(tree, 1)).opacity).toBe(0);
+    expect(midView(tree, 1).props.accessibilityElementsHidden).toBe(true);
+
+    await act(async () => midView(tree, 1).props.onResponderRelease(touchEvent(140, 100, start)));
+    expect(scrollEnabled(tree)).toBe(true);
+    expect(midHandles(tree)).toHaveLength(5);
+    expect(flatStyle(midView(tree, 1)).opacity).toBeUndefined();
+
+    await act(async () => byTestId(tree, 'save-lawn').props.onPress());
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z1', {
+      vertices: [[0, 0], [0.001, 0], [0.002, 0.0005], [0.001, 0.001], [0, 0.001]],
+    });
+  });
+
+  it('a tap without movement adds nothing', async () => {
+    const tree = await editSquare();
+    const start = { x: 100, y: 100 };
+    await act(async () => midView(tree, 0).props.onResponderGrant(touchEvent(100, 100, start)));
+    await act(async () => midView(tree, 0).props.onResponderMove(touchEvent(101, 101, start)));
+    await act(async () => midView(tree, 0).props.onResponderRelease(touchEvent(101, 101, start)));
+    expect(vertexCount(tree)).toBe(4);
+    expect(getCoordinateFromView).not.toHaveBeenCalled();
+    expect(scrollEnabled(tree)).toBe(true);
+  });
+
+  it('a lost gesture restores the map pan', async () => {
+    const tree = await editSquare();
+    const start = { x: 100, y: 100 };
+    await act(async () => midView(tree, 2).props.onResponderGrant(touchEvent(100, 100, start)));
+    expect(scrollEnabled(tree)).toBe(false);
+    await act(async () => midView(tree, 2).props.onResponderTerminate(touchEvent(100, 100, start)));
+    expect(scrollEnabled(tree)).toBe(true);
+  });
+
+  it('a second finger never starts or steals a drag', async () => {
+    const tree = await editSquare();
+    const start = { x: 100, y: 100 };
+    const ev = touchEvent(100, 100, start);
+    expect(midView(tree, 3).props.onStartShouldSetResponder(ev)).toBe(true);
+    await act(async () => midView(tree, 1).props.onResponderGrant(ev));
+    expect(midView(tree, 3).props.onStartShouldSetResponder(touchEvent(100, 100, start))).toBe(
+      false,
+    );
+    expect(vertexViews(tree)[0].props.onStartShouldSetResponder(touchEvent(1, 1, start))).toBe(
+      false,
+    );
+    expect(midView(tree, 1).props.onResponderTerminationRequest(ev)).toBe(false);
+    expect(vertexViews(tree)[0].props.onResponderTerminationRequest(ev)).toBe(false);
+  });
+
+  it('vertices remount after the midpoints when a point is added (markers stack by add order)', async () => {
+    const tree = await editSquare();
+    expect(vertexViews(tree)).toHaveLength(4);
+    const firstVertexBefore = vertexViews(tree)[0];
+    const start = { x: 100, y: 100 };
+    await act(async () => midView(tree, 0).props.onResponderGrant(touchEvent(100, 100, start)));
+    await act(async () => midView(tree, 0).props.onResponderMove(touchEvent(140, 100, start)));
+    await act(async () => midView(tree, 0).props.onResponderRelease(touchEvent(140, 100, start)));
+    // Every marker remounted (a fresh instance), midpoints first, so natively the vertices
+    // are added last and sit on top.
+    expect(vertexViews(tree)[0]).not.toBe(firstVertexBefore);
+    const order = markerViews(tree).map((n) => (n.props.testID ? 'mid' : 'vertex'));
+    expect(order).toEqual([...Array(5).fill('mid'), ...Array(5).fill('vertex')]);
+  });
+
+  it('VoiceOver adds a point per edge, named by its two points; the closing edge appends', async () => {
+    const tree = await editSquare();
+    const view = midView(tree, 3);
+    expect(view.props.accessibilityRole).toBe('button');
+    expect(view.props.accessibilityLabel).toBe('Add a point between points 4 and 1');
+    expect(midView(tree, 0).props.accessibilityLabel).toBe('Add a point between points 1 and 2');
+    await act(async () => view.props.onAccessibilityTap());
+    expect(vertexCount(tree)).toBe(5);
+    await act(async () => byTestId(tree, 'save-lawn').props.onPress());
+    expect(propertyRepository.updateZone).toHaveBeenCalledWith('p1', 'z1', {
+      vertices: [...SQUARE, [0, 0.0005]],
+    });
+  });
+});

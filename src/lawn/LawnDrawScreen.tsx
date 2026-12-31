@@ -27,6 +27,7 @@ import type { Position } from '../mow/models';
 import type { RootStackParamList } from '../mow/navigation';
 import { propertyRepository } from '../mow/asyncStorageRepositories';
 import { MIN_BOUNDARY_VERTICES } from '../mow/repositories';
+import { edgeMidpoints, insertMidpoint } from './midpoints';
 import { colors, radii, shadows, spacing, typography } from '../theme';
 import { TAB_BAR_BOTTOM_GAP, TAB_BAR_HEIGHT, TAB_BAR_INSET } from '../navigation/tabBarMetrics';
 import { drawChrome, type ChromeSlot, type SlotAction } from './drawChrome';
@@ -84,6 +85,7 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   // Disabled for the duration of a vertex drag so the map's native pan gesture
   // can't steal the touch mid-drag. See beginVertexDrag/endVertexDrag.
   const [mapScrollEnabled, setMapScrollEnabled] = useState(true);
+  const dragging = !mapScrollEnabled;
 
   // The controlled camera target. Both modes feed this ONE state — edit mode
   // sets it to the saved polygon's first vertex, create mode sets it to the
@@ -417,8 +419,33 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   // can never leave the map permanently frozen. setState setters are stable, so
   // these stay referentially stable for the once-created PanResponder.
   // (The navigation back-swipe is handled separately, scoped to draw mode.)
-  const beginVertexDrag = useCallback(() => setMapScrollEnabled(false), []);
-  const endVertexDrag = useCallback(() => setMapScrollEnabled(true), []);
+  // draggingRef lets a handle refuse a second finger while another handle is dragging.
+  const draggingRef = useRef(false);
+  const beginVertexDrag = useCallback(() => {
+    draggingRef.current = true;
+    setMapScrollEnabled(false);
+  }, []);
+  const endVertexDrag = useCallback(() => {
+    draggingRef.current = false;
+    setMapScrollEnabled(true);
+  }, []);
+
+  // Mid-edge handles, only on a closed ring with Edit points on. Dragging one adds the
+  // edge's middle as a point on the first real movement and then moves that new point; a
+  // plain tap adds nothing (Undo does not work on a closed ring, so a stray touch must not
+  // add a point). The handles hold still (and go invisible) for the length of any drag:
+  // the touched one must stay mounted where it was so its gesture is never lost, and
+  // handles sliding under the finger would read as noise.
+  const liveMidpoints = useMemo(
+    () => (closed && drawMode ? edgeMidpoints(vertices) : []),
+    [closed, drawMode, vertices],
+  );
+  const midpointsRef = useRef(liveMidpoints);
+  if (!dragging) midpointsRef.current = liveMidpoints;
+  const midpoints = midpointsRef.current;
+  const insertAtEdge = useCallback((edge: number) => {
+    setVertices((v) => insertMidpoint(v, edge));
+  }, []);
 
   // Closing the ring lands on Closed with Edit points off (spec state table).
   const close = useCallback(() => {
@@ -515,7 +542,6 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
   // focus reads it then), and not during a handle drag, where the area changes
   // on every move: the final status is announced once when the drag ends.
   const statusSpoken = [chrome.statusLead, chrome.statusDetail].filter(Boolean).join(', ');
-  const dragging = !mapScrollEnabled;
   const spokenRef = useRef<string | null>(null);
   useEffect(() => {
     if (dragging) return;
@@ -596,13 +622,34 @@ export default function LawnDrawScreen({ route, navigation }: Props) {
           </ShapeSource>
         )}
 
+        {/* Markers stack in the order they are added natively, not in JSX order. Both
+            lists are keyed by the midpoint count, so whenever the handles change (Edit
+            points on, or a drag that added a point ends) all of them remount, midpoints
+            first: a vertex always sits above a midpoint where the two overlap on a short
+            edge. The count is frozen during a drag, so nothing under the finger remounts. */}
+        {midpoints.map((m, i) => (
+          <MidpointHandle
+            key={`mid-${midpoints.length}-${i}`}
+            edge={i}
+            edgeCount={midpoints.length}
+            coordinate={m}
+            hidden={dragging}
+            draggingRef={draggingRef}
+            onInsert={insertAtEdge}
+            onDrag={moveVertex}
+            onDragStart={beginVertexDrag}
+            onDragEnd={endVertexDrag}
+          />
+        ))}
+
         {vertices.map((v, i) => (
           <VertexHandle
-            key={`vertex-${i}`}
+            key={`vertex-${midpoints.length}-${i}`}
             index={i}
             coordinate={v}
             isFirst={i === 0}
             drawModeRef={drawModeRef}
+            draggingRef={draggingRef}
             onDrag={moveVertex}
             onTap={tapVertex}
             onDragStart={beginVertexDrag}
@@ -801,6 +848,7 @@ function VertexHandle({
   coordinate,
   isFirst,
   drawModeRef,
+  draggingRef,
   onDrag,
   onTap,
   onDragStart,
@@ -810,6 +858,7 @@ function VertexHandle({
   coordinate: Position;
   isFirst: boolean;
   drawModeRef: React.MutableRefObject<boolean>;
+  draggingRef: React.MutableRefObject<boolean>;
   onDrag: (index: number, pageX: number, pageY: number) => void;
   onTap: (index: number) => void;
   onDragStart: () => void;
@@ -818,8 +867,10 @@ function VertexHandle({
   const moved = useRef(false);
   const responder = useRef(
     PanResponder.create({
-      onStartShouldSetPanResponder: () => drawModeRef.current,
-      onMoveShouldSetPanResponder: () => drawModeRef.current,
+      onStartShouldSetPanResponder: () => drawModeRef.current && !draggingRef.current,
+      onMoveShouldSetPanResponder: () => drawModeRef.current && !draggingRef.current,
+      // A second finger on another handle never takes over a drag in progress.
+      onPanResponderTerminationRequest: () => false,
       onPanResponderGrant: () => {
         moved.current = false;
         onDragStart();
@@ -849,6 +900,75 @@ function VertexHandle({
   );
 }
 
+/**
+ * A handle at the middle of edge `edge` of a closed ring. Touch-down freezes the map pan; the
+ * first movement past 2 px adds the middle as a new point (index edge + 1) and every move
+ * drags that point. A tap without movement adds nothing. VoiceOver's activate adds the point
+ * where it is. Like VertexHandle, the PanResponder is built once: `edge` never changes for a
+ * mounted handle (the key holds it) and the callbacks are stable.
+ */
+function MidpointHandle({
+  edge,
+  edgeCount,
+  coordinate,
+  hidden,
+  draggingRef,
+  onInsert,
+  onDrag,
+  onDragStart,
+  onDragEnd,
+}: {
+  edge: number;
+  edgeCount: number;
+  coordinate: Position;
+  hidden: boolean;
+  draggingRef: React.MutableRefObject<boolean>;
+  onInsert: (edge: number) => void;
+  onDrag: (index: number, pageX: number, pageY: number) => void;
+  onDragStart: () => void;
+  onDragEnd: () => void;
+}) {
+  const inserted = useRef(false);
+  const responder = useRef(
+    PanResponder.create({
+      onStartShouldSetPanResponder: () => !draggingRef.current,
+      onPanResponderTerminationRequest: () => false,
+      onPanResponderGrant: () => {
+        inserted.current = false;
+        onDragStart();
+      },
+      onPanResponderMove: (_e, g) => {
+        if (!inserted.current) {
+          if (Math.abs(g.dx) <= 2 && Math.abs(g.dy) <= 2) return;
+          inserted.current = true;
+          onInsert(edge);
+        }
+        onDrag(edge + 1, g.moveX, g.moveY);
+      },
+      onPanResponderRelease: () => onDragEnd(),
+      onPanResponderTerminate: () => onDragEnd(),
+    }),
+  ).current;
+
+  return (
+    <MarkerView coordinate={coordinate} anchor={{ x: 0.5, y: 0.5 }} allowOverlap>
+      <View
+        {...responder.panHandlers}
+        style={[styles.midHit, hidden && styles.midHidden]}
+        hitSlop={4}
+        accessible
+        accessibilityElementsHidden={hidden}
+        accessibilityRole="button"
+        accessibilityLabel={`Add a point between points ${edge + 1} and ${((edge + 1) % edgeCount) + 1}`}
+        onAccessibilityTap={() => onInsert(edge)}
+        testID={`midpoint-${edge}`}
+      >
+        <View style={styles.midHandle} />
+      </View>
+    </MarkerView>
+  );
+}
+
 const styles = StyleSheet.create({
   // Black backdrop behind the satellite map (intentionally not the app ground —
   // this is a full-bleed map screen, the ground never shows). No black token in
@@ -872,6 +992,20 @@ const styles = StyleSheet.create({
     borderRadius: 11,
     backgroundColor: ACCENT,
     borderColor: colors.mapChrome,
+  },
+  // Touch target 36 (12 + 2 x 8 + 2 x 4 slop), smaller than a vertex's on purpose: it
+  // overlaps a vertex's target (radius 31) only on an edge shorter than about 100 pt.
+  midHit: { padding: 8 },
+  midHidden: { opacity: 0 },
+  midHandle: {
+    // Smaller and lighter than a vertex so the two never read as the same thing.
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+    backgroundColor: colors.mapChrome,
+    borderWidth: 2,
+    borderColor: ACCENT,
+    opacity: 0.8,
   },
   pressed: { opacity: 0.7 },
   cancelPill: {

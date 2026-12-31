@@ -316,3 +316,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   would need a privacy-preserving option beside it under App Store 4.8 anyway); a Community tab (six tabs, and the Log already is the stream
   of mow cards); photos at launch (the hardest content to moderate, with one moderator). Spec:
   `docs/design/community.md`.
+- **D-137** (2026-12-31, app track): Mid-edge points on a traced lawn: drag a handle at each edge's middle (Edit
+  points on, closed ring) and the point is added on the first movement. Rejected: adding on a tap
+  or on touch-down (a stray touch while panning would add a point, and Undo is off once the ring
+  is closed); a long-press on the edge line (hidden, and Mapbox line hits are coarse); deleting a
+  point by tap (not asked for; Redraw covers it).
