@@ -269,6 +269,8 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    prints every zone's window from `src/reminder/window.ts` (2027 dates, plus a leap-year note for
    8b). Add one Jest test that reads the page's table rows and checks each against
    `preEmergentWindow(zone, 2027)`, so a change to the window table fails CI until the page matches.
+30. Add points mid-edge on a traced lawn: SHIPPED 2026-12-31 (backlog refill, row "Mid-edge
+   vertex insertion", Track, v1.5, S, D-137; see Merged since build 24). No native change.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -287,6 +289,13 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
+
+- Add points mid-edge on a traced lawn (item 30, D-137). RISKY UI CHANGE, gestures: open a lawn,
+  `Edit`, then `Edit points`. A small white dot now sits at the middle of every edge; drag one
+  and a new point comes out of it, so a curved bed edge no longer means redrawing the lawn. A
+  tap on the dot adds nothing. Check: dragging a dot adds and moves the point in one motion,
+  on a short edge the corner point still wins the touch (not the dot), the map does not pan
+  while you drag, and a two-finger touch does nothing odd. Unit tests only.
 
 - Lawn Album, part 2: Compare (D-135, item 20). RISKY UI CHANGE, look at it first (gestures have
   only broken on a phone before): the album opens with a `FIRST AND LATEST` card and a `Compare`
@@ -996,6 +1005,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
+0. From the app track, 2026-12-31 (item 30, D-137), fold into redesign.md "Lawn drawing", "On
+   the map": in Closed, editing, each edge has a mid-edge handle, a 12 white (`mapChrome`)
+   circle with a 2 px `primary` edge at 80 percent opacity, touch target 36 (8 padding, 4
+   hitSlop), drawn under the vertices. Dragging one adds the edge's middle as a point on the
+   first movement and moves it; a tap adds nothing (Undo is off on a closed ring). Every handle
+   hides during any drag. VoiceOver: `Add a point between points 2 and 3`, activate adds it.
+   The status pill still reads `Drag a point`; change it in the spec if you want the dots named.
 1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-12 (local weeks,
    the dormant rule, and the usage data switch folded in). As of 2026-12-07 it matched what
    phases 1 to 4 shipped (every "From the app track" note that sat here is folded in), covers
