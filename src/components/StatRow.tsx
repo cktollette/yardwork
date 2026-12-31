@@ -10,6 +10,8 @@ export type StatCell = {
    * with an unlock hint under the row; a muted value never stands alone.
    */
   muted?: boolean;
+  /** What VoiceOver reads, when `value label` would read badly (e.g. `cal`). */
+  a11yLabel?: string;
 };
 
 type Props = {
@@ -52,7 +54,7 @@ export default function StatRow({
           <View
             style={styles.cell}
             accessible
-            accessibilityLabel={`${cell.value} ${cell.label}`}
+            accessibilityLabel={cell.a11yLabel ?? `${cell.value} ${cell.label}`}
           >
             <Text
               style={[styles.value, { fontSize: valueSize }, cell.muted && styles.valueMuted]}

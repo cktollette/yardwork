@@ -226,6 +226,21 @@ describe('MowDetailScreen - summary card', () => {
     ]);
   });
 
+  it('adds active calories from Health between miles and bags', async () => {
+    mowRepository.getMowById.mockResolvedValue({
+      ...FULL,
+      activity: { ...ACTIVITY, activeEnergyKcal: 412 },
+    });
+    const tree = await renderDetail();
+    expect(texts(hosts(tree, 'mow-detail-effort-stats')[0])).toEqual([
+      '3,412', 'steps', '1.62', 'miles', '412', 'cal', '2', 'bags',
+    ]);
+    const cell = tree.root.find(
+      (n) => typeof n.type === 'string' && n.props.accessibilityLabel === '412 calories',
+    );
+    expect(cell).toBeTruthy();
+  });
+
   it('shows only the cells that have a value', async () => {
     mowRepository.getMowById.mockResolvedValue(mow({ clippingBags: 0 }));
     const tree = await renderDetail();

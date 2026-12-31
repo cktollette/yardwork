@@ -321,3 +321,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   or on touch-down (a stray touch while panning would add a point, and Undo is off once the ring
   is closed); a long-press on the edge line (hidden, and Mapbox line hits are coarse); deleting a
   point by tap (not asked for; Redraw covers it).
+- **D-138** (2026-12-31, app track): Show the stored active calories on Mow detail only, as a
+  `cal` cell in the effort row (Apple Fitness's word for active kilocalories). Rejected: the Log
+  card and the share card (their third stat is already the activity-aware one, D-100, and a
+  fourth crowds them); a Stats average (a derived stat needs a gate and an unlock hint, so it
+  waits for a spec); computing calories from body weight (Health already gives the number).

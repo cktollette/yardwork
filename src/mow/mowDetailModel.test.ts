@@ -81,6 +81,36 @@ describe('buildMowDetailModel', () => {
     expect(model.afterPhotoUri).toBeNull();
   });
 
+  it('active calories from Health sit after miles and before bags', () => {
+    const model = buildMowDetailModel(
+      mow({ activity: { ...ACTIVITY, activeEnergyKcal: 1286.4 }, clippingBags: 2 }),
+      [],
+    );
+    expect(model.effortCells).toEqual([
+      { value: '3,412', label: 'steps' },
+      { value: '1.62', label: 'miles' },
+      { value: '1,286', label: 'cal', a11yLabel: '1,286 calories' },
+      { value: 2, label: 'bags' },
+    ]);
+  });
+
+  it('one calorie is singular to VoiceOver; a leaf cleanup shows calories too', () => {
+    const one = buildMowDetailModel(mow({ activity: { ...ACTIVITY, activeEnergyKcal: 1 } }), []);
+    expect(one.effortCells[2]).toEqual({ value: '1', label: 'cal', a11yLabel: '1 calorie' });
+    const leaf = buildMowDetailModel(
+      mow({ job: 'leaf_cleanup', activity: { ...ACTIVITY, activeEnergyKcal: 300 }, clippingBags: 4 }),
+      [],
+    );
+    expect(leaf.effortCells.map((c) => c.label)).toEqual(['steps', 'miles', 'cal', 'bags']);
+  });
+
+  it('no, zero or malformed calories show no cell', () => {
+    for (const activeEnergyKcal of [undefined, 0, 0.3, -5, NaN, 'lots' as never]) {
+      const model = buildMowDetailModel(mow({ activity: { ...ACTIVITY, activeEnergyKcal } }), []);
+      expect(model.effortCells.map((c) => c.label)).toEqual(['steps', 'miles']);
+    }
+  });
+
   it('a recorded zero bags is a value, and one bag is singular', () => {
     expect(buildMowDetailModel(mow({ clippingBags: 0 }), []).effortCells).toEqual([
       { value: 0, label: 'bags' },
