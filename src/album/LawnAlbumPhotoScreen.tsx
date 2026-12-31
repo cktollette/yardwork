@@ -18,7 +18,7 @@ import { formatMowDate } from '../mow/format';
 import type { RootStackScreenProps } from '../mow/navigation';
 import { colors, spacing, typography } from '../theme';
 import { CloseButton } from './AlbumChrome';
-import { jobTitle, type AlbumPhoto } from './albumPhotos';
+import { comparePair, jobTitle, type AlbumPhoto } from './albumPhotos';
 import { useAlbum } from './useAlbum';
 
 type Props = RootStackScreenProps<'LawnAlbumPhoto'>;
@@ -180,6 +180,23 @@ export default function LawnAlbumPhotoScreen({ navigation, route }: Props) {
           >
             <Text style={styles.open}>{OPEN_LABEL[photo.job]}</Text>
           </Pressable>
+          {photos.length >= 2 && (
+            <Pressable
+              onPress={() => {
+                const pair = comparePair(photos, index);
+                if (pair === null) return;
+                navigation.navigate('LawnAlbumCompare', {
+                  olderUri: pair[0].uri,
+                  newerUri: pair[1].uri,
+                });
+              }}
+              accessibilityRole="button"
+              style={({ pressed }) => [styles.capsule, pressed && styles.pressed]}
+              testID="album-viewer-compare"
+            >
+              <Text style={styles.capsuleText}>Compare</Text>
+            </Pressable>
+          )}
         </View>
       )}
     </View>
@@ -211,5 +228,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
   },
   open: { fontSize: typography.bodySmall, fontWeight: '600', color: colors.textOnColor },
+  capsule: {
+    height: 40,
+    paddingHorizontal: 18,
+    borderRadius: 999,
+    backgroundColor: colors.greenLight,
+    justifyContent: 'center',
+  },
+  capsuleText: { fontSize: typography.bodySmall, fontWeight: '600', color: colors.ink },
   pressed: { opacity: 0.7 },
 });

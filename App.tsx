@@ -6,6 +6,7 @@ import { useEffect } from 'react';
 import { View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { useActivityBackfill } from './src/activity/useActivityBackfill';
+import LawnAlbumCompareScreen from './src/album/LawnAlbumCompareScreen';
 import LawnAlbumPhotoScreen from './src/album/LawnAlbumPhotoScreen';
 import LawnAlbumScreen from './src/album/LawnAlbumScreen';
 import { analytics, createScreenTracker, initAnalytics } from './src/analytics';
@@ -158,6 +159,12 @@ export default function App() {
             name="LawnAlbumPhoto"
             component={LawnAlbumPhotoScreen}
             options={{ headerShown: false, presentation: 'fullScreenModal' }}
+          />
+          {/* No swipe down: a drag on the photos moves the divider instead. */}
+          <Stack.Screen
+            name="LawnAlbumCompare"
+            component={LawnAlbumCompareScreen}
+            options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
           />
           <Stack.Screen
             name="Garage"

@@ -144,3 +144,43 @@ export function monthSections(
     return { key: s.key, monthStart: s.monthStart, data };
   });
 }
+
+/** The divider's share of the box, clamped to 0..1. */
+export const clampDivider = (x: number) => (Number.isFinite(x) ? Math.min(1, Math.max(0, x)) : 0.5);
+
+/** Accessibility increment and decrement move the divider 10 percent. */
+export const stepDivider = (x: number, dir: 1 | -1) =>
+  clampDivider(Math.round((x + dir * 0.1) * 10) / 10);
+
+/** `Newer photo shows 50 percent`. */
+export const dividerValue = (x: number) => `Newer photo shows ${Math.round(x * 100)} percent`;
+
+/**
+ * The corner tags: `Jul 19` each, or `Jul 19, 2026` on both when the two
+ * photos fall in different years.
+ */
+export function compareTags(
+  older: AlbumPhoto,
+  newer: AlbumPhoto,
+  day: (ms: number) => string,
+  date: (ms: number) => string,
+): { older: string; newer: string } {
+  const sameYear =
+    new Date(older.takenAt).getFullYear() === new Date(newer.takenAt).getFullYear();
+  const f = sameYear ? day : date;
+  return { older: f(older.takenAt), newer: f(newer.takenAt) };
+}
+
+/**
+ * Set one side of a comparison to `pick` and re-sort so the older photo is
+ * always the base. Null when `pick` is the other side's photo (not allowed).
+ */
+export function pickSide(
+  pair: [AlbumPhoto, AlbumPhoto],
+  side: 0 | 1,
+  pick: AlbumPhoto,
+): [AlbumPhoto, AlbumPhoto] | null {
+  const other = pair[side === 0 ? 1 : 0];
+  if (other.uri === pick.uri) return null;
+  return compareOrder(pick, other);
+}
