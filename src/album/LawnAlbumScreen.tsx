@@ -10,12 +10,20 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import Button from '../components/Button';
+import Card, { CARD_PADDING } from '../components/Card';
 import ErrorState from '../components/ErrorState';
 import Eyebrow from '../components/Eyebrow';
 import { formatMonthHeading, formatMowDate } from '../mow/format';
 import type { RootStackScreenProps } from '../mow/navigation';
 import { colors, spacing, typography } from '../theme';
-import { jobTag, monthSections, photoLabel, type AlbumPhoto } from './albumPhotos';
+import {
+  firstAndLatest,
+  jobTag,
+  monthSections,
+  photoLabel,
+  type AlbumPhoto,
+} from './albumPhotos';
 import { useAlbum } from './useAlbum';
 
 type Props = RootStackScreenProps<'LawnAlbum'>;
@@ -59,6 +67,8 @@ export default function LawnAlbumScreen({ navigation }: Props) {
   }
 
   const sections = monthSections(data);
+  const pair = firstAndLatest(data);
+  const compareTile = Math.floor((width - PAD * 2 - CARD_PADDING * 2 - spacing.sm) / 2);
   const open = (photo: AlbumPhoto) => navigation.navigate('LawnAlbumPhoto', { uri: photo.uri });
 
   return (
@@ -68,6 +78,42 @@ export default function LawnAlbumScreen({ navigation }: Props) {
       sections={sections}
       keyExtractor={(row) => row.key}
       stickySectionHeadersEnabled={false}
+      ListHeaderComponent={
+        pair === null ? null : (
+          <View testID="lawn-album-compare-card">
+            <Card style={styles.compareCard}>
+              <Eyebrow>FIRST AND LATEST</Eyebrow>
+              <View style={styles.compareRow}>
+                {[pair.first, pair.latest].map((p) => (
+                  <View key={p.uri} style={{ width: compareTile }}>
+                    <Image
+                      source={{ uri: p.uri }}
+                      style={[
+                        styles.compareImage,
+                        { width: compareTile, height: (compareTile * 3) / 4 },
+                      ]}
+                      resizeMode="cover"
+                      accessibilityIgnoresInvertColors
+                    />
+                    <Text style={styles.compareDate}>{formatMowDate(p.takenAt)}</Text>
+                  </View>
+                ))}
+              </View>
+              <Button
+                label="Compare"
+                variant="secondary"
+                fullWidth
+                onPress={() =>
+                  navigation.navigate('LawnAlbumCompare', {
+                    olderUri: pair.first.uri,
+                    newerUri: pair.latest.uri,
+                  })
+                }
+              />
+            </Card>
+          </View>
+        )
+      }
       renderSectionHeader={({ section }) => (
         <Eyebrow style={[styles.month, section.key === sections[0].key && styles.first]}>
           {formatMonthHeading(section.monthStart)}
@@ -138,4 +184,13 @@ const styles = StyleSheet.create({
   },
   tagText: { fontSize: 11, fontWeight: '600', color: colors.ink },
   pressed: { opacity: 0.7 },
+  compareCard: { marginBottom: spacing.xl },
+  compareRow: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+    marginTop: spacing.md,
+    marginBottom: spacing.md,
+  },
+  compareImage: { borderRadius: 8 },
+  compareDate: { marginTop: 6, fontSize: typography.caption, color: colors.textSecondary },
 });

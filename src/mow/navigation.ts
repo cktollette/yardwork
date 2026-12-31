@@ -64,6 +64,8 @@ export type RootStackParamList = {
   LawnAlbum: undefined;
   /** The album's full-screen viewer, opened at the photo with `uri`. */
   LawnAlbumPhoto: { uri: string };
+  /** Compare two album photos with a slider (D-135): the older is the base. */
+  LawnAlbumCompare: { olderUri: string; newerUri: string };
   /** The equipment garage: a list of the user's equipment (reached from Lawn). */
   Garage: undefined;
   /** Add (no id) or edit (id supplied) a piece of equipment. */

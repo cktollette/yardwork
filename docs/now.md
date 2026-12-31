@@ -182,7 +182,9 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    native change (FlatList, SectionList, PanResponder), so it does not wait for a native build.
    Split in two to fit a run each. Part 1 SHIPPED 2026-12-30: the photo list, the Album card on
    Lawn, the Album grid and the Viewer (spec sections 1 to 4, without the Compare card and the
-   Viewer's Compare capsule). Next: part 2, Compare (section 5) with the Compare card and capsule.
+   Viewer's Compare capsule). Part 2 SHIPPED 2026-12-31: Compare (section 5), the Compare card
+   and the Viewer's capsule. The Lawn Album is done; next in item 20 is the Pattern planner
+   (L, prototype first), which needs its spec from the design track.
    Flag the Compare drag for Kent's device check in the digest. Design track note: the
    camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
    pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
@@ -286,6 +288,12 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- Lawn Album, part 2: Compare (D-135, item 20). RISKY UI CHANGE, look at it first (gestures have
+  only broken on a phone before): the album opens with a `FIRST AND LATEST` card and a `Compare`
+  button; the viewer has a green `Compare` capsule. Compare lays the newer photo over the older one
+  in one 4:3 box with a white divider you drag; `98 days apart` on top, dates in the corners, and
+  two date pills that open a strip to swap either photo. Check: the drag tracks the finger without
+  lag, a drag never closes the screen, the corner dates read over bright turf. Unit tests only.
 - Lawn Album, part 1 (D-135, item 20). RISKY UI CHANGE, check on a phone: the Lawn tab has a
   `LAWN ALBUM` card under the lawn card with your newest photos (`+N` on the fourth tile when
   there are more), or a line on how photos get there. It opens a grid of every Before and After

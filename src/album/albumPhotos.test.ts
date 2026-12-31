@@ -1,5 +1,10 @@
 import {
   albumPhotos,
+  clampDivider,
+  compareTags,
+  dividerValue,
+  pickSide,
+  stepDivider,
   comparePair,
   compareOrder,
   daysApart,
@@ -121,5 +126,44 @@ describe('grid helpers', () => {
       all,
     );
     expect(photoLabel(p, 'Jun 14, 2026')).toBe('Before photo, leaf cleanup, Jun 14, 2026');
+  });
+});
+
+describe('Compare helpers', () => {
+  const photos = albumPhotos(
+    [
+      { id: 'c', startedAt: at(2027, 5, 1), afterPhotoUri: 'c' },
+      { id: 'b', startedAt: at(2026, 6, 19), afterPhotoUri: 'b' },
+      { id: 'a', startedAt: at(2026, 3, 12), afterPhotoUri: 'a' },
+    ],
+    all,
+  );
+  const [c, b, a] = photos;
+
+  it('the divider clamps from 0 to 100 percent; steps move 10 percent', () => {
+    expect(clampDivider(-0.2)).toBe(0);
+    expect(clampDivider(1.4)).toBe(1);
+    expect(clampDivider(Number.NaN)).toBe(0.5);
+    expect(stepDivider(0.5, 1)).toBe(0.6);
+    expect(stepDivider(0.5, -1)).toBe(0.4);
+    expect(stepDivider(0.95, 1)).toBe(1);
+    expect(stepDivider(0.04, -1)).toBe(0);
+    expect(dividerValue(0.5)).toBe('Newer photo shows 50 percent');
+  });
+
+  it('picking a newer photo for the base side re-sorts the pair', () => {
+    expect(pickSide([a, b], 0, c)).toEqual([b, c]);
+    expect(pickSide([a, b], 1, c)).toEqual([a, c]);
+  });
+
+  it('the same photo cannot be picked for both sides', () => {
+    expect(pickSide([a, b], 0, b)).toBeNull();
+  });
+
+  it('the year shows on the tags only when the years differ', () => {
+    const day = (ms: number) => `D${new Date(ms).getDate()}`;
+    const date = (ms: number) => `D${new Date(ms).getDate()}Y`;
+    expect(compareTags(a, b, day, date)).toEqual({ older: 'D12', newer: 'D19' });
+    expect(compareTags(b, c, day, date)).toEqual({ older: 'D19Y', newer: 'D1Y' });
   });
 });
