@@ -307,3 +307,12 @@ One line per decision: number, date, the call, reversibility. History before D-0
   rejected: side-by-side tiles (each photo half as wide on a phone, so the change is hard to see);
   a separate album store (a second copy of every photo and a migration for no gain). Pro per D-126,
   ungated until Pro exists. Spec: `docs/design/lawn-album.md`.
+- **D-136** (2026-12-30, design track): Community v2.0 is Sign in with Apple only, display name and
+  handle as the only text others see, one-way follows, a `Mine | Following` switch on the Log tab
+  (not a sixth tab, not Home), and posts that carry the job, day, duration, sq ft, height of cut,
+  tools and bags only: no outline, location, weather, notes, Health numbers or photos. Four curated
+  reactions. Photos in posts wait for v2.1, after a month of the report queue. Alternatives
+  rejected: email and password accounts (passwords to secure and reset, and any third-party login
+  would need a privacy-preserving option beside it under App Store 4.8 anyway); a Community tab (six tabs, and the Log already is the stream
+  of mow cards); photos at launch (the hardest content to moderate, with one moderator). Spec:
+  `docs/design/community.md`.

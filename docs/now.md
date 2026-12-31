@@ -196,6 +196,13 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    and blocking (Apple 1.2), in-app account deletion (5.1.1(v)), and a new privacy policy and label.
    Supabase is free to build on; its free tier pauses after a week idle, and Pro ($25 a month)
    plus the weather plan ($29) is over the $50 limit, so Pro needs Kent's yes.
+   Spec ready 2026-12-30: `docs/design/community.md` (D-136). Its section 11 lists what needs Kent
+   before the build runs (Supabase project, Sign in with Apple keys, Pro spend, policy); batch those
+   into the digest when the build starts, not before. Suggested split: (1) service interface, fake,
+   switch and the Log segment with signed-out and empty states; (2) Sign in with Apple and the join
+   sheet (native, batch with a native build); (3) posts and the Save mow switch with the retry
+   queue; (4) feed, profiles, Find people; (5) reactions; (6) report, block, Community settings,
+   delete account. Nothing ships until 6 is in.
 
 23. First-run flow: SHIPPED 2026-12-27 (see Merged since build 24). Was: (Track, v1, M). Approved by Kent 2026-12-26 for v1: must merge before the
    2027-01-16 freeze, so it goes ahead of the Lawn Album as soon as its spec is ready. Today a
@@ -1020,9 +1027,10 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    (`docs/design/share-stories.md`, D-123, built #174); Camera overlay done 2026-12-25
    (`docs/design/camera-overlay.md`, D-124); First-run flow done 2026-12-26
    (`docs/design/first-run.md`, D-129, App track item 23); the site search work (item 6b) done
-   2026-12-28; Lawn Album done 2026-12-29 (`docs/design/lawn-album.md`, D-135). Next the Community
-   spec (item 22): accounts, following, feed, reactions, moderation, what leaves the phone. No
-   lawn outline or location may be shown to other users by default.
+   2026-12-28; Lawn Album done 2026-12-29 (`docs/design/lawn-album.md`, D-135); Community done
+   2026-12-30 (`docs/design/community.md`, D-136, App track item 22). Next: the Pattern planner
+   (item 20's fourth piece, L, prototype first): spec a throwaway prototype screen before any
+   build.
 
 6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
    comes first:
