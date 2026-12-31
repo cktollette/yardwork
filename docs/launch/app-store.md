@@ -18,16 +18,20 @@ are Apple's; counts are in brackets. ASCII only. Kent pastes it, picks the build
 - **Copyright**: `2027 <seller name>` (the seller name is under Blocked on Kent in `docs/now.md`)
 - **Price**: Free. No in-app purchases in 1.0.
 
-## Promotional text [149 of 170]
+## Promotional text [119 of 170]
+
+The headline Kent picked 2026-12-31 for the site leads it. Promotional text can change any time
+without a review.
 
 ```
-Log every mow in one tap. Watch your streak grow, see when the grass is due, and get a report
-on the 1st that shows how your lawn stacked up last month.
+A good lawn is worth keeping track of. Log every mow in one tap, keep your streak alive, and see when the grass is due.
 ```
 
 ## Description [about 1,650 of 4,000]
 
 ```
+A good lawn is worth keeping track of.
+
 Klippa is a mowing log for people who cut their own lawn and care how it looks.
 
 Start the timer when the mower starts. Klippa saves the time, the zones you covered, your

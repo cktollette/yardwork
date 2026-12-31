@@ -1059,7 +1059,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
    comes first:
    a. Done 2026-12-27: `robots.txt`, `sitemap.xml`, a canonical link on every page, and the home
-      title `Klippa - Lawn Mowing Log for iPhone` with the listing's words. Kent's Search Console tag
+      title `Klippa - Lawn Mowing Log for iPhone` with the listing's words. Hero headline (Kent, 2026-12-31): `A good
+      lawn is worth keeping track of.`, also the link preview title; the plain search phrase stays in
+      the page title, meta description and subline. Kent's Search Console tag
       is in `index.html` and verified by Kent 2026-12-28 (property https://getklippa.com); never
       remove it. Kent submitted `sitemap.xml` in Search Console 2026-12-28.
    b. Done 2026-12-28: `site/pre-emergent-north-texas.html` (/pre-emergent-north-texas), in the
