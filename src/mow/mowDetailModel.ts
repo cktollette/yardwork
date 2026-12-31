@@ -37,7 +37,7 @@ export interface MowDetailModel {
   startedLine: string;
   /** sq ft, sq ft/min, height of cut. 0 to 3 cells. */
   lawnCells: StatCell[];
-  /** steps, miles, bags. 0 to 3 cells. */
+  /** steps, miles, cal (active calories from Health), bags. 0 to 4 cells. */
   effortCells: StatCell[];
   /**
    * A pre-emergent's rows, in order, above Weather: Season (the season opener
@@ -99,6 +99,18 @@ export function buildMowDetailModel(
   }
   if (isFiniteNumber(mow.activity?.distanceMi)) {
     effortCells.push({ value: mow.activity.distanceMi.toFixed(2), label: 'miles' });
+  }
+  // Active calories ride along with the activity capture when Health has them (schema v14);
+  // they were stored but never shown. Under 1 is no reading, not a stat.
+  const rawKcal = mow.activity?.activeEnergyKcal;
+  const kcal = isFiniteNumber(rawKcal) ? Math.round(rawKcal) : 0;
+  if (kcal >= 1) {
+    const value = formatThousands(kcal);
+    effortCells.push({
+      value,
+      label: 'cal',
+      a11yLabel: kcal === 1 ? '1 calorie' : `${value} calories`,
+    });
   }
   if (job !== 'pre_emergent' && isFiniteNumber(mow.clippingBags)) {
     effortCells.push({ value: mow.clippingBags, label: mow.clippingBags === 1 ? 'bag' : 'bags' });

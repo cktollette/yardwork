@@ -271,6 +271,11 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    `preEmergentWindow(zone, 2027)`, so a change to the window table fails CI until the page matches.
 30. Add points mid-edge on a traced lawn: SHIPPED 2026-12-31 (backlog refill, row "Mid-edge
    vertex insertion", Track, v1.5, S, D-137; see Merged since build 24). No native change.
+31. Calories on a mow: SHIPPED 2026-12-31 (backlog refill, row "Calories per mow" (Kent), D-138;
+   see Merged since build 24). The row "Card-level activity/calorie element" stays open; it is
+   under Proposed cuts. No native change.
+   Average calories per mow on Stats is not built: a derived stat would need its own gate and
+   unlock hint, so it waits for a spec.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -289,6 +294,12 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
+
+- Calories on a mow (item 31, D-138). Mow detail's second stat row now reads steps, miles,
+  `cal`, bags: the active calories Apple Health recorded during the session. The app has
+  stored them since schema v14 but never showed them. A mow with no calorie reading shows no
+  cell. Check: on a mow logged with an Apple Watch, the number matches Fitness's active
+  calories for that window, and four cells fit on one line. Unit tests only.
 
 - Add points mid-edge on a traced lawn (item 30, D-137). RISKY UI CHANGE, gestures: open a lawn,
   `Edit`, then `Edit points`. A small white dot now sits at the middle of every edge; drag one
@@ -1012,6 +1023,10 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    first movement and moves it; a tap adds nothing (Undo is off on a closed ring). Every handle
    hides during any drag. VoiceOver: `Add a point between points 2 and 3`, activate adds it.
    The status pill still reads `Drag a point`; change it in the spec if you want the dots named.
+0. From the app track, 2026-12-31 (item 31, D-138), fold into redesign.md "Mow detail": the
+   second StatRow is steps, miles, cal, bags (`cal` is Health's active calories, shown only
+   when 1 or more; VoiceOver reads `412 calories`), so it can hold 4 cells. The leaf cleanup
+   sentence ("the second reads steps, miles, bags") changes the same way.
 1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-12 (local weeks,
    the dormant rule, and the usage data switch folded in). As of 2026-12-07 it matched what
    phases 1 to 4 shipped (every "From the app track" note that sat here is folded in), covers
@@ -1100,6 +1115,11 @@ Multiple before/after photos is v1.5 (with the Lawn Album), Treatment calendar a
 listening stats are v2.
 
 ## Proposed cuts (for the digest)
+
+- Card-level activity/calorie element (Prove, v1.5, S). Calories now show on Mow detail (item 31,
+  D-138). On the Log card and the share card the third stat is already the activity-aware one
+  (D-100) and a fourth crowds them, and Health numbers stay off community surfaces
+  (`docs/design/community.md`). Recommend cutting it.
 
 - Tasks on Mow was cut by Kent on 2026-12-22 (Killed in Notion; Smart checklists covers it).
 - Marketplace and Remote consulting were cut by Kent on 2026-12-07 (D-101).
