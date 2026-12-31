@@ -14,7 +14,8 @@ jest.mock('react-native-safe-area-context', () => ({
 jest.mock('../mow/asyncStorageRepositories', () => ({
   mowRepository: { listMows: jest.fn() },
 }));
-jest.mock('../photos', () => ({ photoStore: { exists: () => true } }));
+const mockExists = jest.fn((_uri: string) => true);
+jest.mock('../photos', () => ({ photoStore: { exists: (uri: string) => mockExists(uri) } }));
 
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { mowRepository } = require('../mow/asyncStorageRepositories');
@@ -249,8 +250,20 @@ describe('LawnAlbumCompareScreen', () => {
 
   it('a drag moves the divider, clamped to the box', async () => {
     const t = await renderCompare();
-    await act(async () => box(t).props.onResponderMove({ nativeEvent: { pageX: 900, touches: [] }, touchHistory: { touchBank: [] } }));
+    let stamp = 0;
+    // PanResponder skips a move whose touch history has not advanced.
+    const move = (pageX: number) =>
+      act(async () => {
+        stamp += 16;
+        box(t).props.onResponderMove({
+          nativeEvent: { pageX, touches: [] },
+          touchHistory: { touchBank: [], mostRecentTimeStamp: stamp },
+        });
+      });
+    await move(900);
     expect(box(t).props.accessibilityValue.text).toBe('Newer photo shows 100 percent');
+    await move(-40);
+    expect(box(t).props.accessibilityValue.text).toBe('Newer photo shows 0 percent');
   });
 
   it('accessibility increment and decrement move 10 percent', async () => {
@@ -286,6 +299,33 @@ describe('LawnAlbumCompareScreen', () => {
     expect(navigation.goBack).toHaveBeenCalled();
   });
 
+  it('a file deleted while open closes Compare', async () => {
+    const t = await renderCompare();
+    mockExists.mockImplementation((uri) => uri !== 'a-jul');
+    const clip = t.root.findAll(
+      (n) => typeof n.type === 'string' && n.props.testID === 'album-compare-newer-clip',
+    )[0];
+    const img = clip.findAll((n) => typeof n.type === 'string' && n.props.source?.uri === 'a-jul')[0];
+    await act(async () => img.props.onError());
+    expect(navigation.goBack).toHaveBeenCalled();
+    mockExists.mockImplementation(() => true);
+  });
+
+  it('tapping the filled pill again closes the strip; picking an older photo for the newer side swaps the base', async () => {
+    const t = await renderCompare('a-leaf', 'a-jul');
+    const pill = (side: string) =>
+      t.root.findAll((n) => n.props.testID === `album-compare-pill-${side}` && n.props.onPress)[0];
+    await act(async () => pill('newer').props.onPress());
+    expect(t.root.findAll((n) => n.props.testID === 'album-compare-strip').length).toBeGreaterThan(0);
+    await act(async () => pill('newer').props.onPress());
+    expect(t.root.findAll((n) => n.props.testID === 'album-compare-strip')).toHaveLength(0);
+    await act(async () => pill('newer').props.onPress());
+    const thumbs = t.root.findAll((n) => n.props.testID === 'album-compare-thumb' && n.props.onPress);
+    await act(async () => thumbs[0].props.onPress()); // b-apr, older than a-leaf
+    // Now a-leaf is the newer side: Jul 2, and b-apr the base: Apr 12.
+    expect(strings(t)).toEqual(expect.arrayContaining(['Jul 2', 'Apr 12', '81 days apart']));
+  });
+
   it('a photo that fails to decode shows the line; the picker stays', async () => {
     const t = await renderCompare();
     const img = t.root.findAll(
@@ -293,6 +333,8 @@ describe('LawnAlbumCompareScreen', () => {
     )[0];
     await act(async () => img.props.onError());
     expect(strings(t)).toContain('Could not load this photo.');
+    expect(box(t).props.accessibilityLabel).toBe('Could not load this photo.');
+    expect(box(t).props.accessibilityRole).toBeUndefined();
     expect(t.root.findAll((n) => n.props.testID === 'album-compare-pill-newer').length).toBeGreaterThan(0);
   });
 });

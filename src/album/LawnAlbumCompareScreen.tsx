@@ -21,14 +21,17 @@ import { colors, spacing, typography } from '../theme';
 import { CloseButton } from './AlbumChrome';
 import {
   clampDivider,
+  compareOrder,
   compareTags,
   daysApart,
   dividerValue,
+  photoLabel,
   pickSide,
   stepDivider,
   type AlbumPhoto,
 } from './albumPhotos';
 import { useAlbum } from './useAlbum';
+import { photoStore } from '../photos';
 
 type Props = RootStackScreenProps<'LawnAlbumCompare'>;
 
@@ -66,7 +69,7 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
   if (pair === null && data !== null && !missing) {
     const older = data.find((p) => p.uri === route.params.olderUri)!;
     const newer = data.find((p) => p.uri === route.params.newerUri)!;
-    setPair([older, newer]);
+    setPair(compareOrder(older, newer));
   }
 
   // Live width for the once-created responder.
@@ -93,6 +96,16 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
   };
 
   const close = () => navigation.goBack();
+  // A file deleted while open closes Compare; a file that is there but will
+  // not decode shows a line in the box.
+  const onImageError = (uri: string) => {
+    if (__DEV__) console.warn('[album] a compare photo failed to load');
+    if (!photoStore.exists(uri)) {
+      navigation.goBack();
+      return;
+    }
+    setBroken(uri);
+  };
 
   if (status === 'error') {
     return (
@@ -135,13 +148,17 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
         <View
           style={[styles.box, { width, height: boxHeight }]}
           accessible
-          accessibilityRole="adjustable"
-          accessibilityLabel="Compare photos"
-          accessibilityValue={{ text: dividerValue(divider) }}
-          accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
-          onAccessibilityAction={onA11yAction}
           testID="album-compare-box"
-          {...pan.panHandlers}
+          {...(failed
+            ? { accessibilityLabel: 'Could not load this photo.' }
+            : {
+                accessibilityRole: 'adjustable' as const,
+                accessibilityLabel: 'Compare photos',
+                accessibilityValue: { text: dividerValue(divider) },
+                accessibilityActions: [{ name: 'increment' }, { name: 'decrement' }],
+                onAccessibilityAction: onA11yAction,
+                ...pan.panHandlers,
+              })}
         >
           {failed ? (
             <View style={[styles.center, styles.fill]}>
@@ -153,7 +170,8 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
                 source={{ uri: older.uri }}
                 style={styles.fill}
                 resizeMode="cover"
-                onError={() => setBroken(older.uri)}
+                onError={() => onImageError(older.uri)}
+                accessibilityIgnoresInvertColors
                 testID="album-compare-older"
               />
               <View style={[styles.clip, { width: x }]} testID="album-compare-newer-clip">
@@ -161,7 +179,8 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
                   source={{ uri: newer.uri }}
                   style={{ width, height: boxHeight }}
                   resizeMode="cover"
-                  onError={() => setBroken(newer.uri)}
+                  onError={() => onImageError(newer.uri)}
+                  accessibilityIgnoresInvertColors
                 />
               </View>
               <View style={[styles.line, { left: x - 1 }]} pointerEvents="none" />
@@ -189,7 +208,7 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
                 key={side}
                 onPress={() => setPicking(chosen ? null : side)}
                 accessibilityRole="button"
-                accessibilityState={{ selected: chosen }}
+                accessibilityState={{ expanded: chosen }}
                 accessibilityLabel={`${side === 1 ? 'Newer' : 'Older'} photo, ${formatMowDate(
                   pair[side].takenAt,
                 )}`}
@@ -226,12 +245,17 @@ export default function LawnAlbumCompareScreen({ navigation, route }: Props) {
                     setPicking(null);
                   }}
                   accessibilityRole="imagebutton"
-                  accessibilityLabel={formatMowDate(p.takenAt)}
+                  accessibilityLabel={photoLabel(p, formatMowDate(p.takenAt))}
                   accessibilityState={{ disabled: other, selected: current }}
                   style={[styles.thumb, current && styles.thumbOn, other && styles.thumbOff]}
                   testID="album-compare-thumb"
                 >
-                  <Image source={{ uri: p.uri }} style={styles.fill} resizeMode="cover" />
+                  <Image
+                    source={{ uri: p.uri }}
+                    style={styles.fill}
+                    resizeMode="cover"
+                    accessibilityIgnoresInvertColors
+                  />
                 </Pressable>
               );
             })}
