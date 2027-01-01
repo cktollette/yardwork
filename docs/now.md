@@ -157,10 +157,12 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    is, and Your usual uses only the mows it has weather for. Ask Open-Meteo support whether that is
    a limit of the plan. Kent said
    yes to asking them, 2026-12-29.
-   Follow-up, not started: `EXPO_PUBLIC_OPENWEATHER_API_KEY` (weather at mow save) ships in the
-   app the same way. It is a free-plan key by `.env.example`, so the cost of a leak is lost weather
-   stamps, not money. Review it, and probably move it behind the same kind of route, before
-   the 2027-01-16 freeze.
+   Follow-up reviewed 2027-01-01 (D-140): `EXPO_PUBLIC_OPENWEATHER_API_KEY` (weather at mow
+   save) stays in the app for v1. It is a free-plan key, so a leak costs weather stamps, not
+   money; moving it needs a new `functions/` route (the other track) and a new rate limiting
+   rule on the getklippa.com zone, which is Kent's Cloudflare account, in the two weeks before
+   the freeze. Revisit with the Community build, or at once if the key is abused (stamps stop
+   arriving): then Open-Meteo's `current` block through our own route replaces OpenWeather.
 19. Launch prep, the listing (text in `docs/launch/app-store.md`): name, subtitle, description
    (it must mention Apple Health, Apple 2.5.1), keywords, support URL, review notes (no login, how
    to log a mow indoors, why Health and location are asked for), and iPhone screenshots at a
@@ -1095,6 +1097,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    2026-12-30 (`docs/design/community.md`, D-136, App track item 22); Pattern planner done
    2026-12-31 (`docs/design/pattern-planner.md`, D-139, App track item 20). The v1.5 specs are
    all written. Next on this track: item 6 (search and listing) and the site follow-ups below.
+   From the app track, 2027-01-01: the app queue is empty until Pattern planner PR 2 clears its
+   digest cycle, and no other backlog row can be built without a spec. Next spec, when item 6
+   allows: Badges (backlog row "Badges & achievements", v1.5, M, "skew toward effort badges
+   over rarity badges"). Of the rows left it is the one most likely to raise mows logged per
+   user: each badge is earned by logging, and it attaches to the mow (earned on Mow saved).
+   Free or Pro is the spec's call (celebration is Pro, the base share card is free). App track
+   item 1 kept badges out of the Season Opener for this row.
 
 6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
    comes first:
@@ -1140,6 +1149,11 @@ Multiple before/after photos is v1.5 (with the Lawn Album), Treatment calendar a
 listening stats are v2.
 
 ## Proposed cuts (for the digest)
+
+- Per-tool usage breakdown (Prove, v1.5, S). Statistics already shows the most-used tool
+  (`most used - 23 mows`), and the redesign took the runner-up tool row out for good (redesign.md,
+  Statistics, HABITS). Mows record tool types, not which mower, so a breakdown per machine is not
+  possible without a new field. Recommend cutting it.
 
 - Card-level activity/calorie element (Prove, v1.5, S). Calories now show on Mow detail (item 31,
   D-138). On the Log card and the share card the third stat is already the activity-aware one
