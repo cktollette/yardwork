@@ -262,7 +262,7 @@ describe('MowTimerScreen - as the Mow tab', () => {
 });
 
 describe('MowTimerScreen - record states (copy and controls)', () => {
-  const HINT = 'Keep your phone or watch on you so we can count steps.';
+  const HINT = 'Keep your phone or watch on you so Apple Health can count your steps.';
 
   it('Ready: status with no pip, one 112pt primary Start, and the hint', async () => {
     const tree = await renderTimer();

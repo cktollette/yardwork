@@ -40,9 +40,13 @@ appId: com.ktollette.yardwork
     timeout: 30000
 - assertVisible: Home tab
 - takeScreenshot: 01-home
+# Home's lower cards (ALL TIME left Home with D-131).
 - scrollUntilVisible:
-    element: ALL TIME
+    element: Log a past mow
     direction: DOWN
+- scroll
+- waitForAnimationToEnd
+- takeScreenshot: 01b-home-cards
 
 - tapOn: Log tab
 - assertVisible: "Leaf cleanup, .*"
@@ -54,6 +58,16 @@ appId: com.ktollette.yardwork
 - assertVisible: MOW TIME
 - waitForAnimationToEnd
 - takeScreenshot: 03-mow-detail
+# The share sheet (square card, no photo: the seed has none).
+- scrollUntilVisible:
+    element: Share mow
+    direction: DOWN
+- tapOn: Share mow
+- assertVisible: Story
+- waitForAnimationToEnd
+- takeScreenshot: 03b-share
+- tapOn: Close
+- waitForAnimationToEnd
 # Back: the header's back button is labelled with the screen under it.
 - tapOn: Tabs
 - extendedWaitUntil:

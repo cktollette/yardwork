@@ -226,6 +226,15 @@ describe('MowDetailScreen - summary card', () => {
     ]);
   });
 
+  it('names Apple Health as the source only when a number came from it', async () => {
+    mowRepository.getMowById.mockResolvedValue(FULL);
+    expect(texts((await renderDetail()).root)).toContain('Activity from Apple Health');
+    mowRepository.getMowById.mockResolvedValue({ ...FULL, activity: undefined });
+    const bagsOnly = texts((await renderDetail()).root);
+    expect(bagsOnly).toContain('bags');
+    expect(bagsOnly).not.toContain('Activity from Apple Health');
+  });
+
   it('adds active calories from Health between miles and bags', async () => {
     mowRepository.getMowById.mockResolvedValue({
       ...FULL,

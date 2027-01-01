@@ -39,6 +39,8 @@ export interface MowDetailModel {
   lawnCells: StatCell[];
   /** steps, miles, cal (active calories from Health), bags. 0 to 4 cells. */
   effortCells: StatCell[];
+  /** True when any effort cell was read from Apple Health, so the card says so (Apple 2.5.1). */
+  fromHealth: boolean;
   /**
    * A pre-emergent's rows, in order, above Weather: Season (the season opener
    * only), Product, Rate, Watered in (each only when recorded). Empty for any
@@ -112,6 +114,8 @@ export function buildMowDetailModel(
       a11yLabel: kcal === 1 ? '1 calorie' : `${value} calories`,
     });
   }
+  // Everything so far came from Health; bags are typed in.
+  const fromHealth = effortCells.length > 0;
   if (job !== 'pre_emergent' && isFiniteNumber(mow.clippingBags)) {
     effortCells.push({ value: mow.clippingBags, label: mow.clippingBags === 1 ? 'bag' : 'bags' });
   }
@@ -162,6 +166,7 @@ export function buildMowDetailModel(
     startedLine: `${formatWeekday(mow.startedAt)} - started ${formatClockTime(mow.startedAt)}`,
     lawnCells,
     effortCells,
+    fromHealth,
     jobRows,
     weather,
     zones: zonesRow,

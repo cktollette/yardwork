@@ -25,7 +25,7 @@ it('pins the coaching copy: title, three steps, one button, ASCII only', () => {
   expect(FIRST_MOW_SHEET_TITLE).toBe('Your first mow');
   expect(FIRST_MOW_SHEET_LINES).toEqual([
     'Start the timer.',
-    'Mow. Keep your phone or watch on you so we can count steps.',
+    'Mow. Keep your phone or watch on you so Apple Health can count your steps.',
     'Tap Finish, then Save.',
   ]);
   expect(FIRST_MOW_SHEET_SUB).toBe('Three steps. We keep the time.');

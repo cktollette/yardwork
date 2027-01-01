@@ -366,7 +366,7 @@ export default function MowTimerScreen({ navigation }: Props) {
           <>
             <CircleButton label="Start" tone="primary" size={SINGLE_SIZE} onPress={handleStart} />
             <Text style={styles.hint}>
-              Keep your phone or watch on you so we can count steps.
+              Keep your phone or watch on you so Apple Health can count your steps.
             </Text>
           </>
         )}
