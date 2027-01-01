@@ -331,3 +331,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   (`docs/design/pattern-planner.md`). Prototype PR first; the `Mow.pattern` field and the share
   card wait one digest cycle. Free. Rejected: per-zone patterns, custom angles, pass counts from
   deck width, and live mowing guidance (scope; none attach better to the mow than the pattern).
+- **D-140** (2027-01-01, app track): The free OpenWeather key for the weather stamp stays in the
+  app for v1. A leak costs stamps, not money. Rejected for now: moving it behind a getklippa.com
+  route like the Open-Meteo key (D-134), because that needs a `functions/` route and a new
+  Cloudflare rate limiting rule on Kent's account two weeks before the freeze. Revisit with the
+  Community build or on abuse; the replacement is Open-Meteo's `current` block through our route.
