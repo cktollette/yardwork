@@ -1158,6 +1158,29 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Recommended adds (for the digest)
 
+From the monthly market scan, 2027-01-01 (two findings kept; nothing else tied to a backlog action):
+
+- Spring scalp is not a scalping mistake (Guide, v1.x, S; fix to the shipped Monthly Yard
+  Report, D-120). The Yard Report's HOC section and its Home card line flag `Scalping risk` when
+  a height drops to two thirds or less (`SCALP_SHARE`, `src/report/yardReport.ts`). DFW owners
+  scalp dormant Bermuda on purpose from late February to mid March, down to 0.5 to 1 inch (Zoysia
+  0.75 to 1.25), so our launch market's first spring mow would be scolded for good practice.
+  Action: for a warm-season lawn (Bermuda, Zoysia), skip the scalp line for the first drop of
+  the calendar year in February to April, and word the month as the spring scalp instead. Ship
+  in the first update after launch, before late February. Why: the one-third rule is right in
+  season and wrong at green-up, and enthusiasts know the difference. Sources:
+  https://neilsperry.com/2026/02/scalping-is-good-lawn-practice/ -
+  https://lawnlove.com/blog/how-to-scalp-lawn/
+- Year in Review, shaped by Strava's 2026 recap (Prove, v1.5, L; existing row, spec only for
+  now). Strava's Year in Sport (2026-12-11) added year-over-year comparisons, lifetime
+  milestones, and a card for next year's goal, and kept it for subscribers, which matches our
+  "celebration is Pro". Its Rare / Legendary cards rank you against the whole community; we
+  have no community data before v2, so compare the person to their own last season only.
+  Action: note these three parts on the Notion row so the spec starts from them; no build
+  before Badges. Why: December 2027 is our first full season and the recap is the moment
+  people share. Source:
+  https://9to5mac.com/2026/12/11/strava-revamps-its-annual-fitness-recap-with-new-insights-collectible-cards-more/
+
 The Monthly Yard Report was added by Kent on 2026-12-22 (App track item 15).
 
 Kent said yes 2026-12-28 to re-versioning three v1 rows (not cuts); done in Notion the same day:
