@@ -158,6 +158,11 @@ function SettingsCard() {
           <Text style={styles.collectLinkText}>Privacy policy</Text>
         </Pressable>
       </View>
+      {/* Apple asks apps that read HealthKit to say so in the app itself (2.5.1). */}
+      <Text style={styles.credit}>
+        Steps, distance, and calories on a mow come from Apple Health, with your permission. Klippa
+        never writes to it.
+      </Text>
       {/* Credit for the weather behind grass growth (Open-Meteo, CC BY 4.0)
           and each mow's temperature (OpenWeather). */}
       <View style={styles.creditRow} testID="weather-credit">

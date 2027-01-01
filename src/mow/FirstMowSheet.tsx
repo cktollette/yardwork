@@ -11,7 +11,7 @@ export const FIRST_MOW_SHEET_TITLE = 'Your first mow';
 export const FIRST_MOW_SHEET_SUB = 'Three steps. We keep the time.';
 export const FIRST_MOW_SHEET_LINES = [
   'Start the timer.',
-  'Mow. Keep your phone or watch on you so we can count steps.',
+  'Mow. Keep your phone or watch on you so Apple Health can count your steps.',
   'Tap Finish, then Save.',
 ];
 export const FIRST_MOW_SHEET_CONFIRM = 'Got it';

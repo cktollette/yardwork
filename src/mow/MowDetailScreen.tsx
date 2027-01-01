@@ -302,6 +302,7 @@ export default function MowDetailScreen({ navigation, route }: Props) {
               <StatRow cells={model.effortCells} />
             </View>
           )}
+          {model.fromHealth && <Text style={styles.source}>Activity from Apple Health</Text>}
         </Card>
 
         {model.hasDetails && (
@@ -407,6 +408,11 @@ const styles = StyleSheet.create({
     fontSize: typography.bodySmall,
     color: colors.textSecondary,
     marginTop: 2,
+  },
+  source: {
+    fontSize: typography.caption,
+    color: colors.textSecondary,
+    marginTop: spacing.md,
   },
   statRow: { marginTop: spacing.lg, paddingTop: spacing.lg },
   rule: {

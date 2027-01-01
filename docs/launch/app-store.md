@@ -90,6 +90,8 @@ First release.
 ```
 Klippa has no accounts or login. Everything is stored on the device.
 
+The first launch opens a short setup (goal, zone, grass type, lawn). Every step can be skipped.
+
 To log a mow without going outside:
 1. Open the Mow tab and tap Start. Wait a few seconds, tap Pause, then Finish.
 2. On Save mow, tap Save. The mow appears on Home and in the Log tab.
@@ -103,7 +105,8 @@ Permissions:
   gives a coordinate for the weather on a mow if no lawn is traced. It is never used in the
   background.
 - Apple Health (read only: steps, walking distance, active energy) adds the user's activity
-  during a mow to that mow. Klippa never writes to Health. The write usage string exists only
+  during a mow to that mow. It is asked for when the first timed mow is saved, and named on the
+  Mow tab, on a mow's detail screen, and on the Profile tab. Klippa never writes to Health. The write usage string exists only
   because a library in the app references HealthKit write APIs; the app never calls them.
 - Photos and camera add before and after photos to a mow.
 - Notifications are optional and only schedule local reminders (a pre-emergent reminder and a

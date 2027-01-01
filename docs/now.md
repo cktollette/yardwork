@@ -311,6 +311,15 @@ filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
 
+- App Review fixes (v1 launch prep, 2027-01-01). The app read Apple Health but never said so on
+  any screen, a known 2.5.1 rejection. Now the Mow tab hint and `Your first mow` read `Keep your
+  phone or watch on you so Apple Health can count your steps.`, Mow detail says `Activity from
+  Apple Health` under the stats when a number came from it, and Profile has one line on it above
+  the weather credit. The location permission text now also names local weather. The smoke flow no
+  longer looks for `ALL TIME` on Home (gone since D-131, so the next run would have failed) and
+  also captures Home's lower cards (`01b`) and the share sheet (`03b`). Check: the longer hint wraps
+  cleanly under Start on a small phone. Types and unit tests only.
+
 - Pattern planner, the prototype (D-139, item 20). RISKY UI CHANGE, look at it first: the Lawn
   tab has a `NEXT MOW` card under the album with your lawn drawn in the planned pattern
   (`Stripes - N-S` at first). It opens `Pattern`: your lawn big, a `N` tag for north, Stripes /
@@ -1042,6 +1051,11 @@ klippaapp@gmail.com" and search `subject:"Klippa feedback"`. The digest session 
 finds into Recommended adds. Read only: do not send, label, or delete in that inbox.
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
+
+0. From the app track, 2027-01-01 (Apple 2.5.1), fold into redesign.md: the Mow tab hint is `Keep
+   your phone or watch on you so Apple Health can count your steps.`; Mow detail has a caption
+   `Activity from Apple Health` (caption, textSecondary) under the effort stats when any came from
+   Health; Profile has a Health line above the weather credit.
 
 0. From the app track, 2026-12-31 (item 30, D-137), fold into redesign.md "Lawn drawing", "On
    the map": in Closed, editing, each edge has a mid-edge handle, a 12 white (`mapChrome`)

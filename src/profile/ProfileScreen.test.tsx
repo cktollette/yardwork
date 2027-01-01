@@ -467,6 +467,10 @@ describe('usage data switch (D-107)', () => {
     }
   });
 
+  it('says which numbers come from Apple Health', async () => {
+    expect(json(await render())).toContain('come from Apple Health, with your permission.');
+  });
+
   it('a link that cannot open says where to find the page', async () => {
     const t = await render();
     jest.spyOn(Linking, 'openURL').mockRejectedValue(new Error('no handler'));

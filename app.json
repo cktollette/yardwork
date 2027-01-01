@@ -48,7 +48,7 @@
       "bundleIdentifier": "com.ktollette.yardwork",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false,
-        "NSLocationWhenInUseUsageDescription": "Klippa uses your location to center the map on your yard so you can trace its boundary."
+        "NSLocationWhenInUseUsageDescription": "Klippa uses your location to center the map on your yard when you trace it, and to get local weather for your mows if you have not traced a lawn."
       }
     },
     "android": {
