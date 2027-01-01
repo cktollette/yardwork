@@ -63,6 +63,25 @@ appId: com.ktollette.yardwork
 - tapOn: Lawn tab
 - waitForAnimationToEnd
 - takeScreenshot: 04-lawn
+# The Pattern planner prototype (D-139): one screenshot per kind, so the look can be judged.
+- scrollUntilVisible:
+    element: "Pattern planner.*"
+    direction: DOWN
+- tapOn: "Pattern planner.*"
+- assertVisible: DIRECTION
+- waitForAnimationToEnd
+- takeScreenshot: 04b-pattern-stripes
+- tapOn: Checkerboard
+- waitForAnimationToEnd
+- takeScreenshot: 04c-pattern-checkerboard
+- tapOn: Diamonds
+- waitForAnimationToEnd
+- takeScreenshot: 04d-pattern-diamonds
+# Back: the header's back button is labelled with the screen under it.
+- tapOn: Tabs
+- extendedWaitUntil:
+    visible: "Pattern planner.*"
+    timeout: 10000
 - scrollUntilVisible:
     element: "Front, .*"
     direction: DOWN

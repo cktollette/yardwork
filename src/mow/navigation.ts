@@ -66,6 +66,8 @@ export type RootStackParamList = {
   LawnAlbumPhoto: { uri: string };
   /** Compare two album photos with a slider (D-135): the older is the base. */
   LawnAlbumCompare: { olderUri: string; newerUri: string };
+  /** The Pattern planner (D-139): pick the next mow's pattern, from the Lawn tab. */
+  PatternPlanner: undefined;
   /** The equipment garage: a list of the user's equipment (reached from Lawn). */
   Garage: undefined;
   /** Add (no id) or edit (id supplied) a piece of equipment. */

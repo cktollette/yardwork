@@ -106,7 +106,7 @@ describe('LawnHomeScreen - hero', () => {
   it('shows LawnArt with a name tag per zone in a 150 pt ground panel', async () => {
     propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
     const tree = await renderLawn();
-    const art = tree.root.findByType(LawnArt);
+    const art = tree.root.findAllByType(LawnArt).find((n) => n.props.showNames)!;
     expect(art.props).toMatchObject({ height: 150, showNames: true });
     expect(art.props.zones.map((z: Zone) => z.name)).toEqual(['Front', 'Back']);
     expect(art.props.accessibilityLabel).toBe('Your lawn: Front, Back');
@@ -601,5 +601,55 @@ describe('LawnHomeScreen - the Lawn Album card (D-135)', () => {
     const text = json(t);
     expect(text.indexOf('Trace your lawn once')).toBeLessThan(text.indexOf('LAWN ALBUM'));
     expect(card(t)).toBeDefined();
+  });
+});
+
+describe('LawnHomeScreen - the Pattern card (D-139)', () => {
+  // eslint-disable-next-line @typescript-eslint/no-var-requires
+  const AsyncStorage = require('@react-native-async-storage/async-storage');
+  const card = (tree: ReactTestRenderer) =>
+    tree.root.findAll((n) => n.props.testID === 'pattern-card' && n.props.onPress)[0];
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+  });
+
+  it('sits under the album card, defaults to stripes N-S, and opens the planner', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    const tree = await renderLawn();
+    const c = card(tree);
+    expect(c.props.accessibilityLabel).toBe('Pattern planner, next: stripes N-S');
+    expect(json(tree)).toContain('"NEXT MOW"');
+    expect(json(tree)).toContain('"Stripes - N-S"');
+    expect(json(tree)).toContain('"Plan it before you cut."');
+    const order = tree.root
+      .findAll((n) => typeof n.type === 'string' && typeof n.props.testID === 'string')
+      .map((n) => n.props.testID)
+      .filter((id) => id === 'lawn-album-card' || id === 'pattern-card' || id === 'zone-card-z1');
+    expect([...new Set(order)].slice(0, 2)).toEqual(['lawn-album-card', 'pattern-card']);
+    await act(async () => c.props.onPress());
+    expect(navigation.navigate).toHaveBeenCalledWith('PatternPlanner');
+  });
+
+  it('shows the saved plan, drawn with the pattern', async () => {
+    await AsyncStorage.setItem(
+      '@yardwork/pattern_plan',
+      JSON.stringify({ version: 1, plan: { kind: 'diamonds', heading: 90 } }),
+    );
+    propertyRepository.getOrCreateDefault.mockResolvedValue(property(TWO_ZONES));
+    const tree = await renderLawn();
+    expect(json(tree)).toContain('"Diamonds - E-W"');
+    expect(json(tree)).toContain('"Your pick."');
+    const art = tree.root.findAllByType(LawnArt).find((n) => n.props.pattern);
+    expect(art?.props.pattern).toEqual({ kind: 'diamonds', heading: 90 });
+    expect(art?.props.height).toBe(120);
+  });
+
+  it('is hidden when no zone can be drawn', async () => {
+    propertyRepository.getOrCreateDefault.mockResolvedValue(
+      property([zone({ id: 'z1', name: 'Front', vertices: [[0, 0]] as Position[] })]),
+    );
+    const tree = await renderLawn();
+    expect(card(tree)).toBeUndefined();
   });
 });

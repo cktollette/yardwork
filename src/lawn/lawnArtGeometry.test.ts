@@ -1,6 +1,7 @@
 import {
   hasDrawableZone,
   layoutLawnArt,
+  patternPasses,
   fitBoxToView,
   placeTags,
   shapeArea,
@@ -313,5 +314,78 @@ describe('fitBoxToView', () => {
     expect(fitBoxToView(320, 150, 0)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
     expect(fitBoxToView(0, 150, 300)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
     expect(fitBoxToView(320, 150, Number.NaN)).toEqual({ scale: 1, offsetX: 0, offsetY: 0 });
+  });
+});
+
+describe('patternPasses', () => {
+  const W = 320;
+  const H = 150;
+  const BAND = 9;
+  const angleOf = (l: { x1: number; y1: number; x2: number; y2: number }) => {
+    // Clockwise from north with y down; folded to 0..179.
+    const deg = (Math.atan2(l.x2 - l.x1, -(l.y2 - l.y1)) * 180) / Math.PI;
+    return Math.round(((deg % 180) + 180) % 180);
+  };
+
+  it('gives one pass for stripes and two for the two-pass kinds', () => {
+    expect(patternPasses({ kind: 'stripes', heading: 0 }, W, H, BAND)).toHaveLength(1);
+    expect(patternPasses({ kind: 'checkerboard', heading: 0 }, W, H, BAND)).toHaveLength(2);
+    expect(patternPasses({ kind: 'diamonds', heading: 0 }, W, H, BAND)).toHaveLength(2);
+  });
+
+  it('runs each pass at its angle (diamonds are heading plus and minus 30)', () => {
+    const angles = (kind: string, heading: number) =>
+      patternPasses({ kind, heading }, W, H, BAND).map((p) => p.angle);
+    expect(angles('stripes', 135)).toEqual([135]);
+    expect(angles('checkerboard', 45)).toEqual([45, 135]);
+    expect(angles('checkerboard', 90)).toEqual([90, 0]);
+    expect(angles('diamonds', 0)).toEqual([30, 150]);
+    expect(angles('diamonds', 135)).toEqual([165, 105]);
+    for (const pass of patternPasses({ kind: 'diamonds', heading: 45 }, W, H, BAND)) {
+      for (const line of pass.lines) expect(angleOf(line)).toBe(pass.angle);
+    }
+  });
+
+  it('covers all four corners at every angle', () => {
+    const corners = [
+      [0, 0],
+      [W, 0],
+      [0, H],
+      [W, H],
+    ];
+    for (const heading of [0, 45, 90, 135]) {
+      for (const kind of ['stripes', 'checkerboard', 'diamonds']) {
+        for (const pass of patternPasses({ kind, heading }, W, H, BAND)) {
+          for (const [px, py] of corners) {
+            // Within a band of some line, and inside that line's length.
+            const covered = pass.lines.some(({ x1, y1, x2, y2 }) => {
+              const dx = x2 - x1;
+              const dy = y2 - y1;
+              const len = Math.hypot(dx, dy);
+              const t = ((px - x1) * dx + (py - y1) * dy) / (len * len);
+              const dist = Math.abs((px - x1) * dy - (py - y1) * dx) / len;
+              return t >= 0 && t <= 1 && dist <= BAND + 0.2;
+            });
+            expect(covered).toBe(true);
+          }
+        }
+      }
+    }
+  });
+
+  it('spaces bands two bands apart', () => {
+    const [pass] = patternPasses({ kind: 'stripes', heading: 90 }, W, H, BAND);
+    const ys = pass.lines.map((l) => l.y1);
+    expect(ys[1] - ys[0]).toBeCloseTo(2 * BAND, 0);
+  });
+
+  it('gives [] for a bad size, band or pattern', () => {
+    const ok = { kind: 'stripes', heading: 0 };
+    expect(patternPasses(ok, 0, H, BAND)).toEqual([]);
+    expect(patternPasses(ok, W, NaN, BAND)).toEqual([]);
+    expect(patternPasses(ok, W, H, 0)).toEqual([]);
+    expect(patternPasses({ kind: 'plaid', heading: 0 }, W, H, BAND)).toEqual([]);
+    expect(patternPasses({ kind: 'stripes', heading: NaN }, W, H, BAND)).toEqual([]);
+    expect(patternPasses(null as never, W, H, BAND)).toEqual([]);
   });
 });

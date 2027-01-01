@@ -20,6 +20,7 @@ import MowSavedScreen from './src/mow/MowSavedScreen';
 import type { RootStackParamList } from './src/mow/navigation';
 import SaveMowScreen from './src/mow/SaveMowScreen';
 import { useInProgressTimer } from './src/mow/useInProgressTimer';
+import PatternPlannerScreen from './src/pattern/PatternPlannerScreen';
 import { initialNavigationState } from './src/navigation/initialState';
 import FirstRunScreen from './src/firstRun/FirstRunScreen';
 import { useFirstRunGate } from './src/firstRun/useFirstRunGate';
@@ -165,6 +166,11 @@ export default function App() {
             name="LawnAlbumCompare"
             component={LawnAlbumCompareScreen}
             options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }}
+          />
+          <Stack.Screen
+            name="PatternPlanner"
+            component={PatternPlannerScreen}
+            options={{ title: 'Pattern' }}
           />
           <Stack.Screen
             name="Garage"

@@ -184,12 +184,14 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    Lawn, the Album grid and the Viewer (spec sections 1 to 4, without the Compare card and the
    Viewer's Compare capsule). Part 2 SHIPPED 2026-12-31: Compare (section 5), the Compare card
    and the Viewer's capsule. The Lawn Album is done; next in item 20 is the Pattern planner.
-   Spec ready 2026-12-31: `docs/design/pattern-planner.md` (D-139). Two PRs (M each), no
-   native change (SVG only). PR 1 is the prototype: `patternPasses`, the LawnArt `pattern`
-   prop, `suggestHeading`, the Pattern card on Lawn and the Pattern screen with the plan key.
-   PR 2 (the `Mow.pattern` field, Save mow row, Mow detail and share card) waits one digest
-   cycle after PR 1 with no objection to the look. Flag the two-pass patterns at small sizes
-   for Kent's device check.
+   Pattern planner spec ready 2026-12-31: `docs/design/pattern-planner.md` (D-139), two PRs.
+   PR 1, the prototype, SHIPPED 2026-12-31: `patternPasses` and LawnArt's `pattern` prop,
+   `suggestHeading`, the `NEXT MOW` card on Lawn and the `PatternPlanner` screen with the
+   `@yardwork/pattern_plan` key. No mow field yet, so the card has no last heading. PR 2 (the
+   `Mow.pattern` field and migration, the Save mow and Mow edit row, the plan advancing, Mow
+   detail and the share card) is HELD until one digest cycle passes with no objection to the
+   prototype's look (spec section 10): earliest start after the 2027-01-03 digest. No native
+   change in either.
    Flag the Compare drag for Kent's device check in the digest. Design track note: the
    camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
    pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
@@ -299,6 +301,17 @@ narrow search, not proof). The project also receives another product's web event
 filter on `$lib` = `klippa-app`.
 
 Merged since build 24:
+
+- Pattern planner, the prototype (D-139, item 20). RISKY UI CHANGE, look at it first: the Lawn
+  tab has a `NEXT MOW` card under the album with your lawn drawn in the planned pattern
+  (`Stripes - N-S` at first). It opens `Pattern`: your lawn big, a `N` tag for north, Stripes /
+  Checkerboard / Diamonds, four directions with `Suggested` under one, and `Use for my next
+  mow`. Nothing is logged on a mow yet; that is the next PR, held until you have seen this.
+  Check: do checkerboard and diamonds read as a mowed lawn and not as plaid, on your lawn, on
+  the small card as well as the big preview? Does the `N` tag read as north, not as a button?
+  Does the direction chip row (`NE-SW` is the widest) hold at larger text sizes? Reply in the
+  digest if the look is wrong. The smoke run now takes `04b` to `04d`, one screenshot per kind
+  (first on the Saturday run); otherwise unit tests only.
 
 - Calories on a mow (item 31, D-138). Mow detail's second stat row now reads steps, miles,
   `cal`, bags: the active calories Apple Health recorded during the session. The app has
@@ -1032,6 +1045,13 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    second StatRow is steps, miles, cal, bags (`cal` is Health's active calories, shown only
    when 1 or more; VoiceOver reads `412 calories`), so it can hold 4 cells. The leaf cleanup
    sentence ("the second reads steps, miles, bags") changes the same way.
+0. From the app track, 2026-12-31 (Pattern planner PR 1, D-139), fold into pattern-planner.md:
+   the preview sits on a `background` panel (radius 8) inside its card, like the Lawn card's
+   art, so the white `N` tag has ground under it (white on the white card would vanish); the
+   tag reads `North is up` to VoiceOver. Three type tokens were added, one job each:
+   `patternPlan` 17, `patternSuggested` 11, `compassTag` 11. The SegmentedControl sits on the
+   ground as the spec says, so its `background` trough does not show there; only the white
+   selected segment does. Say if it should move onto a card.
 1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-12 (local weeks,
    the dormant rule, and the usage data switch folded in). As of 2026-12-07 it matched what
    phases 1 to 4 shipped (every "From the app track" note that sat here is folded in), covers

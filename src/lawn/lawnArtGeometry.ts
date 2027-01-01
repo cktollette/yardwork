@@ -295,3 +295,60 @@ export function placeTags(
 export function hasDrawableZone(zones: LawnArtZone[]): boolean {
   return layoutLawnArt(zones, 100, 100, 0).length > 0;
 }
+
+export interface PatternPass {
+  /** The direction this pass's lines run, degrees clockwise from north (0 to 179). */
+  angle: number;
+  lines: StripeLine[];
+}
+
+const PASS_KINDS = ['stripes', 'checkerboard', 'diamonds'];
+
+/** The angles a pattern mows (pattern-planner.md section 1), each 0 to 179. */
+function passAngles(kind: string, heading: number): number[] {
+  const norm = (a: number) => ((a % 180) + 180) % 180;
+  if (kind === 'checkerboard') return [norm(heading), norm(heading + 90)];
+  if (kind === 'diamonds') return [norm(heading + 30), norm(heading - 30)];
+  return [norm(heading)];
+}
+
+/**
+ * The band lines for a mowing pattern across a `width` x `height` box: one pass for stripes,
+ * two for a checkerboard (heading and heading + 90) or diamonds (heading + 30 and heading -
+ * 30, which cross at 60 degrees for the long rhombus). Each pass is center lines to stroke at
+ * `band` thick, bands and gaps equal, centered on the box and reaching past every corner so a
+ * clipped zone is covered whatever the angle. A bad size, band or pattern gives [].
+ */
+export function patternPasses(
+  pattern: { kind: string; heading: number },
+  width: number,
+  height: number,
+  band: number,
+): PatternPass[] {
+  if (!(band > 0) || !(width > 0) || !(height > 0)) return [];
+  if (!PASS_KINDS.includes(pattern?.kind) || !Number.isFinite(pattern?.heading)) return [];
+  const cx = width / 2;
+  const cy = height / 2;
+  // Half the diagonal plus a band: every corner is inside this radius of the middle.
+  const reach = Math.hypot(width, height) / 2 + band;
+  const period = 2 * band;
+  const count = Math.ceil(reach / period);
+  return passAngles(pattern.kind, pattern.heading).map((angle) => {
+    const rad = (angle * Math.PI) / 180;
+    // Along the line (north is up, y down) and across it.
+    const along = { x: Math.sin(rad), y: -Math.cos(rad) };
+    const across = { x: Math.cos(rad), y: Math.sin(rad) };
+    const lines: StripeLine[] = [];
+    for (let k = -count; k <= count; k++) {
+      const mx = cx + k * period * across.x;
+      const my = cy + k * period * across.y;
+      lines.push({
+        x1: round(mx - reach * along.x),
+        y1: round(my - reach * along.y),
+        x2: round(mx + reach * along.x),
+        y2: round(my + reach * along.y),
+      });
+    }
+    return { angle, lines };
+  });
+}

@@ -1,7 +1,7 @@
 import { StyleSheet } from 'react-native';
 import { act, create, type ReactTestRenderer } from 'react-test-renderer';
 import LawnArt from './LawnArt';
-import type { LawnArtZone } from './lawnArtGeometry';
+import { patternPasses, stripeLines, type LawnArtZone } from './lawnArtGeometry';
 import { colors } from '../theme';
 
 const square = (id: string, lon: number): LawnArtZone => ({
@@ -254,5 +254,55 @@ describe('LawnArt', () => {
       while (node && node.props.pointerEvents === undefined) node = node.parent;
       expect(node!.props.pointerEvents).toBe('none');
     });
+  });
+});
+
+describe('LawnArt - mowing patterns (D-139)', () => {
+  const zones = [square('front', -97)];
+  function renderPattern(pattern?: { kind: string; heading: number }, label?: string) {
+    let tree!: ReactTestRenderer;
+    act(() => {
+      tree = create(
+        <LawnArt
+          zones={zones}
+          height={150}
+          pattern={pattern as never}
+          accessibilityLabel={label}
+        />,
+      );
+    });
+    return tree;
+  }
+  const lines = (tree: ReactTestRenderer) =>
+    byName(tree, 'Line').map(({ props: { x1, y1, x2, y2 } }) => ({ x1, y1, x2, y2 }));
+  const passes = (tree: ReactTestRenderer) =>
+    byName(tree, 'G').filter((g) => g.props.testID === 'lawn-art-pass');
+
+  it('with no pattern draws exactly the 45 degree stripes, at full opacity', () => {
+    const tree = renderPattern();
+    expect(lines(tree)).toEqual(stripeLines(320, 150, 9));
+    expect(passes(tree).map((g) => g.props.opacity)).toEqual([1]);
+    const frame = tree.root.find((n) => typeof n.type === 'string' && n.props.testID === 'lawn-art');
+    expect(frame.props.accessibilityLabel).toBe('Your lawn');
+  });
+
+  it('draws stripes along the heading in one full pass', () => {
+    const tree = renderPattern({ kind: 'stripes', heading: 90 });
+    expect(passes(tree).map((g) => g.props.opacity)).toEqual([1]);
+    expect(lines(tree)).toEqual(patternPasses({ kind: 'stripes', heading: 90 }, 320, 150, 9)[0].lines);
+  });
+
+  it('draws the two-pass kinds as two groups at 50 percent', () => {
+    for (const kind of ['checkerboard', 'diamonds']) {
+      const tree = renderPattern({ kind, heading: 0 });
+      expect(passes(tree).map((g) => g.props.opacity)).toEqual([0.5, 0.5]);
+      expect(byName(tree, 'Line').every((l) => l.props.stroke === colors.greenLight)).toBe(true);
+    }
+  });
+
+  it('names the pattern to VoiceOver', () => {
+    const tree = renderPattern({ kind: 'checkerboard', heading: 0 }, 'Lawn drawing');
+    const frame = tree.root.find((n) => typeof n.type === 'string' && n.props.testID === 'lawn-art');
+    expect(frame.props.accessibilityLabel).toBe('Lawn drawing, checkerboard, N-S');
   });
 });

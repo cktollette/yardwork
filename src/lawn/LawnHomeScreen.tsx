@@ -15,6 +15,9 @@ import { mowRepository, propertyRepository } from '../mow/asyncStorageRepositori
 import { photoStore } from '../photos';
 import { albumPhotos } from '../album/albumPhotos';
 import LawnAlbumCard from '../album/LawnAlbumCard';
+import PatternCard from '../pattern/PatternCard';
+import { defaultPlan } from '../pattern/pattern';
+import { readPatternPlan } from '../pattern/planStore';
 import { formatThousands } from '../mow/format';
 import type { Zone } from '../mow/models';
 import type { RootTabScreenProps } from '../mow/navigation';
@@ -224,11 +227,15 @@ export default function LawnHomeScreen({ navigation }: Props) {
       propertyRepository.getOrCreateDefault(),
       equipmentRepository.list(),
       mowRepository.listMows(),
-    ]).then(([prop, equipment, sessions]) => ({
+      readPatternPlan(),
+    ]).then(([prop, equipment, sessions, plan]) => ({
       property: prop,
       equipmentCount: equipment.length,
       // The Lawn Album card (D-135): every session's photos, newest first.
       album: albumPhotos(sessions, (uri) => photoStore.exists(uri)),
+      // The Pattern card (D-139). No mow carries a pattern until the hookup (PR 2), so
+      // there is no last heading yet and the default is stripes N-S.
+      plan: plan ?? defaultPlan(null),
     })),
   );
   const property = data?.property ?? null;
@@ -360,6 +367,15 @@ export default function LawnHomeScreen({ navigation }: Props) {
             </Card>
 
             <LawnAlbumCard photos={data.album} onOpen={() => navigation.navigate('LawnAlbum')} />
+
+            {hasDrawableZone(property.zones) && (
+              <PatternCard
+                zones={property.zones}
+                plan={data.plan}
+                lastHeading={null}
+                onOpen={() => navigation.navigate('PatternPlanner')}
+              />
+            )}
 
             {property.zones.map((zone) => (
               <ZoneCard
