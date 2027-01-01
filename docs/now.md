@@ -285,6 +285,13 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    under Proposed cuts. No native change.
    Average calories per mow on Stats is not built: a derived stat would need its own gate and
    unlock hint, so it waits for a spec.
+32. Badges and the monthly challenge (backlog row "Badges & achievements", v1.5, M; the monthly
+   challenge added by Kent 2027-01-01, see Needs your call answers). AFTER LAUNCH: start after
+   the January 26 submission, nothing in v1. Spec ready 2027-01-01: `docs/design/badges.md`
+   (D-141). Two PRs (M each), no native change. PR 1: `deriveBadges`, `BadgeMedallion`, the
+   Stats `BADGES` card, the `Badges` screen and the Mow saved row. PR 2: the monthly challenge
+   (goal table, counted days with the growth and rain pause, Ease, the `@yardwork/challenge`
+   key and its freeze). PR 2 must reach TestFlight before April 1.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -1096,14 +1103,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    2026-12-28; Lawn Album done 2026-12-29 (`docs/design/lawn-album.md`, D-135); Community done
    2026-12-30 (`docs/design/community.md`, D-136, App track item 22); Pattern planner done
    2026-12-31 (`docs/design/pattern-planner.md`, D-139, App track item 20). The v1.5 specs are
-   all written. Next on this track: item 6 (search and listing) and the site follow-ups below.
-   From the app track, 2027-01-01: the app queue is empty until Pattern planner PR 2 clears its
-   digest cycle, and no other backlog row can be built without a spec. Next spec, when item 6
-   allows: Badges (backlog row "Badges & achievements", v1.5, M, "skew toward effort badges
-   over rarity badges"). Of the rows left it is the one most likely to raise mows logged per
-   user: each badge is earned by logging, and it attaches to the mow (earned on Mow saved).
-   Free or Pro is the spec's call (celebration is Pro, the base share card is free). App track
-   item 1 kept badges out of the Season Opener for this row.
+   all written. Badges and the monthly challenge done 2027-01-01 (`docs/design/badges.md`,
+   D-141, App track item 32). Next on this track: item 6 (search and listing) and the site
+   follow-ups below.
 
 6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
    comes first:
@@ -1164,6 +1166,12 @@ listening stats are v2.
 - Marketplace and Remote consulting were cut by Kent on 2026-12-07 (D-101).
 
 ## Needs your call
+
+Answered 2027-01-01 (Kent, "Yes"): add Strava's monthly challenge to the Badges row as a
+consistency goal (no gap over a per-lawn limit, paused for dormancy and rain, one ease a month),
+shipping after launch; and when Pro is designed, show one real stat from the person's own season
+before asking them to pay (carried in "Plan what comes after v1"). Lock Screen widget stays as
+planned after the January 26 submission; a weekly Monday recap and saved lists are skipped.
 
 
 Nothing open. Answered 2026-12-27: Kent said yes to adding Coarse Location to the privacy label

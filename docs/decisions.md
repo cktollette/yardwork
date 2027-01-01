@@ -336,3 +336,10 @@ One line per decision: number, date, the call, reversibility. History before D-0
   route like the Open-Meteo key (D-134), because that needs a `functions/` route and a new
   Cloudflare rate limiting rule on Kent's account two weeks before the freeze. Revisit with the
   Community build or on abuse; the replacement is Open-Meteo's `current` block through our route.
+- **D-141** (2027-01-01, design track): Badges are effort only (mows, week streak, hours, area,
+  same HOC, season open) and derived from the log, not stored; the monthly challenge (Kent,
+  2027-01-01) is "no gap over N counted days" with N by grass class and month, days paused when
+  growth potential is under 0.1 or rain is 0.25 in or more, one 3-day ease a month, April to
+  November (`docs/design/badges.md`). Ungated until Pro exists. Rejected: mow-count goals (push
+  cutting more than the grass needs), rarity and date badges, points, a badge share card and
+  challenge notifications (scope).
