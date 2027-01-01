@@ -326,3 +326,8 @@ One line per decision: number, date, the call, reversibility. History before D-0
   card and the share card (their third stat is already the activity-aware one, D-100, and a
   fourth crowds them); a Stats average (a derived stat needs a gate and an unlock hint, so it
   waits for a spec); computing calories from body weight (Health already gives the number).
+- **D-139** (2026-12-31, design track): Pattern planner is three kinds (stripes, checkerboard,
+  diamonds) at four headings, drawn on the traced lawn, with a 0-90-45-135 rotation suggestion
+  (`docs/design/pattern-planner.md`). Prototype PR first; the `Mow.pattern` field and the share
+  card wait one digest cycle. Free. Rejected: per-zone patterns, custom angles, pass counts from
+  deck width, and live mowing guidance (scope; none attach better to the mow than the pattern).
