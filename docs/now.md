@@ -183,8 +183,13 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    Split in two to fit a run each. Part 1 SHIPPED 2026-12-30: the photo list, the Album card on
    Lawn, the Album grid and the Viewer (spec sections 1 to 4, without the Compare card and the
    Viewer's Compare capsule). Part 2 SHIPPED 2026-12-31: Compare (section 5), the Compare card
-   and the Viewer's capsule. The Lawn Album is done; next in item 20 is the Pattern planner
-   (L, prototype first), which needs its spec from the design track.
+   and the Viewer's capsule. The Lawn Album is done; next in item 20 is the Pattern planner.
+   Spec ready 2026-12-31: `docs/design/pattern-planner.md` (D-139). Two PRs (M each), no
+   native change (SVG only). PR 1 is the prototype: `patternPasses`, the LawnArt `pattern`
+   prop, `suggestHeading`, the Pattern card on Lawn and the Pattern screen with the plan key.
+   PR 2 (the `Mow.pattern` field, Save mow row, Mow detail and share card) waits one digest
+   cycle after PR 1 with no objection to the look. Flag the two-pass patterns at small sizes
+   for Kent's device check.
    Flag the Compare drag for Kent's device check in the digest. Design track note: the
    camera added one color token, `cameraControlEdge` (white at 60 percent, the unchosen Ghost
    pill's edge), because no token had that value; the caption reuses `onPhotoSecondary` and
@@ -1067,9 +1072,9 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
    (`docs/design/camera-overlay.md`, D-124); First-run flow done 2026-12-26
    (`docs/design/first-run.md`, D-129, App track item 23); the site search work (item 6b) done
    2026-12-28; Lawn Album done 2026-12-29 (`docs/design/lawn-album.md`, D-135); Community done
-   2026-12-30 (`docs/design/community.md`, D-136, App track item 22). Next: the Pattern planner
-   (item 20's fourth piece, L, prototype first): spec a throwaway prototype screen before any
-   build.
+   2026-12-30 (`docs/design/community.md`, D-136, App track item 22); Pattern planner done
+   2026-12-31 (`docs/design/pattern-planner.md`, D-139, App track item 20). The v1.5 specs are
+   all written. Next on this track: item 6 (search and listing) and the site follow-ups below.
 
 6. Search and the listing feed each other (Kent, 2026-12-26). After the First-run flow spec, which
    comes first:
