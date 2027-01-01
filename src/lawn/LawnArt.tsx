@@ -2,9 +2,11 @@ import { useId, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { ClipPath, Defs, G, Line, Path } from 'react-native-svg';
 import { colors, radii, typography } from '../theme';
+import { headingName, type MowPattern } from '../pattern/pattern';
 import {
   fitBoxToView,
   layoutLawnArt,
+  patternPasses,
   placeTags,
   shapeArea,
   stripeLines,
@@ -24,7 +26,15 @@ type Props = {
    */
   showNames?: boolean;
   accessibilityLabel?: string;
+  /**
+   * Draw this mowing pattern (D-139) instead of the default 45 degree stripes. Without it the
+   * art is exactly as before, so a screen changes only when it passes a pattern.
+   */
+  pattern?: MowPattern;
 };
+
+/** Each pass of a two-pass pattern is drawn at this opacity, so crossings read darker. */
+export const TWO_PASS_OPACITY = 0.5;
 
 /**
  * The box the art is laid out in. The Svg scales this box uniformly into
@@ -66,13 +76,28 @@ export function estimateTagWidth(name: string): number {
  * and centered by the layout engine. They need the art's real width to find
  * each zone, so they appear once the frame has been laid out.
  */
-export default function LawnArt({ zones, height, showNames = false, accessibilityLabel }: Props) {
+export default function LawnArt({
+  zones,
+  height,
+  showNames = false,
+  accessibilityLabel,
+  pattern,
+}: Props) {
   // Clip ids are global to the document: keep two LawnArts from colliding.
   const clipPrefix = `lawn-art-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [frameWidth, setFrameWidth] = useState<number | null>(null);
   const shapes = layoutLawnArt(zones, BOX_WIDTH, height, PADDING);
   if (shapes.length === 0) return null;
-  const stripes = stripeLines(BOX_WIDTH, height, STRIPE_BAND);
+  // One pass, or two at half opacity each: light-light, dark-dark and two mixed tones,
+  // which is how a real two-pass lawn reads.
+  const passes = pattern
+    ? patternPasses(pattern, BOX_WIDTH, height, STRIPE_BAND)
+    : [{ angle: 45, lines: stripeLines(BOX_WIDTH, height, STRIPE_BAND) }];
+  const passOpacity = passes.length > 1 ? TWO_PASS_OPACITY : 1;
+  const baseLabel = accessibilityLabel ?? 'Your lawn';
+  const label = pattern
+    ? `${baseLabel}, ${pattern.kind}, ${headingName(pattern.heading)}`
+    : baseLabel;
 
   const names = new Map(zones.map((zone) => [zone.id, zone.name?.trim() ?? '']));
   const fit = frameWidth !== null ? fitBoxToView(BOX_WIDTH, height, frameWidth) : null;
@@ -107,7 +132,7 @@ export default function LawnArt({ zones, height, showNames = false, accessibilit
       style={[styles.frame, { height }]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel={accessibilityLabel ?? 'Your lawn'}
+      accessibilityLabel={label}
       testID="lawn-art"
       onLayout={showNames ? (e) => setFrameWidth(e.nativeEvent.layout.width) : undefined}
     >
@@ -123,16 +148,20 @@ export default function LawnArt({ zones, height, showNames = false, accessibilit
           <G key={shape.id} testID="lawn-art-zone">
             <Path d={shape.d} fill={colors.stripeLight} />
             <G clipPath={`url(#${clipPrefix}-${i})`}>
-              {stripes.map((line) => (
-                <Line
-                  key={line.x1}
-                  x1={line.x1}
-                  y1={line.y1}
-                  x2={line.x2}
-                  y2={line.y2}
-                  stroke={colors.greenLight}
-                  strokeWidth={STRIPE_BAND}
-                />
+              {passes.map((pass) => (
+                <G key={pass.angle} opacity={passOpacity} testID="lawn-art-pass">
+                  {pass.lines.map((line, n) => (
+                    <Line
+                      key={n}
+                      x1={line.x1}
+                      y1={line.y1}
+                      x2={line.x2}
+                      y2={line.y2}
+                      stroke={colors.greenLight}
+                      strokeWidth={STRIPE_BAND}
+                    />
+                  ))}
+                </G>
               ))}
             </G>
             <Path

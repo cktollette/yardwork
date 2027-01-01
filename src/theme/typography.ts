@@ -24,6 +24,9 @@ export const typography = {
   feedValue: 20, // Log feed card stats
   heading: 22,
   statValue: 22, // StatRow values
+  patternPlan: 17, // the plan line on the Lawn tab's Pattern card (`Stripes - E-W`)
+  patternSuggested: 11, // `Suggested` under a direction chip on the Pattern planner
+  compassTag: 11, // the `N` tag over the Pattern planner's preview
   sheetTitle: 24, // Sheet titles (first-mow sheet, location sheet)
   chartHeadline: 26, // the streak headline on the Statistics chart card
   profileName: 26, // the name on Profile's identity row
