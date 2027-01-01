@@ -1248,6 +1248,9 @@ updated to match before App Store submission.
 
 ## Spend this month (limit: $50 without asking)
 
+- January 2027: no new spend. EAS builds: one TestFlight build dispatched 2027-01-01 (a day early, for
+  launch testing) and a smoke simulator build the same day (native text change), 2 of 15.
+
 - December 2026: about $29 (Open-Meteo Standard, bought by Kent 2026-12-28, monthly; confirm the
   exact price on the next invoice). Inside the $50 limit. EAS builds this month: 7 of 15 included iOS builds (build 14, 2026-12-01;
   builds 15 and 16, 2026-12-02; build 17, 2026-12-03; build 18, 2026-12-05; build 19, 2026-12-06), plus the smoke simulator build on 2026-12-09.

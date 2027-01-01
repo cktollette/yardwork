@@ -58,7 +58,7 @@ appId: com.ktollette.yardwork
 - assertVisible: MOW TIME
 - waitForAnimationToEnd
 - takeScreenshot: 03-mow-detail
-# The share sheet, for the App Store listing's first screenshot.
+# The share sheet (square card, no photo: the seed has none).
 - scrollUntilVisible:
     element: Share mow
     direction: DOWN
