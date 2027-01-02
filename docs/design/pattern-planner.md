@@ -5,7 +5,9 @@ last piece of v1.5 "Show off your lawn" (D-122). Backlog row: "Pattern planner
 (stripe/checker/diamond)" (Guide, v1.5, L), with the note "Prototype in isolation first".
 
 The redesign spec (`docs/design/redesign.md`) applies: its tokens, components and rules. There
-are no new color tokens. There is no Figma frame: one card on Lawn and one pushed screen, built
+are no new color tokens. Three type tokens, one job each (added in PR 1): `patternPlan` 17
+semibold (the Lawn card's plan line), `patternSuggested` 11 medium (the `Suggested` label) and
+`compassTag` 11 semibold (the `N` tag). There is no Figma frame: one card on Lawn and one pushed screen, built
 from Card, LawnArt, SegmentedControl, Chip, Button and Eyebrow.
 
 Decision: D-139.
@@ -95,19 +97,26 @@ Header/Title `Pattern`. Ground `background`, padding 16. Top to bottom:
 
 1. **Preview card.**
    - The lawn in LawnArt, as tall as the card allows in a square: full card width, height equal
-     to the width, capped at 360. It has zone name tags off.
-   - Over the art's top right corner, 8 in: a compass tag, a white pill, 11 semibold `ink`,
-     reading `N` with a small up arrow. It tells the user north is up, because people think of
-     their lawn from the street, not from the map.
-2. **Kind:** a SegmentedControl, 16 below the card: `Stripes` | `Checkerboard` | `Diamonds`.
-3. **Direction:** 16 below, the eyebrow `DIRECTION`. Then 8 below, four Chips in one row:
-   `N-S`, `NE-SW`, `E-W`, `NW-SE`. Selected is filled (filled means chosen).
-   - The suggested heading's chip carries a small `Suggested` label in 11 medium `primary`
-     under it. The label follows the rotation (section 5), whatever is selected.
-4. **Why line:** 12 below, in 15 `textSecondary`:
-   `Switching direction each mow keeps the grass standing straight and the wheels out of last
-   week's tracks.` It always shows: it is the Guide half of the feature.
-5. **Save:** a Primary `Use for my next mow`, 24 below, full width.
+     to the width, capped at 360. It has zone name tags off. The art sits on a `background`
+     panel (radius 8) inside the card, like the Lawn card's art, so the white tag below has
+     ground under it (white on the white card would vanish).
+   - Over the art's top right corner, 8 in: a compass tag, a white pill, `compassTag` (11
+     semibold) `ink`, reading `N` with a small up arrow. VoiceOver reads `North is up`. It tells
+     the user north is up, because people think of their lawn from the street, not from the map.
+2. **Plan card**, 12 below the preview card (changed 2027-01-01: PR 1 put these on the ground,
+   where the SegmentedControl's `background` trough disappears into the `background` ground and
+   only the white selected segment shows). One white card holds items 2a to 2c:
+   a. **Kind:** a SegmentedControl, full width: `Stripes` | `Checkerboard` | `Diamonds`. On the
+      white card its trough shows, as on every other screen.
+   b. **Direction:** 16 below, the eyebrow `DIRECTION`. Then 8 below, four Chips in one row:
+      `N-S`, `NE-SW`, `E-W`, `NW-SE`. Selected is filled (filled means chosen).
+      - The suggested heading's chip carries a small `Suggested` label in `patternSuggested`
+        (11 medium) `primary` under it. The label follows the rotation (section 5), whatever is
+        selected.
+   c. **Why line:** 12 below, in 15 `textSecondary`:
+      `Switching direction each mow keeps the grass standing straight and the wheels out of
+      last week's tracks.` It always shows: it is the Guide half of the feature.
+3. **Save:** on the ground, a Primary `Use for my next mow`, 24 below the Plan card, full width.
    - It saves the plan (section 6) and pops back to Lawn. Changes preview live as chips and
      segments change, but nothing saves until this is tapped.
    - **Failure:** Alert `Could not save your pattern` / `Please try again.` The screen stays.

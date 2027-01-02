@@ -211,7 +211,7 @@ when live or paused), elapsed time at 88 bold, one sub line. Controls sit above 
 
 | State | Status | Sub line | Controls |
 |---|---|---|---|
-| Ready | `READY TO MOW` | `Last mow 5 days ago` (same relative wording as Profile; omitted with no mows) | one 112 pt `primary` circle `Start`; hint `Keep your phone or watch on you so we can count steps.` |
+| Ready | `READY TO MOW` | `Last mow 5 days ago` (same relative wording as Profile; omitted with no mows) | one 112 pt `primary` circle `Start`; hint `Keep your phone or watch on you so Apple Health can count your steps.` (Apple 2.5.1: name Health as the source) |
 | Mowing | `MOWING` with a `primary` pip | `Started 9:14 AM` | one 112 pt `ink` circle `Pause` |
 | Paused | `PAUSED` with a `textMuted` pip | `Time is not counting` | 100 pt `surface` circle `Resume` with an `outline` edge, and 100 pt `primary` circle `Finish` |
 
@@ -351,8 +351,11 @@ Header/Title with the mow date and `Edit`. Read view:
    covered, caption `Whole lawn - Front, Back`, and the link `Add a photo`. With no photo and no
    lawn: no hero.
 2. Summary card: eyebrow `MOW TIME`, duration 48 bold, `Saturday - started 9:14 AM`, then two
-   StatRows: sq ft, sq ft/min, height of cut; steps, miles, bags. A cell appears only when its
-   value exists; a row with no cells is dropped.
+   StatRows: sq ft, sq ft/min, height of cut; steps, miles, cal, bags (so the second row can
+   hold 4 cells). `cal` is Health's active calories, shown only when 1 or more; VoiceOver reads
+   `412 calories` (D-138). A cell appears only when its value exists; a row with no cells is
+   dropped. When any effort cell came from Health, a caption `Activity from Apple Health`
+   (caption, `textSecondary`) sits under the effort stats (Apple 2.5.1).
 3. Details card: `Weather` `58F - Clear`, `Zones`, `Tools` as pills, `Notes`. Rows with no data
    are dropped.
 4. `Share mow` (primary).
@@ -362,7 +365,7 @@ where the toggle would sit. The toggle itself is a `photoControl` trough, radius
 `surface` selected segment and white unselected text.
 
 Leaf cleanup: eyebrow `LEAF CLEANUP TIME`; the first StatRow has sq ft only (a leaf cleanup
-has no pace and no height of cut); the second reads steps, miles, bags; the Details row is
+has no pace and no height of cut); the second reads steps, miles, cal, bags; the Details row is
 `Method`, not `Tools`; the button is `Share leaf cleanup`. The header title is the date either
 way.
 
@@ -466,7 +469,9 @@ switch toggles. `accessibilityLabel` is the title. Under the card, 8 below, on t
 link `What we collect` (13 semibold `primary`), which opens `https://getklippa.com/trust.html`
 in the browser, and 16 to its right in the same style `Privacy policy`, which opens
 `https://getklippa.com/privacy.html` (Apple 5.1.1(i): the policy itself one tap away; built
-#171). Under the links, 8 below, the weather credit in 13 `textSecondary`: `Weather data by`
+#171). Under the links, 8 below, the Health line in 13 `textSecondary` (Apple 2.5.1): `Steps,
+distance, and calories on a mow come from Apple Health, with your permission. Klippa never
+writes to it.` Under it, 8 below, the weather credit in 13 `textSecondary`: `Weather data by`
 [`Open-Meteo.com`] `(CC BY 4.0) and` [`OpenWeather`], the two names in `primary`, each its own
 link (separate buttons, so VoiceOver reaches each), opening `https://open-meteo.com/` and
 `https://openweathermap.org/`. The row wraps on a small phone; it never truncates. Rename the card component from `FeedbackCard` to `SettingsCard`; no eyebrow, no
@@ -595,6 +600,14 @@ today). Handles are white circles with a 3 px `primary` edge. While the ring is 
 handle is the close target: `primary` fill, 3 px white edge. Keep today's handle sizes (18,
 and 22 for the first) and touch targets (10 padding, 12 hitSlop); the frames draw the handles
 smaller than a thumb needs, and the code is right.
+
+Mid-edge handles (D-137, App track item 30). In Closed, editing, each edge has a handle at its
+middle: a 12 white (`mapChrome`) circle with a 2 px `primary` edge at 80 percent opacity, touch
+target 36 (8 padding, 4 hitSlop), drawn under the vertices. Dragging one adds the edge's middle
+as a point on the first movement and moves it; a tap adds nothing (Undo is off on a closed
+ring). Every handle hides during any drag. VoiceOver: `Add a point between points 2 and 3`;
+activating adds it. The status pill keeps `Drag a point`: it covers both kinds of handle, and
+naming the dots would add a second line for a gesture people find by touch.
 
 Alerts, wording unchanged except where noted:
 
