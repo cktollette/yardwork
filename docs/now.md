@@ -292,6 +292,10 @@ presses submit himself). Release candidate: the Saturday 2027-01-23 build. From 
    Stats `BADGES` card, the `Badges` screen and the Mow saved row. PR 2: the monthly challenge
    (goal table, counted days with the growth and rain pause, Ease, the `@yardwork/challenge`
    key and its freeze). PR 2 must reach TestFlight before April 1.
+33. Pattern screen controls onto a card (S, design track 2027-01-01, `docs/design/pattern-planner.md`
+   section 4 item 2): move the Kind SegmentedControl, the Direction chips and the why line into
+   one white Plan card under the preview, so the control's trough shows; `Use for my next mow`
+   stays on the ground below it. No other change. Update the planner screen test.
 
 Chore #74 (first mow sheet digits ride high, seen on a phone in September): redesign phase 2
 (#101, in builds 18 and later) rebuilt the sheet with the digit in a centered flex badge, the
@@ -1052,30 +1056,7 @@ finds into Recommended adds. Read only: do not send, label, or delete in that in
 
 ## Site and design track (files: `site/`, `functions/`, `docs/design/`, Figma)
 
-0. From the app track, 2027-01-01 (Apple 2.5.1), fold into redesign.md: the Mow tab hint is `Keep
-   your phone or watch on you so Apple Health can count your steps.`; Mow detail has a caption
-   `Activity from Apple Health` (caption, textSecondary) under the effort stats when any came from
-   Health; Profile has a Health line above the weather credit.
-
-0. From the app track, 2026-12-31 (item 30, D-137), fold into redesign.md "Lawn drawing", "On
-   the map": in Closed, editing, each edge has a mid-edge handle, a 12 white (`mapChrome`)
-   circle with a 2 px `primary` edge at 80 percent opacity, touch target 36 (8 padding, 4
-   hitSlop), drawn under the vertices. Dragging one adds the edge's middle as a point on the
-   first movement and moves it; a tap adds nothing (Undo is off on a closed ring). Every handle
-   hides during any drag. VoiceOver: `Add a point between points 2 and 3`, activate adds it.
-   The status pill still reads `Drag a point`; change it in the spec if you want the dots named.
-0. From the app track, 2026-12-31 (item 31, D-138), fold into redesign.md "Mow detail": the
-   second StatRow is steps, miles, cal, bags (`cal` is Health's active calories, shown only
-   when 1 or more; VoiceOver reads `412 calories`), so it can hold 4 cells. The leaf cleanup
-   sentence ("the second reads steps, miles, bags") changes the same way.
-0. From the app track, 2026-12-31 (Pattern planner PR 1, D-139), fold into pattern-planner.md:
-   the preview sits on a `background` panel (radius 8) inside its card, like the Lawn card's
-   art, so the white `N` tag has ground under it (white on the white card would vanish); the
-   tag reads `North is up` to VoiceOver. Three type tokens were added, one job each:
-   `patternPlan` 17, `patternSuggested` 11, `compassTag` 11. The SegmentedControl sits on the
-   ground as the spec says, so its `background` trough does not show there; only the white
-   selected segment does. Say if it should move onto a card.
-1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2026-12-12 (local weeks,
+1. Redesign spec upkeep. `docs/design/redesign.md` is current as of 2027-01-01 (the Health wording, calories and mid-edge handles folded in 2027-01-01; local weeks,
    the dormant rule, and the usage data switch folded in). As of 2026-12-07 it matched what
    phases 1 to 4 shipped (every "From the app track" note that sat here is folded in), covers
    leaf cleanup on every screen, and specifies phase 5 state by state. Figma file
